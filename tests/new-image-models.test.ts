@@ -71,6 +71,29 @@ test.each(['flux-3-image', 'flux-3-image-klein', 'flux-2-klein-4b', 'flux-2-klei
 )
 
 test.each([
+    ['flux-3-1-image', 'quality'],
+    ['flux-3-1-image-fast', 'fast'],
+])('%s shares the FLUX 3.1 endpoint and picks its mode in the body', async (modelId, mode) => {
+    vi.mocked(httpFetch)
+        .mockResolvedValueOnce(Response.json({ polling_url: 'https://api.bfl.ai/poll/task' }))
+        .mockResolvedValueOnce(Response.json({ status: 'Ready', result: { sample: url } }))
+    await runGeneration(
+        modelRequest(modelId, { ratio: '21:9', references: [referenceImage()], resolution: '4K' }),
+    )
+    expect(httpFetch).toHaveBeenNthCalledWith(1, 'https://api.bfl.ai/v1/flux-3.1-image', {
+        headers: { 'x-key': 'test-key' },
+        json: {
+            prompt: 'A lighthouse',
+            aspect_ratio: '21:9',
+            resolution: '4k',
+            images: [btoa('reference')],
+            mode,
+            output_format: 'png',
+        },
+    })
+})
+
+test.each([
     ['qwen-image-3', 'qwen-image-3.0'],
     ['qwen-image-2-1-pro', 'qwen-image-2.1-pro'],
     ['qwen-image-2-1-turbo', 'qwen-image-2.1-turbo'],

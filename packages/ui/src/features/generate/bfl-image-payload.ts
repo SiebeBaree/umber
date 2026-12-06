@@ -4,9 +4,9 @@ import { encodeBase64 } from './shared'
 
 export function bflImagePayload(request: EngineRequest): Promise<Record<string, unknown>> {
     // Klein takes the same body as FLUX 3 Image on its own endpoint.
-    return request.modelId.startsWith('flux-3-image')
-        ? fluxThreePayload(request)
-        : legacyImagePayload(request)
+    if (request.modelId.startsWith('flux-3-image')) return fluxThreePayload(request)
+    if (request.modelId.startsWith('flux-3-1-image')) return fluxThreeOnePayload(request)
+    return legacyImagePayload(request)
 }
 
 async function fluxThreePayload(request: EngineRequest): Promise<Record<string, unknown>> {
@@ -17,6 +17,15 @@ async function fluxThreePayload(request: EngineRequest): Promise<Record<string, 
         images: await Promise.all(
             request.references.slice(0, 10).map((file) => encodeBase64(file)),
         ),
+    }
+}
+
+/** FLUX 3.1 adds a fast/quality switch and a PNG option to the FLUX 3 body. */
+async function fluxThreeOnePayload(request: EngineRequest): Promise<Record<string, unknown>> {
+    return {
+        ...(await fluxThreePayload(request)),
+        mode: request.modelId.endsWith('-fast') ? 'fast' : 'quality',
+        output_format: 'png',
     }
 }
 

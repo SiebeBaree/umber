@@ -17,6 +17,9 @@ const API_ROOT = 'https://api.bfl.ai/v1'
 /** Catalog id → endpoint path segment. */
 const WIRE_MODEL_IDS: Readonly<Record<string, string>> = {
     'flux-2-pro': 'flux-2-pro',
+    // Fast is a body field on the same endpoint, not a model of its own.
+    'flux-3-1-image': 'flux-3.1-image',
+    'flux-3-1-image-fast': 'flux-3.1-image',
     'flux-1-kontext-pro': 'flux-kontext-pro',
     'flux-pro-1-1': 'flux-pro-1.1',
 }

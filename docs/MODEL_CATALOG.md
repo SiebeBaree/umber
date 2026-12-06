@@ -62,6 +62,12 @@ Verified against provider documentation on 2026-10-07. This audit updates models
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | MiniMax  | Add H3 Highspeed and H3 Lite video at 480P or 768P, 4 to 15 seconds, with frames or nine references. Highspeed costs $0.04/s and $0.06/s, Lite $0.025/s and $0.04/s. H3 Max, which fal serves for MiniMax, now shows MiniMax's $0.05/s and $0.08/s instead of Cost varies. Hailuo 3 at 768P drops from $0.09/s to $0.08/s. Video estimates now add MiniMax's per-image charge past the free five stills, or two on Max. | [API reference](https://platform.minimax.io/docs/api-reference/video-generation-v2-create), [pricing](https://platform.minimax.io/docs/pricing/overview) |
 
+## 2026-12-06 update
+
+| Provider          | Change                                                                                                                                                                                                                 | Source                                                                                                                                         |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Black Forest Labs | Add FLUX 3.1 Image and FLUX 3.1 Image Fast. Both use one endpoint and pick the mode in the body, with ten references and 1K, 2K and 4K output. Priced at $0.03, $0.06 and $0.28, and $0.015, $0.04 and $0.11 for Fast. | [API reference](https://docs.bfl.ai/api-reference/utility/generate-an-image-with-flux-3-1), [release notes](https://docs.bfl.ai/release-notes) |
+
 ## Integration limits
 
 - Wan 3 video and Wan 2.7 images require a workspace ID alongside the regional API key. Existing Qwen and Wan connections continue using their existing endpoints. Wan Pro 4K is text-to-image only; editing requests above 2K fail before submission.
@@ -72,6 +78,7 @@ Verified against provider documentation on 2026-10-07. This audit updates models
 - Ideogram 4.6's very low quality tier is not exposed. Its prices for source images come from Ideogram's credit table, which matches its USD rates at one cent per credit.
 - Kling Image 3.0 accepts one direct image through the generation endpoint. Omni accepts ten through its separate endpoint. Kling 3.0 Omni video allows seven images total, including frames. Kling 4.0 and 4.0 Flash allow ten.
 - Ideogram 4.5 exposes the explicitly documented square 1K/2K presets. Editing can also follow the first image's ratio through the existing composer option, using the documented custom-size limits.
+- FLUX 3.1 prices are the list rates. The launch discount of 50% off until December 17 and 25% off until December 31 is not applied. Its masks, layout boxes and custom sizes are not exposed.
 - Seedream Flash, Seedance Fast and Ideogram 4.5 show Cost varies until a suitable direct-provider price is verified. Estimates elsewhere use published list prices, without temporary discounts. Alibaba prices use the Singapore rate card.
 - Where a launch date was not available, catalog ordering uses the date the model was first verified here. These dates are sorting metadata, not displayed release claims.
 
