@@ -7,7 +7,7 @@ import { listOf } from '../../lib/site'
 import { ProviderMark } from './provider-mark'
 
 /*
- * "Make an image with Nano Banana 2.1." Every few seconds the headline
+ * "Make an image with Nano Banana 3." Every few seconds the headline
  * picks another model at random, sometimes a video one, and the words that
  * change pop out and spring back in (see the `word` utility). It only picks
  * each lab's newest models, and only those whose name fits on one line at
@@ -43,7 +43,7 @@ const POOL: Readonly<Record<GenerationMode, readonly Model[]>> = {
 // Short enough to fit on the narrowest phones, before any measuring.
 const FIRST: Line = {
     mode: 'image',
-    model: POOL.image.find((m) => m.id === 'nano-banana-2-1') ?? POOL.image[0],
+    model: POOL.image.find((m) => m.id === 'nano-banana-3') ?? POOL.image[0],
 }
 
 const MODEL_COUNT = MODELS_BY_MODE.image.length + MODELS_BY_MODE.video.length

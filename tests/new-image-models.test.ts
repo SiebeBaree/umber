@@ -14,40 +14,42 @@ beforeEach(() => {
     vi.mocked(httpFetch).mockImplementation(() => Promise.resolve(new Response('image')))
 })
 
-test('Nano Banana 2.1 uses Interactions and decodes image output among text steps', async () => {
-    vi.mocked(httpFetch).mockResolvedValueOnce(
-        Response.json({
-            steps: [
-                { content: [{ type: 'text', text: 'Done' }] },
-                { content: [{ type: 'image', data: b64, mime_type: 'image/png' }] },
-            ],
-        }),
-    )
-    const images = await runGeneration(
-        modelRequest('nano-banana-2-1', {
-            ratio: '16:9',
-            resolution: '4K',
-            references: [referenceImage()],
-        }),
-    )
-    expect(await images[0]?.text()).toBe('image')
-    expect(httpFetch).toHaveBeenCalledWith(expect.stringContaining('/interactions'), {
-        headers: { 'x-goog-api-key': 'test-key' },
-        json: {
-            model: 'gemini-nano-banana-2.1',
-            input: [
-                { type: 'image', mime_type: 'image/png', data: btoa('reference') },
-                { type: 'text', text: 'A lighthouse' },
-            ],
-            response_format: {
-                type: 'image',
-                mime_type: 'image/png',
-                aspect_ratio: '16:9',
-                image_size: '4K',
+test.each([
+    ['nano-banana-2-1', 'gemini-nano-banana-2.1', '4K'],
+    ['nano-banana-3', 'gemini-nano-banana-3', '8K'],
+] as const)(
+    '%s uses Interactions and decodes image output among text steps',
+    async (modelId, wireId, resolution) => {
+        vi.mocked(httpFetch).mockResolvedValueOnce(
+            Response.json({
+                steps: [
+                    { content: [{ type: 'text', text: 'Done' }] },
+                    { content: [{ type: 'image', data: b64, mime_type: 'image/png' }] },
+                ],
+            }),
+        )
+        const images = await runGeneration(
+            modelRequest(modelId, { ratio: '16:9', resolution, references: [referenceImage()] }),
+        )
+        expect(await images[0]?.text()).toBe('image')
+        expect(httpFetch).toHaveBeenCalledWith(expect.stringContaining('/interactions'), {
+            headers: { 'x-goog-api-key': 'test-key' },
+            json: {
+                model: wireId,
+                input: [
+                    { type: 'image', mime_type: 'image/png', data: btoa('reference') },
+                    { type: 'text', text: 'A lighthouse' },
+                ],
+                response_format: {
+                    type: 'image',
+                    mime_type: 'image/png',
+                    aspect_ratio: '16:9',
+                    image_size: resolution,
+                },
             },
-        },
-    })
-})
+        })
+    },
+)
 
 test.each(['flux-3-image', 'flux-3-image-klein', 'flux-2-klein-4b', 'flux-2-klein-9b'])(
     '%s sends its own endpoint and reference format, polls and downloads',

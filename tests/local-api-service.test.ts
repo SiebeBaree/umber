@@ -210,6 +210,12 @@ test.each([
     expect(runGeneration).not.toHaveBeenCalled()
 })
 
+test('video references reach the most generous model cap', () => {
+    const references = Array.from({ length: 50 }, () => frame)
+    const input = parseVideoRequest({ ...videoRequest, model: 'happywan', references })
+    expect(input.references).toHaveLength(50)
+})
+
 test('video frames map to the composer slots and clips download from the video routes', async () => {
     const input = parseVideoRequest({ ...videoRequest, firstFrame: frame, lastFrame: frame })
     expect(input.firstFrame).toBeInstanceOf(File)

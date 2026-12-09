@@ -158,8 +158,13 @@ interface ImageInteraction {
     }[]
 }
 
-/** Nano Banana 2.1 uses Interactions rather than generateContent. */
-async function generateInteractionImage(request: EngineRequest): Promise<Blob> {
+/** Nano Banana 2.1 and 3 use Interactions rather than generateContent. */
+const INTERACTION_MODEL_IDS: Readonly<Record<string, string>> = {
+    'nano-banana-3': 'gemini-nano-banana-3',
+    'nano-banana-2-1': 'gemini-nano-banana-2.1',
+}
+
+async function generateInteractionImage(request: EngineRequest, model: string): Promise<Blob> {
     const images = await Promise.all(
         request.references.map(async (file) => ({
             type: 'image',
@@ -172,7 +177,7 @@ async function generateInteractionImage(request: EngineRequest): Promise<Blob> {
         response = await httpFetch(`${API_ROOT}/interactions`, {
             headers: headersOf(request),
             json: {
-                model: 'gemini-nano-banana-2.1',
+                model,
                 input: [...images, { type: 'text', text: request.prompt }],
                 response_format: {
                     type: 'image',
@@ -196,10 +201,11 @@ async function generateInteractionImage(request: EngineRequest): Promise<Blob> {
 
 export function generateGoogleImages(request: EngineRequest): Promise<Blob[]> {
     // One image per API call, so a multi-image run is parallel calls.
+    const interactionModel = INTERACTION_MODEL_IDS[request.modelId]
     return fanOut(request, () =>
-        request.modelId === 'nano-banana-2-1'
-            ? generateInteractionImage(request)
-            : generateOneImage(request),
+        interactionModel === undefined
+            ? generateOneImage(request)
+            : generateInteractionImage(request, interactionModel),
     )
 }
 

@@ -18,6 +18,8 @@ beforeEach(() => {
 test.each([
     ['wan-3', 'wan3.0-video'],
     ['wan-3-prime', 'wan3.0-video-prime'],
+    ['happywan', 'happywan'],
+    ['happywan-prime', 'happywan-prime'],
 ])('%s submits and polls through the regional workspace endpoint', async (modelId, wireId) => {
     vi.mocked(httpFetch)
         .mockResolvedValueOnce(Response.json({ output: { task_id: 'task' } }))
