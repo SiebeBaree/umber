@@ -71,6 +71,19 @@ function gptImageFlareModel(
  * is scaled or guessed off another. Keep entries newest-first per provider.
  */
 export const IMAGE_MODELS: readonly ImageModel[] = [
+    // Same per-image rates as 2.1, plus an 8K tier.
+    {
+        id: 'nano-banana-3',
+        name: 'Nano Banana 3',
+        provider: 'google',
+        kind: 'image',
+        releasedOn: '2026-12-08',
+        aspectRatios: ['1:1', '3:2', '2:3', '4:3', '3:4', '16:9', '9:16', '21:9'],
+        resolutions: ['1K', '2K', '4K', '8K'],
+        maxOutputs: 4,
+        references: { max: 14, types: GOOGLE_IMAGE_TYPES },
+        pricePerImage: { '1K': 0.0336, '2K': 0.0504, '4K': 0.113, '8K': 0.3402 },
+    },
     {
         id: 'nano-banana-2-1',
         name: 'Nano Banana 2.1',

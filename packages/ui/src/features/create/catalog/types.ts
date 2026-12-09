@@ -59,7 +59,7 @@ export function ratioToCss(ratio: AspectRatio): string {
     return `${width} / ${height}`
 }
 
-// Kling Image 4.0 renders an 8K tier that no other image model offers yet.
+// Kling Image 4.0 and Nano Banana 3 render an 8K tier.
 export type ImageResolution = '1K' | '2K' | '4K' | '8K'
 // MiniMax renders a 768-line tier and a 2K tier that no one else names, so
 // both sit in the union alongside the common broadcast tiers.

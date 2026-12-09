@@ -8,8 +8,8 @@ import { encodeDataUri, fetchBinary, poll, readJson } from './shared'
 /**
  * Wan, split from the Qwen image module because it is a different lifecycle:
  * an async task is created, polled, and its finished clip downloaded from a
- * short-lived URL. Wan 2.6 and 2.7 also disagree about the request body, so
- * each generation builds its own.
+ * short-lived URL. Wan 2.6, 2.7 and 3 disagree about the request body, so
+ * each generation builds its own; HappyWan takes the Wan 3 body.
  */
 
 /**
@@ -110,7 +110,17 @@ async function wanTwoSixBody(request: EngineRequest): Promise<Record<string, unk
     }
 }
 
-/** Wan 3 uses one model per tier and accepts either frames or references. */
+/**
+ * Wan 3 and HappyWan share one request body: one model per tier, and either
+ * frames or references. HappyWan only raises the limits.
+ */
+const WORKSPACE_VIDEO_MODELS: Readonly<Record<string, string>> = {
+    'wan-3': 'wan3.0-video',
+    'wan-3-prime': 'wan3.0-video-prime',
+    happywan: 'happywan',
+    'happywan-prime': 'happywan-prime',
+}
+
 async function wanThreeBody(request: EngineRequest): Promise<Record<string, unknown>> {
     const { firstFrame, lastFrame, references } = request
     if (lastFrame !== undefined && firstFrame === undefined) {
@@ -136,8 +146,11 @@ async function wanThreeBody(request: EngineRequest): Promise<Record<string, unkn
         )),
     ]
     return {
-        model: request.modelId === 'wan-3-prime' ? 'wan3.0-video-prime' : 'wan3.0-video',
-        input: { prompt: request.prompt, ...(media.length === 0 ? {} : { media }) },
+        model: WORKSPACE_VIDEO_MODELS[request.modelId],
+        input: {
+            prompt: request.prompt,
+            ...(media.length === 0 ? {} : { media }),
+        },
         parameters: {
             resolution: request.resolution.toUpperCase(),
             ratio: request.ratio,
@@ -151,16 +164,20 @@ async function wanThreeBody(request: EngineRequest): Promise<Record<string, unkn
 /** Starts the async Wan task and returns its id. */
 async function createWanTask(request: EngineRequest): Promise<string> {
     const root = alibabaApiRoot(request)
-    const payload = request.modelId.startsWith('wan-3')
-        ? await wanThreeBody(request)
-        : request.modelId === 'wan-2-7'
-          ? await wanTwoSevenBody(request)
-          : await wanTwoSixBody(request)
+    const payload =
+        request.modelId in WORKSPACE_VIDEO_MODELS
+            ? await wanThreeBody(request)
+            : request.modelId === 'wan-2-7'
+              ? await wanTwoSevenBody(request)
+              : await wanTwoSixBody(request)
     let created: Response
 
     try {
         created = await httpFetch(`${root}/services/aigc/video-generation/video-synthesis`, {
-            headers: { ...alibabaHeadersOf(request), 'X-DashScope-Async': 'enable' },
+            headers: {
+                ...alibabaHeadersOf(request),
+                'X-DashScope-Async': 'enable',
+            },
             json: payload,
         })
     } catch {

@@ -12,7 +12,12 @@ import { encodeDataUri, fanOut, fetchBinary, nearestSize, readJson } from './sha
  */
 
 function apiRoot(request: EngineRequest): string {
-    if (request.modelId.startsWith('wan-3') || request.modelId.startsWith('wan-2-7-image')) {
+    // Wan 3, Wan 2.7 Image and HappyWan only answer on the workspace domain.
+    if (
+        request.modelId.startsWith('wan-3') ||
+        request.modelId.startsWith('wan-2-7-image') ||
+        request.modelId.startsWith('happywan')
+    ) {
         const workspace = request.credentials['workspaceId']?.trim() ?? ''
         if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/iu.test(workspace)) {
             throw new GenerationError(

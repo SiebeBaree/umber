@@ -68,11 +68,19 @@ Verified against provider documentation on 2026-10-07. This audit updates models
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | Black Forest Labs | Add FLUX 3.1 Image and FLUX 3.1 Image Fast. Both use one endpoint and pick the mode in the body, with ten references and 1K, 2K and 4K output. Priced at $0.03, $0.06 and $0.28, and $0.015, $0.04 and $0.11 for Fast. | [API reference](https://docs.bfl.ai/api-reference/utility/generate-an-image-with-flux-3-1), [release notes](https://docs.bfl.ai/release-notes) |
 
+## 2026-12-09 update
+
+| Provider | Change                                                                                                                                                                                                                              | Source                                                                                                                                                                                 |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Google   | Add Nano Banana 3 through Interactions. It adds an 8K tier at $0.3402 per image and keeps 2.1's $0.0336, $0.0504 and $0.113 at 1K, 2K and 4K.                                                                                       | [Images](https://aistudio.google.com/docs/image-generation), [pricing](https://aistudio.google.com/docs/pricing), [changelog](https://aistudio.google.com/docs/changelog)              |
+| Alibaba  | Add HappyWan and HappyWan Prime. They take the Wan 3.0 body on the workspace endpoint, with 2 to 45 second clips, 21:9 and 50 reference images. Priced at $0.05, $0.10 and $0.20 per second, and $0.068, $0.14 and $0.28 for Prime. | [API reference](https://www.alibabacloud.com/help/en/model-studio/happywan-video-generation-api-reference), [pricing](https://www.alibabacloud.com/help/en/model-studio/model-pricing) |
+
 ## Integration limits
 
 - Wan 3 video and Wan 2.7 images require a workspace ID alongside the regional API key. Existing Qwen and Wan connections continue using their existing endpoints. Wan Pro 4K is text-to-image only; editing requests above 2K fail before submission.
 - MiniMax H3 Image edit estimates add a charge for each reference after the first, read off MiniMax's one- and three-reference figures. The 4K launch discount that ends November 17 is not applied.
-- Seedance 2.5 and 2.5 Flash take frames or reference images, not both. Mixed runs fail before submission.
+- Seedance 2.5, 2.5 Flash, Wan 3.0 and HappyWan take frames or reference images, not both. Mixed runs fail before submission.
+- HappyWan's edit and extend modes, reference video and reference audio are not exposed. Nano Banana 3's layers, masks, transparent backgrounds and extra aspect ratios are not exposed.
 - Seedance 2.5 4K runs one task at a time per account. Kling 4.0 4K is priced in SDR; Umber does not request HDR.
 - Kling Image 4.0 needs an API key and is not available to the legacy key pair. Its long-image and series modes are not exposed.
 - Ideogram 4.6's very low quality tier is not exposed. Its prices for source images come from Ideogram's credit table, which matches its USD rates at one cent per credit.
