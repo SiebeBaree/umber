@@ -31,6 +31,11 @@ const referenceSchema = z.strictObject({
 
 type Reference = z.output<typeof referenceSchema>
 
+// Schema-level ceilings follow the catalog's most generous model; each
+// model's own cap is checked once the model is known.
+const MAX_IMAGE_REFERENCES = Math.max(...IMAGE_MODELS.map((model) => model.references.max))
+const MAX_VIDEO_REFERENCES = Math.max(...VIDEO_MODELS.map((model) => model.assets.referenceImages))
+
 const promptSchema = z
     .string()
     .min(1)
@@ -44,7 +49,7 @@ export const imageRequestSchema = z.strictObject({
     resolution: z.string().optional(),
     quality: z.string().optional(),
     count: z.number().int().min(1).max(4).default(1),
-    references: z.array(referenceSchema).max(16).default([]),
+    references: z.array(referenceSchema).max(MAX_IMAGE_REFERENCES).default([]),
 })
 
 export const videoRequestSchema = z.strictObject({
@@ -55,7 +60,7 @@ export const videoRequestSchema = z.strictObject({
     durationSeconds: z.number().positive().optional(),
     firstFrame: referenceSchema.optional(),
     lastFrame: referenceSchema.optional(),
-    references: z.array(referenceSchema).max(32).default([]),
+    references: z.array(referenceSchema).max(MAX_VIDEO_REFERENCES).default([]),
 })
 
 /** The composer's first-launch settings for `model`, which the API uses for omitted fields. */
