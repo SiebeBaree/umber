@@ -126,7 +126,7 @@ export const KEY_PROVIDERS: readonly KeyProvider[] = [
     {
         id: 'blackForestLabs',
         name: PROVIDERS.blackForestLabs.name,
-        unlocks: 'FLUX images and FLUX.3 Video',
+        unlocks: 'FLUX images and video',
         console: { label: 'BFL dashboard', url: 'https://dashboard.bfl.ai' },
         setup: [
             {
