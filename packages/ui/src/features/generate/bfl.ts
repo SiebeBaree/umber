@@ -8,8 +8,8 @@ import { encodeDataUri, fanOut, fetchBinary, poll, readJson } from './shared'
 /**
  * The Black Forest Labs API. Every model is async: POST returns a polling
  * URL, `Ready` carries a signed delivery URL that lives ten minutes, so the
- * result is fetched the moment it appears. FLUX.3 Video rides the same task
- * flow as the image models, just slower.
+ * result is fetched the moment it appears. FLUX.3 and FLUX 3.1 Video ride the
+ * same task flow as the image models, just slower.
  */
 
 const API_ROOT = 'https://api.bfl.ai/v1'
@@ -141,10 +141,12 @@ export function generateBflImages(request: EngineRequest): Promise<Blob[]> {
     return fanOut(request, () => generateOneImage(request))
 }
 
-/** FLUX.3 speaks lowercase bands; the catalog's tiers name the same pixels. */
-const FLUX_3_RESOLUTIONS: Readonly<Record<string, string>> = {
+/** FLUX video speaks lowercase bands; the catalog's tiers name the same pixels. */
+const FLUX_VIDEO_RESOLUTIONS: Readonly<Record<string, string>> = {
     '720p': 'hd',
     '1080p': 'fhd',
+    '2K': 'qhd',
+    '4K': 'uhd',
 }
 
 /**
@@ -176,24 +178,72 @@ async function fluxVideoKeyframes(request: EngineRequest): Promise<unknown> {
     ]
 }
 
+/** The FLUX.3 body: the workflow is its `mode`, and frames ride as keyframes. */
+async function fluxThreeVideoBody(request: EngineRequest): Promise<Record<string, unknown>> {
+    const keyframes = await fluxVideoKeyframes(request)
+
+    return {
+        prompt: request.prompt,
+        mode: keyframes === undefined ? 't2v' : 'i2v',
+        duration: request.durationSeconds,
+        resolution: FLUX_VIDEO_RESOLUTIONS[request.resolution] ?? 'hd',
+        aspect_ratio: request.ratio,
+        generate_audio: true,
+        ...(keyframes === undefined ? {} : { keyframes }),
+    }
+}
+
+/**
+ * The FLUX 3.1 body. `mode` picks fast or quality, and the inputs pick the
+ * workflow: a start frame animates it, references guide it, never both.
+ * Audio is always on, so there is no switch for it.
+ */
+async function fluxThreeOneVideoBody(request: EngineRequest): Promise<Record<string, unknown>> {
+    const { firstFrame, lastFrame, references } = request
+
+    if (lastFrame !== undefined) {
+        throw new GenerationError(
+            'FLUX 3.1 Video takes no end frame. Remove it, or switch to FLUX.3 Video.',
+        )
+    }
+
+    if (firstFrame !== undefined && references.length > 0) {
+        throw new GenerationError(
+            'FLUX 3.1 Video takes either a start frame or reference images, not both. Remove one or the other.',
+        )
+    }
+
+    return {
+        prompt: request.prompt,
+        mode: request.modelId.endsWith('-fast') ? 'fast' : 'quality',
+        duration: request.durationSeconds,
+        resolution: FLUX_VIDEO_RESOLUTIONS[request.resolution] ?? 'hd',
+        aspect_ratio: request.ratio,
+        ...(firstFrame === undefined ? {} : { start_frame: await encodeDataUri(firstFrame) }),
+        ...(references.length === 0
+            ? {}
+            : {
+                  references: await Promise.all(
+                      references.slice(0, 8).map(async (file) => ({
+                          type: 'image',
+                          base64: await encodeDataUri(file),
+                      })),
+                  ),
+              }),
+    }
+}
+
 export async function generateBflVideo(request: EngineRequest): Promise<Blob[]> {
     const headers = { 'x-key': request.credentials['apiKey'] ?? '' }
-    const keyframes = await fluxVideoKeyframes(request)
+    const threeOne = request.modelId.startsWith('flux-3-1-video')
+    const json = threeOne ? await fluxThreeOneVideoBody(request) : await fluxThreeVideoBody(request)
 
     let created: Response
 
     try {
-        created = await httpFetch(`${API_ROOT}/flux-3-video`, {
+        created = await httpFetch(`${API_ROOT}/${threeOne ? 'flux-3.1-video' : 'flux-3-video'}`, {
             headers,
-            json: {
-                prompt: request.prompt,
-                mode: keyframes === undefined ? 't2v' : 'i2v',
-                duration: request.durationSeconds,
-                resolution: FLUX_3_RESOLUTIONS[request.resolution] ?? 'hd',
-                aspect_ratio: request.ratio,
-                generate_audio: true,
-                ...(keyframes === undefined ? {} : { keyframes }),
-            },
+            json,
         })
     } catch {
         throw offlineError('Black Forest Labs')

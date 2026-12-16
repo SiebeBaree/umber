@@ -67,6 +67,31 @@ export const VIDEO_MODELS: readonly VideoModel[] = [
         assets: { lastFrame: true, referenceImages: 3, types: COMMON_IMAGE_TYPES },
         pricePerSecond: { '720p': 0.1, '1080p': 0.12, '4K': 0.3 },
     },
+    // FLUX 3.1 bands output as hd, fhd, qhd and uhd: 720p, 1080p, 1440p and
+    // 2160p. Reference runs bill one to three cents more per second. Umber counts a
+    // start frame as a reference, so an image-to-video estimate errs high by
+    // the same margin.
+    ...(['quality', 'fast'] as const).map((mode): VideoModel => {
+        const fast = mode === 'fast'
+
+        return {
+            id: fast ? 'flux-3-1-video-fast' : 'flux-3-1-video',
+            name: fast ? 'FLUX 3.1 Video Fast' : 'FLUX 3.1 Video',
+            provider: 'blackForestLabs',
+            kind: 'video',
+            releasedOn: '2026-12-09',
+            aspectRatios: ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9', '2:1', '9:21'],
+            resolutions: ['720p', '1080p', '2K', '4K'],
+            durations: { kind: 'range', min: 5, max: 20, step: 1 },
+            assets: { lastFrame: false, referenceImages: 8, types: COMMON_IMAGE_TYPES },
+            pricePerSecond: fast
+                ? { '720p': 0.1, '1080p': 0.2, '2K': 0.26, '4K': 0.39 }
+                : { '720p': 0.12, '1080p': 0.22, '2K': 0.28, '4K': 0.41 },
+            pricePerSecondFromImage: fast
+                ? { '720p': 0.11, '1080p': 0.21, '2K': 0.28, '4K': 0.42 }
+                : { '720p': 0.13, '1080p': 0.23, '2K': 0.3, '4K': 0.44 },
+        }
+    }),
     // BFL bands FLUX.3 output by pixels per frame: HD tops out at 1MP and FHD
     // at 2MP, which are the 720p and 1080p tiers by any other name.
     {
