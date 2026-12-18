@@ -68,3 +68,21 @@ test('key verification rejects a key ImagineArt refuses', async () => {
         headers: { Authorization: 'Bearer bad-key' },
     })
 })
+
+test('a prompt of 2,000 astral characters is not refused for its UTF-16 length', async () => {
+    vi.mocked(httpFetch)
+        .mockResolvedValueOnce(
+            Response.json({ data: { id: 'gen-3', status: 'pending' } }, { status: 202 }),
+        )
+        .mockResolvedValueOnce(
+            Response.json({ data: { id: 'gen-3', status: 'completed', images: [{ url }] } }),
+        )
+        .mockResolvedValueOnce(new Response('image'))
+
+    const images = await runGeneration(
+        modelRequest('imagineart-2-0', { prompt: '🎨'.repeat(2000) }),
+    )
+
+    expect(await images[0]?.text()).toBe('image')
+    expect(httpFetch).toHaveBeenCalledTimes(3)
+})

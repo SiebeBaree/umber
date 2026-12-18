@@ -56,7 +56,7 @@ function toGenerationError(response: Response): GenerationError {
 async function generateOneImage(request: EngineRequest): Promise<Blob> {
     // The model caps prompts at 2,000 characters; refuse before submitting
     // a job that can only come back as a 400.
-    if (request.prompt.length > 2000) {
+    if ([...request.prompt].length > 2000) {
         throw new GenerationError(
             'ImagineArt prompts are capped at 2,000 characters. Shorten this one and try again.',
         )
