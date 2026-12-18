@@ -52,16 +52,8 @@ function toGenerationError(response: Response): GenerationError {
     return unexpectedError('ImagineArt', response.status)
 }
 
-/** One image per job, so a multi-image run is parallel jobs. */
-async function generateOneImage(request: EngineRequest): Promise<Blob> {
-    // The model caps prompts at 2,000 characters; refuse before submitting
-    // a job that can only come back as a 400.
-    if ([...request.prompt].length > 2000) {
-        throw new GenerationError(
-            'ImagineArt prompts are capped at 2,000 characters. Shorten this one and try again.',
-        )
-    }
-
+/** Submits one image job and returns its generation id. */
+async function submitJob(request: EngineRequest): Promise<string> {
     let response: Response
 
     try {
@@ -87,50 +79,67 @@ async function generateOneImage(request: EngineRequest): Promise<Blob> {
         throw new GenerationError('ImagineArt returned no job for this prompt. Try again.')
     }
 
-    const url = await poll<string>({
+    return id
+}
+
+/** Checks a job once: the signed image URL when it is done, null while it runs. */
+async function checkJob(request: EngineRequest, id: string): Promise<string | null> {
+    let response: Response
+
+    try {
+        response = await httpFetch(`${API_ROOT}/generations/${encodeURIComponent(id)}/status`, {
+            headers: headersOf(request),
+        })
+    } catch {
+        throw offlineError('ImagineArt')
+    }
+
+    // Polls count toward the rate limit; a 429 here means wait, not fail.
+    if (response.status === 429) {
+        return null
+    }
+
+    if (!response.ok) {
+        throw toGenerationError(response)
+    }
+
+    const body = (await readJson(response)) as GenerationResponse | null
+
+    if (body?.data?.status === 'failed') {
+        throw new GenerationError(
+            'ImagineArt could not make this one. Try describing it differently.',
+        )
+    }
+
+    if (body?.data?.status !== 'completed') {
+        return null
+    }
+
+    const imageUrl = body.data.images?.[0]?.url
+
+    if (typeof imageUrl !== 'string' || imageUrl === '') {
+        throw new GenerationError('ImagineArt returned no image for this prompt.')
+    }
+
+    return imageUrl
+}
+
+/** One image per job, so a multi-image run is parallel jobs. */
+async function generateOneImage(request: EngineRequest): Promise<Blob> {
+    // The model caps prompts at 2,000 characters; refuse before submitting
+    // a job that can only come back as a 400.
+    if ([...request.prompt].length > 2000) {
+        throw new GenerationError(
+            'ImagineArt prompts are capped at 2,000 characters. Shorten this one and try again.',
+        )
+    }
+
+    const id = await submitJob(request)
+    const url = await poll({
         intervalMs: 3000,
         timeoutMs: 600_000,
         timeoutMessage: 'ImagineArt took too long to finish this one. Try again.',
-        check: async () => {
-            let statusResponse: Response
-
-            try {
-                statusResponse = await httpFetch(`${API_ROOT}/generations/${encodeURIComponent(id)}/status`, {
-                    headers: headersOf(request),
-                })
-            } catch {
-                throw offlineError('ImagineArt')
-            }
-
-            // Polls count toward the rate limit; a 429 here means wait, not fail.
-            if (statusResponse.status === 429) {
-                return null
-            }
-
-            if (!statusResponse.ok) {
-                throw toGenerationError(statusResponse)
-            }
-
-            const body = (await readJson(statusResponse)) as GenerationResponse | null
-
-            if (body?.data?.status === 'failed') {
-                throw new GenerationError(
-                    'ImagineArt could not make this one. Try describing it differently.',
-                )
-            }
-
-            if (body?.data?.status !== 'completed') {
-                return null
-            }
-
-            const imageUrl = body.data.images?.[0]?.url
-
-            if (typeof imageUrl !== 'string' || imageUrl === '') {
-                throw new GenerationError('ImagineArt returned no image for this prompt.')
-            }
-
-            return imageUrl
-        },
+        check: () => checkJob(request, id),
     })
 
     return fetchBinary('ImagineArt', url, 'image/png')
