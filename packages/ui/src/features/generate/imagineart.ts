@@ -54,6 +54,14 @@ function toGenerationError(response: Response): GenerationError {
 
 /** One image per job, so a multi-image run is parallel jobs. */
 async function generateOneImage(request: EngineRequest): Promise<Blob> {
+    // The model caps prompts at 2,000 characters; refuse before submitting
+    // a job that can only come back as a 400.
+    if (request.prompt.length > 2000) {
+        throw new GenerationError(
+            'ImagineArt prompts are capped at 2,000 characters. Shorten this one and try again.',
+        )
+    }
+
     let response: Response
 
     try {
@@ -87,7 +95,7 @@ async function generateOneImage(request: EngineRequest): Promise<Blob> {
             let statusResponse: Response
 
             try {
-                statusResponse = await httpFetch(`${API_ROOT}/generations/${id}/status`, {
+                statusResponse = await httpFetch(`${API_ROOT}/generations/${encodeURIComponent(id)}/status`, {
                     headers: headersOf(request),
                 })
             } catch {

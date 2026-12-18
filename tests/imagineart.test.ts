@@ -53,6 +53,13 @@ test('a failed ImagineArt job surfaces as a generation error', async () => {
     )
 })
 
+test('an over-long prompt is refused before anything is submitted', async () => {
+    await expect(
+        runGeneration(modelRequest('imagineart-2-0', { prompt: 'x'.repeat(2001) })),
+    ).rejects.toThrow('capped at 2,000 characters')
+    expect(httpFetch).not.toHaveBeenCalled()
+})
+
 test('key verification rejects a key ImagineArt refuses', async () => {
     vi.mocked(httpFetch).mockResolvedValueOnce(new Response(null, { status: 401 }))
 
