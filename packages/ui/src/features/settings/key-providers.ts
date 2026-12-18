@@ -333,6 +333,26 @@ export const KEY_PROVIDERS: readonly KeyProvider[] = [
         ],
         fields: [apiKeyField('Your Reve API key')],
     },
+    {
+        id: 'imagineart',
+        name: PROVIDERS.imagineart.name,
+        unlocks: 'ImagineArt 2.0 images',
+        console: { label: 'ImagineArt platform', url: 'https://platform.imagine.art' },
+        setup: [
+            {
+                title: 'Create an API key',
+                detail: 'Keys are made on the ImagineArt platform and shown only once.',
+                url: 'https://platform.imagine.art',
+            },
+            {
+                title: 'Add credits',
+                detail: 'API usage is prepaid in credits; an ImagineArt 2.0 image costs 15 of them.',
+                url: 'https://platform.imagine.art',
+            },
+        ],
+        fields: [apiKeyField('Your ImagineArt API key')],
+        note: 'Umber checks the key with ImagineArt when you connect.',
+    },
 ]
 
 export function findKeyProvider(id: KeyProviderId): KeyProvider {

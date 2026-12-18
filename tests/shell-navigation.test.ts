@@ -55,6 +55,8 @@ test('only https links reach the browser', () => {
 
 test('the proxy carries credentials to provider hosts and nothing else', () => {
     expect(proxyVerdictFor('https://api.openai.com/v1/images', 'POST')).toBe('full')
+    expect(proxyVerdictFor('https://api.imagine.art/v1/image/generate', 'POST')).toBe('full')
+    expect(proxyVerdictFor('https://api.imagine.art/v1/models?limit=1', 'GET')).toBe('full')
     // Finished files come back on CDN hosts that cannot be enumerated; a
     // header-less GET there is no more capable than an `<img src>`.
     expect(proxyVerdictFor('https://cdn.example.com/output.png', 'GET')).toBe('bare-get')

@@ -4,6 +4,7 @@ import { generateBytedanceImages, generateBytedanceVideo } from './bytedance'
 import { GenerationError } from './errors'
 import { generateGoogleImages } from './google'
 import { generateIdeogramImages } from './ideogram'
+import { generateImagineArtImages } from './imagineart'
 import { generateKlingImages, generateKlingVideo } from './kling-three'
 import { generateMinimaxImages, generateMinimaxVideo } from './minimax'
 import { generateOpenAiImages } from './openai'
@@ -39,6 +40,7 @@ const IMAGE_GENERATORS: Readonly<Record<string, Generator>> = {
     minimax: generateMinimaxImages,
     xai: generateXaiImages,
     reve: generateReveImages,
+    imagineart: generateImagineArtImages,
 }
 
 const VIDEO_GENERATORS: Readonly<Record<string, Generator>> = {

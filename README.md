@@ -9,9 +9,9 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/SiebeBaree/umber?color=9A5B2C" alt="MIT license"></a>
 </p>
 
-Umber is a desktop app for generating AI images and videos. It puts twelve providers behind one interface: you bring your own API keys, calls go straight from your machine to the provider and everything you generate stays on disk. There is no Umber account, no server in the middle and no subscription.
+Umber is a desktop app for generating AI images and videos. It puts thirteen providers behind one interface: you bring your own API keys, calls go straight from your machine to the provider and everything you generate stays on disk. There is no Umber account, no server in the middle and no subscription.
 
-Works with Google, OpenAI, Black Forest Labs, ByteDance, Kling, Alibaba, Runway, Ideogram, Recraft, MiniMax, xAI and Reve.
+Works with Google, OpenAI, Black Forest Labs, ByteDance, Kling, Alibaba, Runway, Ideogram, Recraft, MiniMax, xAI, Reve and ImagineArt.
 
 ## Download
 

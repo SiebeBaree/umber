@@ -804,4 +804,18 @@ export const IMAGE_MODELS: readonly ImageModel[] = [
         references: { max: 8, types: COMMON_IMAGE_TYPES },
         pricePerImage: 0.2,
     },
+    // ImagineArt 2.0 renders up to 2K and takes no reference images; the
+    // edit model is a separate API model that needs uploaded image URLs.
+    {
+        id: 'imagineart-2-0',
+        name: 'ImagineArt 2.0',
+        provider: 'imagineart',
+        kind: 'image',
+        releasedOn: '2026-11-17',
+        aspectRatios: ['1:1', '3:2', '2:3', '4:3', '3:4', '16:9', '9:16', '21:9', '4:5', '5:4'],
+        resolutions: ['2K'],
+        maxOutputs: 4,
+        references: NO_REFERENCES,
+        pricePerImage: 0.045,
+    },
 ]

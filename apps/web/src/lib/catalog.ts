@@ -19,6 +19,7 @@ export const LABS = {
     xai: 'xAI',
     reve: 'Reve',
     minimax: 'MiniMax',
+    imagineart: 'ImagineArt',
 } as const satisfies Record<ProviderId, string>
 
 export type LabId = ProviderId
