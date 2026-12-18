@@ -87,6 +87,7 @@ export const PROVIDER_API_HOSTS: ReadonlySet<string> = new Set([
     'api.minimax.io',
     'api.x.ai',
     'api.reve.com',
+    'api.imagine.art',
 ])
 
 /**
