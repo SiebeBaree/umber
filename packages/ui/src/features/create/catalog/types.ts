@@ -19,6 +19,7 @@ export const PROVIDER_IDS = [
     'minimax',
     'xai',
     'reve',
+    'imagineart',
 ] as const
 
 export type ProviderId = (typeof PROVIDER_IDS)[number]

@@ -4,6 +4,7 @@ import blackForestLabs from './black-forest-labs.svg?raw'
 import bytedance from './bytedance.svg?raw'
 import google from './google.svg?raw'
 import ideogram from './ideogram.svg?raw'
+import imagineart from './imagineart.svg?raw'
 import kling from './kling.svg?raw'
 import minimax from './minimax.svg?raw'
 import openai from './openai.svg?raw'
@@ -40,4 +41,5 @@ export const PROVIDER_LOGOS: Readonly<Record<ProviderId, { readonly __html: stri
     minimax: { __html: minimax },
     xai: { __html: xai },
     reve: { __html: reve },
+    imagineart: { __html: imagineart },
 }

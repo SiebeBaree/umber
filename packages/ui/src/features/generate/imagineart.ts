@@ -1,0 +1,162 @@
+import { httpFetch } from '../../lib/http'
+import { GenerationError, offlineError, unexpectedError } from './errors'
+import type { KeyVerification } from './openai'
+import type { EngineRequest } from './request'
+import { fanOut, fetchBinary, poll, readJson } from './shared'
+
+/**
+ * The ImagineArt API: submit an image job, poll it to completion, download
+ * the signed result URL. ImagineArt 2.0 is text-to-image here; the edit
+ * model takes image URLs, so reference files would need the asset-upload
+ * flow first, which this integration does not add.
+ */
+
+const API_ROOT = 'https://api.imagine.art/v1'
+
+const WIRE_MODEL_IDS: Readonly<Record<string, string>> = {
+    'imagineart-2-0': 'imagineart-2.0',
+}
+
+interface GenerationResponse {
+    readonly data?: {
+        readonly id?: string
+        readonly status?: string
+        readonly images?: readonly { readonly url?: string }[]
+    }
+}
+
+function headersOf(request: EngineRequest): Readonly<Record<string, string>> {
+    return {
+        Authorization: `Bearer ${request.credentials['apiKey'] ?? ''}`,
+        Accept: 'application/json',
+    }
+}
+
+function toGenerationError(response: Response): GenerationError {
+    if (response.status === 401 || response.status === 403) {
+        return new GenerationError('ImagineArt rejected the API key. Check it in Settings.')
+    }
+
+    if (response.status === 402) {
+        return new GenerationError(
+            'Your ImagineArt account is out of credits. Top up on the ImagineArt platform.',
+        )
+    }
+
+    if (response.status === 429) {
+        return new GenerationError(
+            'ImagineArt is rate limiting this key. Give it a moment and try again.',
+        )
+    }
+
+    return unexpectedError('ImagineArt', response.status)
+}
+
+/** One image per job, so a multi-image run is parallel jobs. */
+async function generateOneImage(request: EngineRequest): Promise<Blob> {
+    let response: Response
+
+    try {
+        response = await httpFetch(`${API_ROOT}/image/generate`, {
+            headers: headersOf(request),
+            json: {
+                model: WIRE_MODEL_IDS[request.modelId] ?? request.modelId,
+                input: { prompt: request.prompt, aspect_ratio: request.ratio },
+            },
+        })
+    } catch {
+        throw offlineError('ImagineArt')
+    }
+
+    if (!response.ok) {
+        throw toGenerationError(response)
+    }
+
+    const submitted = (await readJson(response)) as GenerationResponse | null
+    const id = submitted?.data?.id
+
+    if (typeof id !== 'string' || id === '') {
+        throw new GenerationError('ImagineArt returned no job for this prompt. Try again.')
+    }
+
+    const url = await poll<string>({
+        intervalMs: 3000,
+        timeoutMs: 600_000,
+        timeoutMessage: 'ImagineArt took too long to finish this one. Try again.',
+        check: async () => {
+            let statusResponse: Response
+
+            try {
+                statusResponse = await httpFetch(`${API_ROOT}/generations/${id}/status`, {
+                    headers: headersOf(request),
+                })
+            } catch {
+                throw offlineError('ImagineArt')
+            }
+
+            // Polls count toward the rate limit; a 429 here means wait, not fail.
+            if (statusResponse.status === 429) {
+                return null
+            }
+
+            if (!statusResponse.ok) {
+                throw toGenerationError(statusResponse)
+            }
+
+            const body = (await readJson(statusResponse)) as GenerationResponse | null
+
+            if (body?.data?.status === 'failed') {
+                throw new GenerationError(
+                    'ImagineArt could not make this one. Try describing it differently.',
+                )
+            }
+
+            if (body?.data?.status !== 'completed') {
+                return null
+            }
+
+            const imageUrl = body.data.images?.[0]?.url
+
+            if (typeof imageUrl !== 'string' || imageUrl === '') {
+                throw new GenerationError('ImagineArt returned no image for this prompt.')
+            }
+
+            return imageUrl
+        },
+    })
+
+    return fetchBinary('ImagineArt', url, 'image/png')
+}
+
+export function generateImagineArtImages(request: EngineRequest): Promise<Blob[]> {
+    return fanOut(request, () => generateOneImage(request))
+}
+
+/** A free authenticated call: the model list rejects an invalid key with 401. */
+export async function verifyImagineArtKey(apiKey: string): Promise<KeyVerification> {
+    let response: Response
+
+    try {
+        response = await httpFetch(`${API_ROOT}/models?limit=1`, {
+            headers: { Authorization: `Bearer ${apiKey}` },
+        })
+    } catch {
+        return {
+            ok: false,
+            message: 'Could not reach ImagineArt. Check your connection and try again.',
+        }
+    }
+
+    if (response.ok) {
+        return { ok: true }
+    }
+
+    if (response.status === 401 || response.status === 403) {
+        return {
+            ok: false,
+            message: 'ImagineArt rejected this key. Paste the full key from the platform.',
+        }
+    }
+
+    return { ok: false, message: `ImagineArt returned an unexpected error (${response.status}).` }
+}

@@ -1,5 +1,6 @@
 import { verifyBflKey } from '../generate/bfl'
 import { verifyGoogleKey } from '../generate/google'
+import { verifyImagineArtKey } from '../generate/imagineart'
 import { verifyOpenAiKey, type KeyVerification } from '../generate/openai'
 import { verifyRecraftKey } from '../generate/recraft'
 import { verifyRunwayKey } from '../generate/runway'
@@ -22,6 +23,7 @@ const VERIFIERS: Readonly<Record<string, Verifier>> = {
     recraft: verifyRecraftKey,
     runway: verifyRunwayKey,
     xai: verifyXaiKey,
+    imagineart: verifyImagineArtKey,
 }
 
 export function verifyConnection(

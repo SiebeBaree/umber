@@ -24,6 +24,7 @@ export const PROVIDERS: Readonly<Record<ProviderId, Provider>> = {
     minimax: { id: 'minimax', name: 'MiniMax' },
     xai: { id: 'xai', name: 'xAI' },
     reve: { id: 'reve', name: 'Reve' },
+    imagineart: { id: 'imagineart', name: 'ImagineArt' },
 }
 
 export const MODELS_BY_MODE = {
