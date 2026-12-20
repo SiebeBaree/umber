@@ -11,13 +11,14 @@ import type { EngineRequest } from './request'
 import { encodeBase64, fetchBinary, poll } from './shared'
 
 /**
- * Kling 3.0 and 4.0 on the API 2.0 surface, split from the legacy module
+ * Kling 3.0, 4.0 and 4.5 Preview on the API 2.0 surface, split from the legacy module
  * because the wire format changed underneath it: typed `contents`, a
  * `settings` object, and one shared `/tasks` query endpoint instead of
  * per-endpoint polling. Kling Image 4.0 lives here too.
  */
 
 const WIRE_MODEL_IDS: Readonly<Record<string, string>> = {
+    'kling-4-5-preview': 'kling-4.5-preview',
     'kling-4-0-flash': 'kling-4.0-flash',
     'kling-4-0': 'kling-4.0',
     'kling-3-0-turbo': 'kling-3.0-turbo',
@@ -54,6 +55,13 @@ async function klingThreeContents(request: EngineRequest): Promise<Record<string
     if (request.modelId === 'kling-4-0-flash' && lastFrame !== undefined) {
         throw new GenerationError('Kling 4.0 Flash does not accept an end frame.')
     }
+
+    if (request.modelId === 'kling-4-5-preview' && request.references.length > 0) {
+        throw new GenerationError(
+            'Kling 4.5 Preview takes start and end frames, not reference images. Remove the references.',
+        )
+    }
+
     const imageLimit = isKlingFour(request.modelId) ? 10 : 7
 
     if (
@@ -94,10 +102,10 @@ async function createKlingThreeTask(request: EngineRequest): Promise<string> {
 
     const settings = {
         // A composer prompt is one shot; multi-shot is a prompt-format feature.
-        // Turbo and 4.0 always render audio and take neither switch.
-        ...(request.modelId === 'kling-3-0-turbo' || kling4
-            ? {}
-            : { multi_shot: false, audio: 'off' }),
+        // Only 3.0 and 3.0 Omni take these switches; the rest always render audio.
+        ...(request.modelId === 'kling-3-0' || request.modelId === 'kling-3-0-omni'
+            ? { multi_shot: false, audio: 'off' }
+            : {}),
         // Kling writes its tiers lowercase, `4k` included.
         resolution: request.resolution.toLowerCase(),
         duration: request.durationSeconds,
@@ -158,12 +166,12 @@ function awaitKlingThreeTask(request: EngineRequest, taskId: string): Promise<Kl
 function requireApiKey(request: EngineRequest): void {
     if ((request.credentials['apiKey'] ?? '') === '') {
         throw new GenerationError(
-            'Kling 3.0 and 4.0 need an API key, not the older key pair. Reconnect Kling in Settings with a key from the developer console.',
+            'Kling 3.0 and newer need an API key, not the older key pair. Reconnect Kling in Settings with a key from the developer console.',
         )
     }
 }
 
-/** One Kling entry point for the engine: 3.0 and 4.0 run on API 2.0,
+/** One Kling entry point for the engine: 3.0 and newer run on API 2.0,
  * everything else on the legacy surface, so the split happens here. */
 export function generateKlingVideo(request: EngineRequest): Promise<Blob[]> {
     return Object.hasOwn(WIRE_MODEL_IDS, request.modelId)

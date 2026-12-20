@@ -12,6 +12,9 @@ import { decodeBase64Blob, encodeDataUri, fanOut, fetchBinary, poll, readJson } 
 
 const API_ROOT = 'https://ark.ap-southeast.bytepluses.com/api/v3'
 
+/** Under BytePlus's 64 MB request cap, with room left for the prompt and fields. */
+const MAX_IMAGE_BODY_BYTES = 63 * 1024 * 1024
+
 /**
  * ModelArk addresses models by dated id, with no unversioned alias. The
  * `dreamina-` prefix is real and belongs to the Seedance 2.x line only.
@@ -25,6 +28,7 @@ const WIRE_MODEL_IDS: Readonly<Record<string, string>> = {
     'seedream-5-lite': 'seedream-5-0-lite-260128',
     'seedream-4-5': 'seedream-4-5-251128',
     'seedream-4': 'seedream-4-0-250828',
+    'seedance-2-6': 'dreamina-seedance-2-6-261215',
     'seedance-2-5-flash': 'dreamina-seedance-2-5-flash-261115',
     'seedance-2-5': 'dreamina-seedance-2-5-260628',
     'seedance-2-0': 'dreamina-seedance-2-0-260128',
@@ -107,9 +111,17 @@ export function generateBytedanceImages(request: EngineRequest): Promise<Blob[]>
 }
 
 const REFERENCE_CAPS: Readonly<Record<string, number>> = {
+    'seedance-2-6': 30,
     'seedance-2-5': 30,
     'seedance-2-5-flash': 10,
 }
+
+/** The 2.5 generation and later: native audio, and frames or references but not both. */
+const OMNI_SEEDANCE: ReadonlySet<string> = new Set([
+    'seedance-2-6',
+    'seedance-2-5',
+    'seedance-2-5-flash',
+])
 
 interface SeedanceTask {
     readonly id?: string
@@ -126,16 +138,22 @@ interface SeedanceTask {
 async function seedanceContent(request: EngineRequest): Promise<Record<string, unknown>[]> {
     const framed = request.firstFrame !== undefined || request.lastFrame !== undefined
 
-    // 2.5 treats frames and references as separate modes it will not mix.
-    if (request.modelId.startsWith('seedance-2-5') && framed && request.references.length > 0) {
+    if (request.lastFrame !== undefined && request.firstFrame === undefined) {
         throw new GenerationError(
-            'Seedance 2.5 takes either frames or reference images, not both. Remove one or the other.',
+            'Seedance renders towards an end frame only from a start frame. Add one, or remove the end frame.',
+        )
+    }
+
+    // 2.5 and 2.6 treat frames and references as separate modes they will not mix.
+    if (OMNI_SEEDANCE.has(request.modelId) && framed && request.references.length > 0) {
+        throw new GenerationError(
+            'Seedance 2.5 and 2.6 take either frames or reference images, not both. Remove one or the other.',
         )
     }
 
     const content: Record<string, unknown>[] = [{ type: 'text', text: request.prompt }]
 
-    // Seedance 2.5 raised the reference-image ceiling from 9 to 30; Flash takes 10.
+    // Seedance 2.5 and 2.6 raised the reference-image ceiling from 9 to 30; 2.5 Flash takes 10.
     const referenceCap = REFERENCE_CAPS[request.modelId] ?? 9
     const stills: readonly (readonly [File | undefined, string])[] = [
         [request.firstFrame, 'first_frame'],
@@ -144,6 +162,15 @@ async function seedanceContent(request: EngineRequest): Promise<Record<string, u
             .slice(0, referenceCap)
             .map((file) => [file, 'reference_image'] as const),
     ]
+
+    // Base64 grows every file by a third, so thirty large stills can overflow the body.
+    const encodedBytes = stills.reduce((total, [file]) => total + ((file?.size ?? 0) * 4) / 3, 0)
+
+    if (encodedBytes > MAX_IMAGE_BODY_BYTES) {
+        throw new GenerationError(
+            'These images are too large for ByteDance, which takes 64 MB per request. Use fewer or smaller images.',
+        )
+    }
 
     for (const [file, role] of stills) {
         if (file !== undefined) {
@@ -179,8 +206,8 @@ async function createSeedanceTask(request: EngineRequest): Promise<string> {
                         : 'adaptive',
                 duration: request.durationSeconds,
                 watermark: false,
-                // 2.5 renders native audio; saying so keeps the bill honest.
-                ...(request.modelId.startsWith('seedance-2-5') ? { generate_audio: true } : {}),
+                // 2.5 and 2.6 render native audio; saying so keeps the bill honest.
+                ...(OMNI_SEEDANCE.has(request.modelId) ? { generate_audio: true } : {}),
             },
         })
     } catch {
