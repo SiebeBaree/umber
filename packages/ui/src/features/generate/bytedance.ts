@@ -25,6 +25,7 @@ const WIRE_MODEL_IDS: Readonly<Record<string, string>> = {
     'seedream-5-lite': 'seedream-5-0-lite-260128',
     'seedream-4-5': 'seedream-4-5-251128',
     'seedream-4': 'seedream-4-0-250828',
+    'seedance-2-6': 'dreamina-seedance-2-6-261215',
     'seedance-2-5-flash': 'dreamina-seedance-2-5-flash-261115',
     'seedance-2-5': 'dreamina-seedance-2-5-260628',
     'seedance-2-0': 'dreamina-seedance-2-0-260128',
@@ -107,9 +108,17 @@ export function generateBytedanceImages(request: EngineRequest): Promise<Blob[]>
 }
 
 const REFERENCE_CAPS: Readonly<Record<string, number>> = {
+    'seedance-2-6': 30,
     'seedance-2-5': 30,
     'seedance-2-5-flash': 10,
 }
+
+/** The 2.5 generation and later: native audio, and frames or references but not both. */
+const OMNI_SEEDANCE: ReadonlySet<string> = new Set([
+    'seedance-2-6',
+    'seedance-2-5',
+    'seedance-2-5-flash',
+])
 
 interface SeedanceTask {
     readonly id?: string
@@ -126,16 +135,16 @@ interface SeedanceTask {
 async function seedanceContent(request: EngineRequest): Promise<Record<string, unknown>[]> {
     const framed = request.firstFrame !== undefined || request.lastFrame !== undefined
 
-    // 2.5 treats frames and references as separate modes it will not mix.
-    if (request.modelId.startsWith('seedance-2-5') && framed && request.references.length > 0) {
+    // 2.5 and 2.6 treat frames and references as separate modes they will not mix.
+    if (OMNI_SEEDANCE.has(request.modelId) && framed && request.references.length > 0) {
         throw new GenerationError(
-            'Seedance 2.5 takes either frames or reference images, not both. Remove one or the other.',
+            'Seedance 2.5 and 2.6 take either frames or reference images, not both. Remove one or the other.',
         )
     }
 
     const content: Record<string, unknown>[] = [{ type: 'text', text: request.prompt }]
 
-    // Seedance 2.5 raised the reference-image ceiling from 9 to 30; Flash takes 10.
+    // Seedance 2.5 and 2.6 raised the reference-image ceiling from 9 to 30; 2.5 Flash takes 10.
     const referenceCap = REFERENCE_CAPS[request.modelId] ?? 9
     const stills: readonly (readonly [File | undefined, string])[] = [
         [request.firstFrame, 'first_frame'],
@@ -179,8 +188,8 @@ async function createSeedanceTask(request: EngineRequest): Promise<string> {
                         : 'adaptive',
                 duration: request.durationSeconds,
                 watermark: false,
-                // 2.5 renders native audio; saying so keeps the bill honest.
-                ...(request.modelId.startsWith('seedance-2-5') ? { generate_audio: true } : {}),
+                // 2.5 and 2.6 render native audio; saying so keeps the bill honest.
+                ...(OMNI_SEEDANCE.has(request.modelId) ? { generate_audio: true } : {}),
             },
         })
     } catch {

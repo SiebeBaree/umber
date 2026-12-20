@@ -106,6 +106,21 @@ export const VIDEO_MODELS: readonly VideoModel[] = [
         assets: { lastFrame: true, referenceImages: 0, types: COMMON_IMAGE_TYPES },
         pricePerSecond: { '720p': 0.17, '1080p': 0.29 },
     },
+    // A beta on API 2.0: start and end frames, no references. 480p is Kling's
+    // draft tier, billed and returned like any other clip. List prices; the
+    // launch offer is not applied.
+    {
+        id: 'kling-4-5-preview',
+        name: 'Kling 4.5 Preview',
+        provider: 'kuaishou',
+        kind: 'video',
+        releasedOn: '2026-12-15',
+        aspectRatios: ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9'],
+        resolutions: ['480p', '1080p'],
+        durations: { kind: 'range', min: 3, max: 45, step: 1 },
+        assets: { lastFrame: true, referenceImages: 0, types: ['image/jpeg', 'image/png'] },
+        pricePerSecond: { '480p': 0.066, '1080p': 0.246 },
+    },
     // Priced without an input video, which Umber never sends, and in SDR.
     // Kling takes ten images in total, so eight references leave room for
     // both frames. References route the run through Omni.
@@ -196,6 +211,20 @@ export const VIDEO_MODELS: readonly VideoModel[] = [
         durations: { kind: 'list', seconds: [5, 10] },
         assets: { lastFrame: true, referenceImages: 0, types: ['image/jpeg', 'image/png'] },
         pricePerSecond: { '720p': 0.042, '1080p': 0.07 },
+    },
+    // 2.6 drops 480p and keeps 2.5's 30-second clips and 30 references.
+    // Billed by output tokens; these are BytePlus's 16:9 per-second figures.
+    {
+        id: 'seedance-2-6',
+        name: 'Seedance 2.6',
+        provider: 'bytedance',
+        kind: 'video',
+        releasedOn: '2026-12-18',
+        aspectRatios: ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9'],
+        resolutions: ['720p', '1080p', '4K'],
+        durations: { kind: 'range', min: 4, max: 30, step: 1 },
+        assets: { lastFrame: true, referenceImages: 30, types: COMMON_IMAGE_TYPES },
+        pricePerSecond: { '720p': 0.253, '1080p': 0.622, '4K': 1.011 },
     },
     // Flash is 2.5 at $7 per million tokens instead of $10.70, with ten
     // reference images instead of thirty. These are BytePlus's 16:9 figures.
