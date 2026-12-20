@@ -12,6 +12,9 @@ import { decodeBase64Blob, encodeDataUri, fanOut, fetchBinary, poll, readJson } 
 
 const API_ROOT = 'https://ark.ap-southeast.bytepluses.com/api/v3'
 
+/** Under BytePlus's 64 MB request cap, with room left for the prompt and fields. */
+const MAX_IMAGE_BODY_BYTES = 63 * 1024 * 1024
+
 /**
  * ModelArk addresses models by dated id, with no unversioned alias. The
  * `dreamina-` prefix is real and belongs to the Seedance 2.x line only.
@@ -135,6 +138,12 @@ interface SeedanceTask {
 async function seedanceContent(request: EngineRequest): Promise<Record<string, unknown>[]> {
     const framed = request.firstFrame !== undefined || request.lastFrame !== undefined
 
+    if (request.lastFrame !== undefined && request.firstFrame === undefined) {
+        throw new GenerationError(
+            'Seedance renders towards an end frame only from a start frame. Add one, or remove the end frame.',
+        )
+    }
+
     // 2.5 and 2.6 treat frames and references as separate modes they will not mix.
     if (OMNI_SEEDANCE.has(request.modelId) && framed && request.references.length > 0) {
         throw new GenerationError(
@@ -153,6 +162,15 @@ async function seedanceContent(request: EngineRequest): Promise<Record<string, u
             .slice(0, referenceCap)
             .map((file) => [file, 'reference_image'] as const),
     ]
+
+    // Base64 grows every file by a third, so thirty large stills can overflow the body.
+    const encodedBytes = stills.reduce((total, [file]) => total + ((file?.size ?? 0) * 4) / 3, 0)
+
+    if (encodedBytes > MAX_IMAGE_BODY_BYTES) {
+        throw new GenerationError(
+            'These images are too large for ByteDance, which takes 64 MB per request. Use fewer or smaller images.',
+        )
+    }
 
     for (const [file, role] of stills) {
         if (file !== undefined) {

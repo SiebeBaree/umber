@@ -150,3 +150,20 @@ test.each([
     } as const
     expect(estimateCost(model, settings)).toBeCloseTo(cost, 8)
 })
+
+test('Seedance refuses references past the 64 MB request body before sending', async () => {
+    const large = new File([new Uint8Array(3 * 1024 * 1024)], 'large.png', { type: 'image/png' })
+    await expect(
+        runGeneration(
+            modelRequest('seedance-2-6', { references: Array.from({ length: 30 }, () => large) }),
+        ),
+    ).rejects.toThrow(/64 MB per request/u)
+    expect(httpFetch).not.toHaveBeenCalled()
+})
+
+test('Seedance refuses an end frame without a start frame before sending', async () => {
+    await expect(
+        runGeneration(modelRequest('seedance-2-6', { lastFrame: referenceImage() })),
+    ).rejects.toThrow(/only from a start frame/u)
+    expect(httpFetch).not.toHaveBeenCalled()
+})
