@@ -1,6 +1,6 @@
 {
     "name": "@umber/desktop",
-    "version": "0.5.6",
+    "version": "0.5.7",
     "private": true,
     "description": "The Electron shell for Umber. Mounts @umber/ui and nothing else.",
     "license": "MIT",
