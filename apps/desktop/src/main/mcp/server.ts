@@ -28,7 +28,7 @@ export class McpListener {
     private readonly jobs: GenerationJobs
 
     constructor(private readonly options: McpListenerOptions) {
-        this.jobs = new GenerationJobs({ ...options, limits: () => options.settings().limits })
+        this.jobs = new GenerationJobs(options)
     }
 
     async start(): Promise<number> {

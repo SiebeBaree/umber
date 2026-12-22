@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -10,8 +10,8 @@ import { GenerationJobs } from '../apps/desktop/src/main/mcp/jobs'
 import { SpendLedger } from '../apps/desktop/src/main/mcp/spend'
 import type {
     GenerationRequest,
+    McpSettings,
     MediaKind,
-    SpendingLimit,
 } from '../packages/ui/src/features/mcp/contract'
 import { fakeRenderer, type FakeRenderer } from './mcp-renderer'
 
@@ -21,23 +21,22 @@ afterEach(async () => {
     await Promise.all(cleanups.splice(0).map((cleanup) => cleanup()))
 })
 
-async function setup(renderer: FakeRenderer, limits: readonly SpendingLimit[] = []) {
+async function setup(renderer: FakeRenderer, limits: McpSettings['limits'] = []) {
     const directory = await mkdtemp(join(tmpdir(), 'umber-jobs-test-'))
-    const files = new CreationFiles()
     cleanups.push(
         // The ledger may still be writing, so give it a moment.
         () => rm(directory, { recursive: true, maxRetries: 5, retryDelay: 20 }),
-        () => files.clear(),
     )
     const ledger = await SpendLedger.open(join(directory, 'spend.json'))
+    const state = { enabled: true }
     const jobs = new GenerationJobs({
         dispatch: renderer.dispatch,
         ledger,
-        files,
-        limits: () => limits,
+        files: new CreationFiles(join(directory, 'files')),
+        settings: () => ({ enabled: state.enabled, access: 'both', limits }),
         settled: () => {},
     })
-    return { jobs, ledger }
+    return { directory, jobs, ledger, state }
 }
 
 const request = (kind: MediaKind, prompt = 'A vase'): GenerationRequest =>
@@ -70,7 +69,7 @@ test('an image and a video run side by side, and a second of a kind is told whic
     await expect(jobs.submit(request('image', 'Another'))).rejects.toThrow(image.jobId)
 })
 
-test('a refusal counts no spend, while a renderer that vanished counts the estimate', async () => {
+test('a refusal counts no spend, while a run that went missing counts the estimate', async () => {
     const refused = await setup(fakeRenderer({ failure: 'refused' }))
     const first = await refused.jobs.submit(request('image'))
     expect(await refused.jobs.wait(first.jobId)).toMatchObject({
@@ -83,7 +82,7 @@ test('a refusal counts no spend, while a renderer that vanished counts the estim
     const second = await lost.jobs.submit(request('image'))
     expect(await lost.jobs.wait(second.jobId)).toMatchObject({
         status: 'failed',
-        error: expect.stringContaining('stopped responding'),
+        error: expect.stringContaining('may have charged'),
     })
     expect(lost.ledger.spent(null)).toBe(0.1)
 })
@@ -117,4 +116,24 @@ test('a burst of settling video jobs never evicts a running image job', async ()
         await jobs.wait(video.jobId)
     }
     expect(await jobs.wait(image.jobId, 0)).toMatchObject({ status: 'running' })
+})
+
+test('a request still being priced does not start once the user turns MCP off', async () => {
+    const renderer = fakeRenderer()
+    const { jobs, state } = await setup(renderer)
+    const submitted = jobs.submit(request('image'))
+    state.enabled = false
+    await expect(submitted).rejects.toThrow('turned MCP off')
+    expect(renderer.generated()).toBe(0)
+})
+
+test('a file the disk refuses is still reported, with where the user can find it', async () => {
+    const { directory, jobs } = await setup(fakeRenderer())
+    // A file where the folder should be makes every write fail.
+    await writeFile(join(directory, 'files'), '')
+    const { jobId } = await jobs.submit(request('image'))
+    expect(await jobs.wait(jobId)).toMatchObject({
+        status: 'succeeded',
+        outputs: [{ id: 'saved', path: null, note: expect.stringContaining('Create page') }],
+    })
 })

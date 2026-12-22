@@ -1,6 +1,13 @@
 import { readFile, rename, writeFile } from 'node:fs/promises'
 
-import type { LimitPeriod, AgentAccess, MediaKind, McpSettings, SpendingLimit } from '@umber/ui/mcp'
+import {
+    AgentError,
+    type LimitPeriod,
+    type AgentAccess,
+    type MediaKind,
+    type McpSettings,
+    type SpendingLimit,
+} from '@umber/ui/mcp'
 
 export const DEFAULT_SETTINGS: McpSettings = { enabled: false, access: 'images', limits: [] }
 
@@ -11,6 +18,15 @@ const PERIODS: readonly LimitPeriod[] = [1, 7, 30, null]
 export function kindsOf(access: AgentAccess): readonly MediaKind[] {
     if (access === 'both') return ['image', 'video']
     return access === 'images' ? ['image'] : ['video']
+}
+
+/** Throws what the agent should tell the user when the settings do not allow `kind`. */
+export function requireAllowed({ access, enabled }: McpSettings, kind: MediaKind): void {
+    if (!enabled) throw new AgentError('The user turned MCP off in Umber Settings.')
+    if (!kindsOf(access).includes(kind))
+        throw new AgentError(
+            `The user has ${kind}s turned off for agents. Ask them to allow ${kind}s under MCP in Umber Settings.`,
+        )
 }
 
 function parseLimit(value: unknown): SpendingLimit {

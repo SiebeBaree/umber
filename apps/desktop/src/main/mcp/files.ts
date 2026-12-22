@@ -1,7 +1,5 @@
-import { randomUUID } from 'node:crypto'
 import { rmSync } from 'node:fs'
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
 import { basename, isAbsolute, join } from 'node:path'
 
 import { AgentError, type MediaFile, type ReferenceImage } from '@umber/ui/mcp'
@@ -54,27 +52,36 @@ export async function readImages(paths: readonly string[]): Promise<readonly Ref
     return images
 }
 
+const UNSAVED =
+    'Umber could not write this file. Ask the user to free up disk space and to save it from the Create page in Umber before quitting.'
+
 /**
  * Copies of creations that agents can open. The gallery keeps the originals in
- * the renderer's own storage, which has no paths. The folder is private to this
- * user and lasts until Umber quits or its data is erased.
+ * the renderer's own storage, which has no paths. `folder` is Umber's own, so
+ * whatever a crash leaves in it is cleared on the next launch.
  */
 export class CreationFiles {
-    private readonly folder = join(tmpdir(), `umber-${randomUUID()}`)
+    constructor(private readonly folder: string) {}
 
     /** `path` is null when the disk refused the copy, so a paid result still gets reported. */
     async save({ bytes, fileName, id, mediaType }: MediaFile) {
+        const described = { id, mediaType, sizeBytes: bytes.length }
         const path = join(this.folder, basename(fileName))
-        const saved = await mkdir(this.folder, { recursive: true, mode: 0o700 })
-            .then(() => writeFile(path, bytes))
-            .then(
-                () => true,
-                () => false,
-            )
-        return { id, mediaType, sizeBytes: bytes.length, path: saved ? path : null }
+        try {
+            await mkdir(this.folder, { recursive: true, mode: 0o700 })
+            await writeFile(path, bytes)
+            return { ...described, path }
+        } catch {
+            return { ...described, path: null, note: UNSAVED }
+        }
     }
 
+    /** Windows refuses to delete a file that is open elsewhere. The next launch gets it. */
     clear(): void {
-        rmSync(this.folder, { recursive: true, force: true })
+        try {
+            rmSync(this.folder, { recursive: true, force: true })
+        } catch (error: unknown) {
+            console.warn('Could not delete the files made for agents', error)
+        }
     }
 }

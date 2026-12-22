@@ -29,7 +29,7 @@ async function start(renderer = fakeRenderer(), overrides: Partial<McpSettings> 
         version: '1.2.3',
         dispatch: renderer.dispatch,
         ledger: await SpendLedger.open(join(directory, 'spend.json')),
-        files: new CreationFiles(),
+        files: new CreationFiles(join(directory, 'files')),
         settings: () => ({ enabled: true, access: 'both', limits: [], ...overrides }),
         settled: () => {},
     })
@@ -37,10 +37,7 @@ async function start(renderer = fakeRenderer(), overrides: Partial<McpSettings> 
     cleanups.push(
         // The ledger may still be writing, so give it a moment.
         () => rm(directory, { recursive: true, maxRetries: 5, retryDelay: 20 }),
-        async () => {
-            await listener.stop()
-            listener.clear()
-        },
+        () => listener.stop(),
     )
     return { listener, renderer, directory, url: `http://127.0.0.1:${port}/mcp` }
 }

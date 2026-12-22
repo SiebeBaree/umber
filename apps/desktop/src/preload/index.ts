@@ -1,4 +1,4 @@
-import { UNEXPECTED_FAILURE, type McpRequest, type McpStatus } from '@umber/ui/mcp'
+import type { McpRequest, McpStatus } from '@umber/ui/mcp'
 import type { UpdateStatus } from '@umber/ui/updates'
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 
@@ -40,7 +40,7 @@ const bridge: UmberBridge = {
                         () =>
                             ipcRenderer.invoke(MCP_CHANNELS.response, request.id, {
                                 ok: false,
-                                message: UNEXPECTED_FAILURE,
+                                message: null,
                             }),
                     )
                     .catch(() => {

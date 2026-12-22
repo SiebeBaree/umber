@@ -49,7 +49,7 @@ async function controller() {
     const mcp = new McpController(path, await readSettings(path), {
         version: '1.2.3',
         ledger,
-        files: new CreationFiles(),
+        files: new CreationFiles(join(root, 'files')),
         dispatch: fakeRenderer().dispatch,
         changed,
     })

@@ -80,7 +80,7 @@ async function call<Action extends McpAction>(
 ): Promise<McpCalls[Action]['output']> {
     const message = { id: crypto.randomUUID(), action, input } as Parameters<typeof serveMcp>[0]
     const reply = await serveMcp(message, connected, generation)
-    if (!reply.ok) throw new Error(reply.message)
+    if (!reply.ok) throw new Error(reply.message ?? 'Unexpected failure')
     return reply.value as McpCalls[Action]['output']
 }
 
@@ -232,4 +232,13 @@ test('a storage failure still hands over the paid image and says it was not save
     const { details, outputs } = await call('generate', { ...request, count: 1 })
     expect(details).toMatchObject({ savedToGallery: false })
     expect(new TextDecoder().decode(outputs[0]?.bytes)).toBe('recover me')
+})
+
+test('a failure after the provider delivered is not passed off as a refusal', async () => {
+    const unreadable = testMedia('charged')
+    unreadable.arrayBuffer = () => Promise.reject(new Error('Out of memory'))
+    vi.mocked(runGeneration).mockResolvedValueOnce([unreadable])
+    expect(
+        await serveMcp({ id: 'job', action: 'generate', input: request }, keys, generation),
+    ).toEqual({ ok: false, message: null })
 })

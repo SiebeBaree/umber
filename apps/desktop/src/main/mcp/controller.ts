@@ -54,7 +54,10 @@ export class McpController {
     reset = () =>
         this.serialize(async () => {
             // Stop admission before checking work in flight. Otherwise a request can
-            // start during the settings write and repopulate an erased gallery.
+            // start during the settings write and repopulate an erased gallery. The
+            // settings go first, to refuse a request that is still being priced.
+            const previous = this.settings
+            this.settings = DEFAULT_SETTINGS
             await this.server.stop()
             this.listening = false
             try {
@@ -63,8 +66,8 @@ export class McpController {
                 await writeJson(this.path, DEFAULT_SETTINGS)
                 await this.options.ledger.clear()
                 this.server.clear()
-                this.settings = DEFAULT_SETTINGS
             } catch (error: unknown) {
+                this.settings = previous
                 await this.synchronize()
                 throw error
             }

@@ -16,7 +16,11 @@ export async function registerMcpIpc() {
     // access, limits and recorded spend a user already has carry over.
     const path = join(app.getPath('userData'), 'local-api.json')
     const ledger = await SpendLedger.open(join(app.getPath('userData'), 'local-api-spend.json'))
-    const files = new CreationFiles()
+    const files = new CreationFiles(join(app.getPath('userData'), 'agent-files'))
+    // A second Umber on this profile cannot get the port, so it never has files of
+    // its own here. It leaves the folder to the one agents are using.
+    const ownsFiles = app.requestSingleInstanceLock()
+    if (ownsFiles) files.clear()
     const renderer = new McpRenderer()
     const controller = new McpController(path, await readSettings(path), {
         version: app.getVersion(),
@@ -49,7 +53,7 @@ export async function registerMcpIpc() {
     app.on('before-quit', () => {
         renderer.disconnect()
         void controller.stop()
-        files.clear()
+        if (ownsFiles) files.clear()
     })
     return { keepWindow: () => controller.status().enabled || controller.busy }
 }

@@ -1,16 +1,10 @@
 import { McpServer, type CallToolResult } from '@modelcontextprotocol/server'
-import {
-    AgentError,
-    UNEXPECTED_FAILURE,
-    type GenerationRequest,
-    type McpSettings,
-    type MediaKind,
-} from '@umber/ui/mcp'
+import { AgentError, type GenerationRequest, type McpSettings, type MediaKind } from '@umber/ui/mcp'
 import { z } from 'zod'
 
 import { readImages, type CreationFiles } from './files'
 import type { Dispatch, GenerationJobs } from './jobs'
-import { kindsOf } from './preferences'
+import { kindsOf, requireAllowed } from './preferences'
 import type { SpendLedger } from './spend'
 
 export interface ToolsOptions {
@@ -90,7 +84,10 @@ function answering<Input>(work: (input: Input) => Promise<unknown>) {
         try {
             return { content: [{ type: 'text', text: JSON.stringify(await work(input)) }] }
         } catch (error: unknown) {
-            const text = error instanceof AgentError ? error.message : UNEXPECTED_FAILURE
+            const text =
+                error instanceof AgentError
+                    ? error.message
+                    : 'Umber could not complete this request.'
             return { isError: true, content: [{ type: 'text', text }] }
         }
     }
@@ -106,24 +103,18 @@ const SPENDS_MONEY = {
 
 /** What the tools do once their arguments are valid, behind the user's access setting. */
 function actions({ dispatch, files, jobs, ledger, settings }: ToolsOptions) {
-    const requireAllowed = (kind: MediaKind) => {
-        if (!kindsOf(settings().access).includes(kind))
-            throw new AgentError(
-                `The user has ${kind}s turned off for agents. Ask them to allow ${kind}s under MCP in Umber Settings.`,
-            )
-    }
     return {
         models: async (kind: MediaKind) => {
-            requireAllowed(kind)
+            requireAllowed(settings(), kind)
             return await dispatch('models', kind)
         },
         estimate: async (kind: MediaKind, load: () => Promise<GenerationRequest>) => {
-            requireAllowed(kind)
+            requireAllowed(settings(), kind)
             const estimate = await dispatch('estimate', await load())
             return { ...estimate, limits: ledger.remaining(settings().limits) }
         },
         generate: async (kind: MediaKind, load: () => Promise<GenerationRequest>) => {
-            requireAllowed(kind)
+            requireAllowed(settings(), kind)
             return jobs.submit(await load())
         },
         wait: (jobId: string) => jobs.wait(jobId),

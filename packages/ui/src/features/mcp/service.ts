@@ -12,7 +12,6 @@ import type { GenerationApi } from '../generate/generation-context'
 import type { KeysApi } from '../keys/keys-context'
 import {
     AgentError,
-    UNEXPECTED_FAILURE,
     type GenerationRequest,
     type McpCalls,
     type McpReply,
@@ -161,9 +160,6 @@ export async function serveMcp(
     try {
         return { ok: true, value: await answer(request, keys, generation) }
     } catch (error: unknown) {
-        return {
-            ok: false,
-            message: error instanceof AgentError ? error.message : UNEXPECTED_FAILURE,
-        }
+        return { ok: false, message: error instanceof AgentError ? error.message : null }
     }
 }

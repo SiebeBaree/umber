@@ -75,6 +75,7 @@ export class McpRenderer {
             const settle = (reply: McpReply) => {
                 // The id ties this reply to `action`, which IPC cannot express in types.
                 if (reply.ok) resolve(reply.value as McpCalls[Action]['output'])
+                else if (reply.message === null) reject(new Error('The Umber renderer failed'))
                 else reject(new AgentError(reply.message))
             }
             this.pending.set(id, { settle, reject, timer })

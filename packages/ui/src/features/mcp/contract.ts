@@ -121,12 +121,11 @@ export type McpRequest = {
 
 export type McpReply<Action extends McpAction = McpAction> =
     | { readonly ok: true; readonly value: McpCalls[Action]['output'] }
-    | { readonly ok: false; readonly message: string }
+    /** Null when something broke, which leaves open whether a provider charged for it. */
+    | { readonly ok: false; readonly message: string | null }
 
 /** A failure whose message is written for the agent. Any other error stays private. */
 export class AgentError extends Error {}
-
-export const UNEXPECTED_FAILURE = 'Umber could not complete this request.'
 
 export interface McpBridge {
     status(): Promise<McpStatus>

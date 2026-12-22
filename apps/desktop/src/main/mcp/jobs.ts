@@ -5,11 +5,12 @@ import {
     type GenerationRequest,
     type McpAction,
     type McpCalls,
+    type McpSettings,
     type MediaKind,
-    type SpendingLimit,
 } from '@umber/ui/mcp'
 
 import type { CreationFiles } from './files'
+import { requireAllowed } from './preferences'
 import type { SpendLedger } from './spend'
 
 /** Runs one call in the renderer. Rejects with an `AgentError` when Umber refuses it. */
@@ -22,7 +23,7 @@ export interface JobsOptions {
     readonly dispatch: Dispatch
     readonly ledger: SpendLedger
     readonly files: CreationFiles
-    readonly limits: () => readonly SpendingLimit[]
+    readonly settings: () => McpSettings
     /** Called once a generation settles and its spend is counted. */
     readonly settled: () => void
 }
@@ -94,7 +95,10 @@ export class GenerationJobs {
             )
         // Validation failures answer here, before any job exists or any provider is called.
         const { estimatedTotalCost } = await this.options.dispatch('estimate', request)
-        const release = this.options.ledger.reserve(this.options.limits(), estimatedTotalCost)
+        // The user may have turned this off, or erased everything, during the estimate.
+        const settings = this.options.settings()
+        requireAllowed(settings, kind)
+        const release = this.options.ledger.reserve(settings.limits, estimatedTotalCost)
         this.evictOverflow()
         const job: Job = { id: randomUUID(), kind, done: Promise.resolve() }
         this.jobs.set(job.id, job)
@@ -128,7 +132,7 @@ export class GenerationJobs {
         cost: number | null,
         release: () => void,
     ): Promise<void> {
-        // A lost renderer may still have been charged, so it counts the estimate.
+        // Anything but a refusal may still have been charged, so it counts the estimate.
         let spent = cost ?? 0
         try {
             const { details, outputs, ...costs } = await this.options.dispatch('generate', request)
@@ -146,7 +150,7 @@ export class GenerationJobs {
                 status: 'failed',
                 error: refused
                     ? error.message
-                    : 'The Umber window stopped responding. The provider may have accepted the request. Look in the Umber gallery before generating again.',
+                    : 'Umber lost track of this generation, and the provider may have charged for it. Look in the Umber gallery before generating again.',
             }
         } finally {
             // Count before releasing the hold, so the spend is never briefly invisible.

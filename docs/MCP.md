@@ -58,7 +58,7 @@ Umber runs one image job and one video job for agents at a time. You can keep ge
 
 Agents pass reference images and video frames as absolute paths. Umber reads PNG, JPEG and WebP files of up to 10 MiB each and 100 MiB per request. It checks the file's contents and refuses anything that is not an image. On macOS, the system may ask once whether Umber can read a folder such as Documents.
 
-Results come back as paths too. These are copies in a temporary folder, and Umber deletes them when it quits. The agent has to copy the ones you want in your project. The originals stay in the gallery.
+Results come back as paths too. These are copies in Umber's own data folder, and Umber deletes them when it quits. The agent has to copy the ones you want in your project. The originals stay in the gallery.
 
 ## Access and spending limits
 
