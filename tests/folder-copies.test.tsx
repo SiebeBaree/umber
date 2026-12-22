@@ -38,6 +38,7 @@ const host: Host = {
         openFolder: () => Promise.resolve(),
         save,
         trash: () => Promise.resolve(),
+        trashAll: () => Promise.resolve(),
         reveal: () => Promise.resolve(false),
     },
 }

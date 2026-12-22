@@ -101,6 +101,10 @@ export async function registerLibraryIpc(): Promise<void> {
         rendererOnly((ids: unknown) => library.trash(z.array(id).parse(ids))),
     )
     ipcMain.handle(
+        LIBRARY_CHANNELS.trashAll,
+        rendererOnly(() => library.trashAll()),
+    )
+    ipcMain.handle(
         LIBRARY_CHANNELS.reveal,
         rendererOnly((creationId: unknown) => reveal(library, id.parse(creationId))),
     )

@@ -196,7 +196,7 @@ test('trash takes the file and its details, and skips what is not there', async 
     expect(await visible()).toEqual(['2026-12-22 a fox.png'])
 })
 
-test('a file that will not go is reported and kept, and does not stop the others', async () => {
+test('a file that will not go is kept, does not stop the others and goes with the next try', async () => {
     const library = await open((path) =>
         path.includes('stubborn') ? Promise.reject(new Error('in use')) : rm(path),
     )
@@ -205,7 +205,12 @@ test('a file that will not go is reported and kept, and does not stop the others
     await library.save(owl)
     await expect(library.trash([stubborn.id, owl.id])).rejects.toThrow('1 files')
     expect(await visible()).toEqual(['2026-12-22 a stubborn fox.png'])
-    expect(await library.pathOf(stubborn.id)).toBeDefined()
+    await expect(library.trashAll()).rejects.toThrow('1 files')
+
+    // Also after a restart, and without anyone naming it.
+    const reopened = await open()
+    await reopened.trashAll()
+    expect(await visible()).toEqual([])
 })
 
 test('an index nobody can read starts empty instead of stopping Umber', async () => {

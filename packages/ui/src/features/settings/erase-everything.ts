@@ -4,7 +4,7 @@ import { useCallback } from 'react'
 
 import { clearPersistedState } from '../../lib/persisted-state'
 import { COMPOSER_SETTINGS_KEY } from '../create/settings/schema'
-import { clearCreations, listCreations } from '../gallery/creations-db'
+import { clearCreations } from '../gallery/creations-db'
 import { useGeneration } from '../generate/generation-context'
 import { useHost } from '../host/host-context'
 import { useKeys } from '../keys/keys-context'
@@ -23,7 +23,8 @@ import { useTemplates } from '../templates/templates-context'
  *
  * Stop agent requests and clear the stage before clearing storage: a run still
  * rendering saves only while it is on the stage, so neither an agent request nor
- * a render already in flight can refill the gallery.
+ * a render already in flight can refill the gallery. After that, what cannot fail
+ * goes first. Every step can be repeated, so another try finishes what was left.
  */
 export function useEraseEverything(): () => Promise<void> {
     const mcp = useMcp()
@@ -38,10 +39,11 @@ export function useEraseEverything(): () => Promise<void> {
     return useCallback(async () => {
         await mcp.reset()
         generation.clear()
-        const creations = await listCreations()
+        launchKit.reset()
+        profile.clear()
+        clearPersistedState(COMPOSER_SETTINGS_KEY)
         await clearCreations()
         await templates.erase()
-        launchKit.reset()
 
         // One provider at a time: the vault rewrites its whole file per
         // removal, so two in flight together would each write back a copy
@@ -51,11 +53,9 @@ export function useEraseEverything(): () => Promise<void> {
             Promise.resolve(),
         )
 
-        clearPersistedState(COMPOSER_SETTINGS_KEY)
         // After what Umber keeps itself: not every drive has a trash, and one
         // that refuses must not keep the rest from being erased.
-        await library?.trash(creations.map(({ id }) => id))
-        profile.clear()
+        await library?.trashAll()
         await navigate({ to: '/' })
     }, [keys, generation, launchKit, library, profile, mcp, navigate, templates])
 }

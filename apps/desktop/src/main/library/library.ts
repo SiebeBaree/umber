@@ -154,18 +154,13 @@ export class Library {
         })
     }
 
-    /** Tries every file, and rejects at the end when some would not go. */
     trash(ids: readonly string[]): Promise<void> {
-        return this.serialize(async () => {
-            const kept: string[] = []
-            for (const id of ids) {
-                // oxlint-disable-next-line eslint/no-await-in-loop -- The system trash takes one at a time.
-                if (await this.trashOne(id)) this.files.delete(id)
-                else kept.push(id)
-            }
-            await this.persist()
-            if (kept.length > 0) throw new Error(`${kept.length} files would not go to the trash`)
-        })
+        return this.serialize(() => this.trashEach(ids))
+    }
+
+    /** Everything it ever wrote. Files that would not go are still listed for the next try. */
+    trashAll(): Promise<void> {
+        return this.serialize(() => this.trashEach([...this.files.keys()]))
     }
 
     /** The path of the creation's file, unless there is none any more. */
@@ -182,6 +177,18 @@ export class Library {
     private async existing(id: string): Promise<string | undefined> {
         const path = this.files.get(id)
         return path !== undefined && (await exists(path)) ? path : undefined
+    }
+
+    /** Tries every file, and rejects at the end when some would not go. */
+    private async trashEach(ids: readonly string[]): Promise<void> {
+        const kept: string[] = []
+        for (const id of ids) {
+            // oxlint-disable-next-line eslint/no-await-in-loop -- The system trash takes one at a time.
+            if (await this.trashOne(id)) this.files.delete(id)
+            else kept.push(id)
+        }
+        await this.persist()
+        if (kept.length > 0) throw new Error(`${kept.length} files would not go to the trash`)
     }
 
     private async trashOne(id: string): Promise<boolean> {
