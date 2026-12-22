@@ -19,12 +19,15 @@ function isPassing(status: number): boolean {
     return status === 408 || status === 409 || status === 429 || status >= 500
 }
 
+type JobHeaders = Readonly<Record<string, string>>
+
 /** A job a provider has taken, and how to ask about it. */
 interface JobWatch<T> {
     /** The name to use in the sentence when Umber stops waiting. */
     readonly provider: string
     readonly url: string
-    readonly headers: Readonly<Record<string, string>>
+    /** A function where they can expire during the wait, so that each question gets new ones. */
+    readonly headers: JobHeaders | (() => Promise<JobHeaders>)
     readonly intervalMs: number
     readonly minutes: number
     /** Reads one answer. Null means the job is still going, a failed job throws. */
@@ -46,7 +49,8 @@ export async function awaitJob<T>(job: JobWatch<T>): Promise<T> {
             await wait(job.intervalMs)
         }
 
-        const response = await httpFetch(job.url, { headers: job.headers }).catch(() => null)
+        const headers = typeof job.headers === 'function' ? await job.headers() : job.headers
+        const response = await httpFetch(job.url, { headers }).catch(() => null)
 
         // Makers keep a finished file for a day or so, and then the job is gone.
         if (response?.status === 404 || response?.status === 410) {

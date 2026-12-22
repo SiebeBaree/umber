@@ -149,3 +149,35 @@ test('a job the maker has forgotten ends the run', async () => {
     await expect(run).rejects.toThrow('xAI no longer has this one.')
     await expect(run).rejects.not.toBeInstanceOf(LostTouchError)
 })
+
+test('a Kling key pair signs every question anew, so a wait outlives a token', async () => {
+    const rendering = { code: 0, data: { task_status: 'processing' } }
+    const finished = {
+        code: 0,
+        data: { task_status: 'succeed', task_result: { videos: [{ url: CLIP }] } },
+    }
+    vi.mocked(httpFetch)
+        .mockResolvedValueOnce(Response.json(rendering))
+        .mockResolvedValueOnce(Response.json(finished))
+        .mockResolvedValueOnce(clip())
+    const run = runGeneration(
+        modelRequest('kling-2-6', {
+            ticket: 'videos/text2video/a',
+            credentials: { accessKey: 'access', secretKey: 'secret' },
+        }),
+    )
+    await vi.waitFor(() => {
+        expect(httpFetch).toHaveBeenCalledTimes(1)
+    })
+    // The laptop slept for an hour. A token lives for thirty minutes.
+    vi.setSystemTime(Date.now() + 60 * 60_000)
+    await vi.advanceTimersByTimeAsync(5000)
+    await vi.waitFor(() => {
+        expect(httpFetch).toHaveBeenCalledTimes(3)
+    })
+    await run
+
+    const authorization = vi.mocked(httpFetch).mock.calls[1]?.[1]?.headers?.['Authorization']
+    const { exp } = JSON.parse(atob(authorization?.split('.')[1] ?? '')) as { exp: number }
+    expect(exp * 1000).toBeGreaterThan(Date.now())
+})

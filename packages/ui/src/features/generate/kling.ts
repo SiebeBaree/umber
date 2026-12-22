@@ -118,15 +118,11 @@ async function readTask(response: Response): Promise<KlingTask | null> {
 }
 
 /** A task can only be asked about on the path that took it, so `path` is both. */
-async function awaitTask(
-    request: EngineRequest,
-    path: string,
-    minutes: number,
-): Promise<KlingTask> {
+function awaitTask(request: EngineRequest, path: string, minutes: number): Promise<KlingTask> {
     return awaitJob({
         provider: 'Kling',
         url: `${API_ROOT}/${path}`,
-        headers: await headersOf(request),
+        headers: () => headersOf(request),
         intervalMs: 5000,
         minutes,
         read: readTask,
