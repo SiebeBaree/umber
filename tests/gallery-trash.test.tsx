@@ -7,6 +7,7 @@ import {
     deleteCreations,
     listCreations,
     listTrash,
+    patchCreations,
     saveCreations,
     type CreationRecord,
 } from '../packages/ui/src/features/gallery/creations-db'
@@ -18,12 +19,17 @@ import {
 import { HostProvider } from '../packages/ui/src/features/host/host-context'
 import type { LibraryBridge } from '../packages/ui/src/features/library/contract'
 import { NotificationStack } from '../packages/ui/src/features/notifications/notification-stack'
-import { NotificationsProvider } from '../packages/ui/src/features/notifications/notifications-context'
+import {
+    NotificationsProvider,
+    useNotifications,
+} from '../packages/ui/src/features/notifications/notifications-context'
 
 /**
  * Deleting without a question: it happens at once, everything can be taken back,
  * and the folder on disk follows along in the right order.
  */
+
+vi.mock('../packages/ui/src/features/gallery/creations-db', { spy: true })
 
 declare global {
     var IS_REACT_ACT_ENVIRONMENT: boolean
@@ -32,7 +38,7 @@ declare global {
 /** What the folder was asked to do, in order. */
 let disk: string[] = []
 let root: Root | null = null
-const store: { api: GalleryApi | null } = { api: null }
+const store: { api: GalleryApi | null; notices: readonly string[] } = { api: null, notices: [] }
 
 const LIBRARY: LibraryBridge = {
     folder: () => Promise.resolve('/Pictures/Umber'),
@@ -56,6 +62,7 @@ const LIBRARY: LibraryBridge = {
 
 function Probe() {
     store.api = useGallery()
+    store.notices = useNotifications().notifications.map(({ title }) => title)
 
     return null
 }
@@ -179,4 +186,24 @@ test('what was erased is still known to be gone, and what was put back is not', 
         expect(deleted()).toEqual([])
     })
     expect([...(gallery().creations?.gone ?? [])]).toEqual(['one'])
+})
+
+test('a deletion that is not stored takes its notice back, and undo skips it', async () => {
+    await run(() => {
+        gallery().remove(['one'])
+    })
+    vi.mocked(patchCreations).mockRejectedValueOnce(new Error('disk full'))
+    await run(() => {
+        gallery().remove(['two'])
+    })
+    expect(kept()?.toSorted()).toEqual(['three', 'two'])
+    expect(store.notices).toEqual(['Umber could not change your gallery'])
+    expect(disk).not.toContain('trash two')
+
+    await run(() => {
+        gallery().undo()
+    })
+    await vi.waitFor(() => {
+        expect(deleted()).toEqual([])
+    })
 })

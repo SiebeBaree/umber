@@ -9,8 +9,8 @@ import { useTrash, type Trash } from './use-trash'
  * get it back. It outlives the gallery page, so an undo still works from the
  * page someone moved on to.
  *
- * Other changes go straight to `patchCreations`. Whatever is written there shows
- * up here by itself.
+ * Other changes go through `useGalleryWrites`. Whatever is stored shows up here
+ * by itself.
  */
 export interface GalleryApi extends Trash {
     /** Null until the first read is in. */
