@@ -226,6 +226,26 @@ test('the images of one comparison are filed under its id', async () => {
     expect(await gallery.listCreations()).toMatchObject([{ compareId: 'four-models' }])
 })
 
+test('references that are billed once per run add up to the price that was shown', async () => {
+    const shared = {
+        ...request,
+        model: 'kling-image-4',
+        count: 4,
+        references: Array.from({ length: 10 }, () => frame),
+    }
+    const { estimatedTotalCost: shown } = await call('estimate', shared)
+    expect(shown).toBeCloseTo(4 * 0.063 + 10 * 0.003)
+    vi.mocked(runGeneration).mockResolvedValueOnce(
+        ['one', 'two', 'three', 'four'].map((name) => testMedia(name)),
+    )
+    const { estimatedTotalCost: counted } = await call('generate', shared)
+    expect(counted).toBeCloseTo(shown ?? 0)
+    const usage = await gallery.listUsage()
+    expect(usage.reduce((sum, { estimatedCost }) => sum + (estimatedCost ?? 0), 0)).toBeCloseTo(
+        shown ?? 0,
+    )
+})
+
 test('what the provider says it charged is passed on, and so is that it may have charged', async () => {
     vi.mocked(runGeneration).mockImplementationOnce(({ onCharged }) => {
         onCharged?.(0.12)
