@@ -69,7 +69,7 @@ export function useKeyGate(model: ImageModel): KeyGate {
                 model={model}
                 onOpenChange={setOpen}
                 open={open}
-                title="Connect a key to make these"
+                title="Connect a key to make this"
             />
         ),
     }
