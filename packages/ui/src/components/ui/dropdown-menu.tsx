@@ -3,6 +3,7 @@ import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui'
 import type { ComponentProps } from 'react'
 
 import { cn } from '../../lib/cn'
+import { keepFromShortcuts } from '../../lib/use-shortcut'
 
 /**
  * A thin, glass-styled layer over Radix's dropdown menu. Only the parts Umber
@@ -33,6 +34,7 @@ export function DropdownMenuContent({
             <DropdownMenuPrimitive.Content
                 className={cn(CONTENT_CLASSES, className)}
                 collisionPadding={collisionPadding}
+                onEscapeKeyDown={keepFromShortcuts}
                 sideOffset={sideOffset}
                 {...rest}
             />

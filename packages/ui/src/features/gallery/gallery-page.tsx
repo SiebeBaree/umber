@@ -37,7 +37,7 @@ export function GalleryPage() {
                     actions={actions}
                     entries={gallery.entries}
                     marquee={marquee}
-                    searchOpen={search !== null}
+                    search={search}
                     selection={selection}
                 />
             )}

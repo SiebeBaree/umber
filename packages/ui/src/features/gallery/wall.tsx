@@ -1,3 +1,5 @@
+import { useEffect } from 'react'
+
 import { cn } from '../../lib/cn'
 import { MarqueeOverlay } from './marquee'
 import { Masonry } from './masonry-grid'
@@ -26,22 +28,30 @@ export function Wall({
     actions,
     entries,
     marquee,
-    searchOpen,
+    search,
     selection,
 }: Pick<GallerySelection, 'marquee' | 'selection'> & {
     readonly entries: readonly GalleryEntry[]
-    readonly searchOpen: boolean
+    readonly search: string | null
     readonly actions: TileActions
 }) {
+    const { containerRef } = marquee
+    const words = search?.trim() ?? ''
+
+    // What a search finds starts at the top, however far down the wall it began.
+    useEffect(() => {
+        containerRef.current?.scrollIntoView()
+    }, [containerRef, words])
+
     return (
         <div
             className={cn(
                 'flex w-full flex-1 flex-col transition-[padding] duration-200 ease-out select-none',
-                searchOpen ? 'pt-14' : 'pt-2',
+                search === null ? 'pt-2' : 'pt-15',
                 selection.active ? 'pb-28' : 'pb-16',
             )}
             onPointerDown={marquee.onPointerDown}
-            ref={marquee.containerRef}
+            ref={containerRef}
         >
             <div aria-hidden className="no-drag fixed inset-x-0 top-[3.75rem] h-4" />
             <h1 className="sr-only">Gallery</h1>

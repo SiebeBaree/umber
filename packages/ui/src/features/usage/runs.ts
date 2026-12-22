@@ -3,15 +3,9 @@ import type { UsageRecord } from '../gallery/creations-db'
 /** Files of one run are saved together, so their rows are never further apart than this. */
 const SAVED_TOGETHER_MS = 1000
 
-function sameRun(run: UsageRecord, record: UsageRecord): boolean {
-    return (
-        run.failure === undefined &&
-        record.failure === undefined &&
-        run.modelId === record.modelId &&
-        run.via === record.via &&
-        run.generationMs === record.generationMs &&
-        run.createdAt - record.createdAt < SAVED_TOGETHER_MS
-    )
+/** What the rows of one run have in common. A run that failed has only the one row. */
+function runKey({ failure, generationMs, id, modelId, via }: UsageRecord): string {
+    return failure === undefined ? `${modelId} ${via} ${generationMs}` : id
 }
 
 /** An amount nobody knows makes the sum unknown too. */
@@ -25,17 +19,20 @@ function sum(a: number | null | undefined, b: number | null | undefined): number
  */
 export function runsOf(records: readonly UsageRecord[]): readonly UsageRecord[] {
     const runs: UsageRecord[] = []
+    const places = new Map<string, number>()
 
     for (const record of records.toSorted((a, b) => b.createdAt - a.createdAt)) {
-        const run = runs.at(-1)
+        const place = places.get(runKey(record)) ?? runs.length
+        const run = runs[place]
 
-        if (run !== undefined && sameRun(run, record)) {
-            runs[runs.length - 1] = {
+        if (run !== undefined && run.createdAt - record.createdAt < SAVED_TOGETHER_MS) {
+            runs[place] = {
                 ...run,
                 cost: sum(run.cost, record.cost),
                 estimatedCost: sum(run.estimatedCost, record.estimatedCost),
             }
         } else {
+            places.set(runKey(record), runs.length)
             runs.push(record)
         }
     }

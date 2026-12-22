@@ -1,6 +1,5 @@
 import { Tooltip } from '../../components/ui/tooltip'
-import { formatCost } from '../create/pricing'
-import type { UsageSummary } from './usage-summary'
+import { totalCostLabel, type UsageSummary } from './usage-summary'
 
 function duration(ms: number | null) {
     return ms === null ? '—' : `${(ms / 1000).toFixed(1)}s`
@@ -10,19 +9,17 @@ export function UsageTotals({ summary }: { readonly summary: UsageSummary }) {
         <dl className="my-10 grid grid-cols-3 gap-4">
             <div>
                 <dt className="text-xs text-muted">
-                    <Tooltip label="What your providers charged, estimated where they do not say.">
+                    <Tooltip label="What your providers charged, with ~ where Umber had to estimate it.">
                         <button
                             className="cursor-default rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                             type="button"
                         >
-                            Estimated cost
+                            Cost
                         </button>
                     </Tooltip>
                 </dt>
                 <dd className="mt-2 text-2xl font-semibold tabular-nums">
-                    {summary.count > 0 && summary.unknown === summary.count
-                        ? '—'
-                        : `${formatCost(summary.cost)}${summary.unknown > 0 ? '+' : ''}`}
+                    {totalCostLabel(summary)}
                 </dd>
             </div>
             <div>
@@ -50,7 +47,7 @@ export function UsageModels({ summary }: { readonly summary: UsageSummary }) {
                         <th className="pb-3 font-normal">Model</th>
                         <th className="pb-3 text-right font-normal">Creations</th>
                         <th className="pb-3 text-right font-normal">Avg. render</th>
-                        <th className="pb-3 text-right font-normal">Est. cost</th>
+                        <th className="pb-3 text-right font-normal">Cost</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -61,11 +58,7 @@ export function UsageModels({ summary }: { readonly summary: UsageSummary }) {
                             <td className="text-right tabular-nums">
                                 {duration(model.timed === 0 ? null : model.totalMs / model.timed)}
                             </td>
-                            <td className="text-right tabular-nums">
-                                {model.unknown === model.count
-                                    ? '—'
-                                    : `${formatCost(model.cost)}${model.unknown > 0 ? '+' : ''}`}
-                            </td>
+                            <td className="text-right tabular-nums">{totalCostLabel(model)}</td>
                         </tr>
                     ))}
                 </tbody>

@@ -79,7 +79,7 @@ function OpenSearchBar({
     return (
         <motion.div
             animate={ON_STAGE}
-            className="overlay-surface group fixed top-19 left-1/2 z-30 w-[min(26rem,calc(100vw-3rem))] -translate-x-1/2"
+            className="overlay-surface group fixed top-20 left-1/2 z-30 w-[min(26rem,calc(100vw-3rem))] -translate-x-1/2"
             exit={OFFSTAGE}
             initial={reducedMotion ? false : OFFSTAGE}
             onKeyDown={onKeyDown}

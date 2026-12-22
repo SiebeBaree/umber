@@ -1,9 +1,12 @@
+import { costLabel } from '../gallery/cost-label'
 import type { UsageRecord } from '../gallery/creations-db'
 
 export type UsagePeriod = '7' | '30' | '365'
 interface Totals {
     count: number
     cost: number
+    /** How many of them have no real charge, only an estimate. */
+    estimated: number
     unknown: number
     timed: number
     totalMs: number
@@ -12,7 +15,7 @@ export interface UsageBucket extends Totals {
     readonly date: number
 }
 function emptyTotals(): Totals {
-    return { count: 0, cost: 0, unknown: 0, timed: 0, totalMs: 0 }
+    return { count: 0, cost: 0, estimated: 0, unknown: 0, timed: 0, totalMs: 0 }
 }
 function addRecord(totals: Totals, record: UsageRecord) {
     totals.count += 1
@@ -20,6 +23,7 @@ function addRecord(totals: Totals, record: UsageRecord) {
     const cost = record.cost ?? record.estimatedCost
     if (cost == null) totals.unknown += 1
     else totals.cost += cost
+    if (cost != null && record.cost === undefined) totals.estimated += 1
     if (record.generationMs !== undefined) {
         totals.timed += 1
         totals.totalMs += record.generationMs
@@ -70,3 +74,15 @@ export function summarizeUsage(
     }
 }
 export type UsageSummary = ReturnType<typeof summarizeUsage>
+
+/** A sum is an estimate as soon as part of it is. "+" says that some costs are not in it. */
+export function totalCostLabel({
+    cost,
+    count,
+    estimated,
+    unknown,
+}: Pick<Totals, 'cost' | 'count' | 'estimated' | 'unknown'>): string {
+    if (count > 0 && unknown === count) return '—'
+    const amount = costLabel({ cost: estimated > 0 ? undefined : cost, estimatedCost: cost })
+    return `${amount ?? ''}${unknown > 0 ? '+' : ''}`
+}
