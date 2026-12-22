@@ -34,11 +34,13 @@ function FolderRow({ library }: { readonly library: LibraryBridge }) {
                 <h2 className="shrink-0 font-semibold" id="settings-folder">
                     Folder
                 </h2>
+                {/* Right to left cuts a long path at its start, so the folder's own name stays. */}
                 <p
-                    className="min-w-0 flex-1 truncate text-end text-sm text-muted"
+                    className="min-w-0 flex-1 truncate text-right text-sm text-muted"
+                    dir="rtl"
                     title={folder ?? undefined}
                 >
-                    {folder}
+                    <bdi dir="ltr">{folder}</bdi>
                 </p>
 
                 <div className="flex shrink-0 gap-2">
