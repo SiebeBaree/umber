@@ -1,4 +1,11 @@
-import { ratioParts, type AspectRatio, type ImageModel, type ImageResolution } from '../catalog'
+import {
+    isImageModel,
+    ratioParts,
+    type AspectRatio,
+    type ImageModel,
+    type ImageResolution,
+    type Model,
+} from '../catalog'
 import { exactRatio } from '../first-image-ratio'
 import { reconcileToModel } from './reconcile'
 import type { ModeSettings } from './schema'
@@ -6,7 +13,8 @@ import type { ModeSettings } from './schema'
 /** Smallest first, so the distance between two tiers is a number. */
 const RESOLUTIONS: readonly ImageResolution[] = ['1K', '2K', '4K', '8K']
 
-function nearestRatio(ratio: string, model: ImageModel): AspectRatio {
+/** The very shape on a model that can make it, also when it is not on its list, and else the closest listed one. */
+export function nearestRatio(ratio: string, model: Model): AspectRatio {
     const [width = 1, height = 1] = ratio.split(':').map(Number)
     const off = (option: AspectRatio) => {
         const parts = ratioParts(option)
@@ -15,7 +23,7 @@ function nearestRatio(ratio: string, model: ImageModel): AspectRatio {
     }
 
     return (
-        exactRatio(width, height, model) ??
+        (isImageModel(model) ? exactRatio(width, height, model) : undefined) ??
         model.aspectRatios.reduce((best, option) => (off(option) < off(best) ? option : best))
     )
 }

@@ -4,6 +4,7 @@ import { usePersistedState } from '../../../lib/persisted-state'
 import { useKeys } from '../../keys/keys-context'
 import { bestOffer, type GenerationMode, type Model, type Offer } from '../catalog'
 import { takesPicture, type ComposerSource } from '../source'
+import { nearestRatio } from './nearest-shape'
 import { defaultModeSettings, modelFor, reconcileToModel } from './reconcile'
 import {
     composerSettingsSchema,
@@ -114,16 +115,19 @@ function useMemory({ starredModelIds }: ComposerSettings, store: Store) {
 
 /**
  * Settings as this model takes them. Beside a source, a shape the model does not
- * list is taken from the picture itself, because the model's own first shape,
- * which is what Create falls back on, would crop it.
+ * list gives way to the nearest it does, because the model's own first shape,
+ * which is what Create falls back on, can be far off. A model that makes any
+ * shape takes the exact one from the picture.
  */
 function settled(settings: ModeSettings, model: Model, source: ComposerSource | undefined) {
-    const listed = model.aspectRatios.some((ratio) => ratio === settings.aspectRatio)
+    if (source === undefined || settings.aspectRatio === 'first-image') {
+        return reconcileToModel(settings, model)
+    }
 
-    return reconcileToModel(
-        source === undefined || listed ? settings : { ...settings, aspectRatio: 'first-image' },
-        model,
-    )
+    const nearest = nearestRatio(settings.aspectRatio, model)
+    const aspectRatio = model.aspectRatios.includes(nearest) ? nearest : 'first-image'
+
+    return reconcileToModel({ ...settings, aspectRatio }, model)
 }
 
 /**
@@ -153,10 +157,13 @@ export function useComposerSettings(
         (patch: Partial<ModeSettings>) => {
             const next = { ...settings, ...patch }
             const wanted = modelFor(mode, next.modelId, connectedProviders, fits)
+            const kept = reconcileToModel(next, bestOffer(wanted, connectedProviders).model)
+            // The shape of a source is not forgotten on the way through a model without it.
+            const shape = patch.aspectRatio ?? chosen[mode].aspectRatio
 
-            choose(mode, settled(next, bestOffer(wanted, connectedProviders).model, source))
+            choose(mode, source === undefined ? kept : { ...kept, aspectRatio: shape })
         },
-        [choose, connectedProviders, fits, mode, settings, source],
+        [choose, chosen, connectedProviders, fits, mode, settings, source],
     )
 
     return {
