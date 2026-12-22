@@ -159,3 +159,14 @@ test('video reference images are kept where the model takes them', () => {
     expect(fit.kept).toBe(assets)
     expect(fit.notice).toBeNull()
 })
+
+test('beside a picture that is the first frame already, files go to the last frame', () => {
+    const room = { ...capabilities('video', 'kling-2-6'), startTaken: true }
+
+    expect(intakeSlot({ ...room, maxReferences: 0 })).toBe('end')
+    expect(intakeSlot({ ...room, maxReferences: 0, lastFrame: false })).toBeNull()
+
+    // Nothing is promoted into a slot the picture holds.
+    const fit = fitAssets([asset('reference')], { ...room, maxReferences: 0 }, 'Kling 2.6')
+    expect(fit.kept).toHaveLength(0)
+})

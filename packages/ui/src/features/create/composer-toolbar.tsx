@@ -1,24 +1,23 @@
-import { ArrowUp, Clapperboard, Image } from 'lucide-react'
+import { Clapperboard, Image } from 'lucide-react'
 import { motion, type Transition } from 'motion/react'
 import { useCallback } from 'react'
 
-import { Button } from '../../components/ui/button'
 import {
     SegmentedControl,
     type SegmentedControlOption,
 } from '../../components/ui/segmented-control'
-import { Tooltip } from '../../components/ui/tooltip'
 import { GENERATION_MODES, isImageModel, type AspectRatio, type GenerationMode } from './catalog'
 import {
     AspectRatioSelect,
     DurationSelect,
-    ModelSelect,
     OutputCountStepper,
     QualitySelect,
     ResolutionSelect,
 } from './controls'
-import { estimateCost, formatCost } from './pricing'
+import { ModelPicker, type ModelPickerProps } from './picker/model-picker'
 import type { ComposerSettingsApi } from './settings/use-composer-settings'
+import { SubmitCluster } from './submit-cluster'
+import type { Composer } from './use-composer'
 
 /**
  * Every control sits in a layout-animated box, so when one changes width — a
@@ -33,23 +32,20 @@ const MODE_OPTIONS: readonly SegmentedControlOption<GenerationMode>[] = [
 ]
 
 interface ControlProps {
-    readonly composer: ComposerSettingsApi
+    readonly choices: ComposerSettingsApi
 }
 
 /**
  * The output amount follows the model: an image model gets a count stepper, a
  * video model a clip-length picker.
  */
-function OutputControl({ composer }: ControlProps) {
-    const { model, settings } = composer
+function OutputControl({ choices }: ControlProps) {
+    const { model, settings, update } = choices
 
-    const setOutputCount = useCallback(
-        (outputCount: number) => composer.update({ outputCount }),
-        [composer],
-    )
+    const setOutputCount = useCallback((outputCount: number) => update({ outputCount }), [update])
     const setDuration = useCallback(
-        (durationSeconds: number) => composer.update({ durationSeconds }),
-        [composer],
+        (durationSeconds: number) => update({ durationSeconds }),
+        [update],
     )
 
     return isImageModel(model) ? (
@@ -70,18 +66,12 @@ function OutputControl({ composer }: ControlProps) {
 }
 
 /** Shape and finish: aspect ratio, resolution, and quality where offered. */
-function ShapeControls({ composer }: ControlProps) {
-    const { model, settings } = composer
+function ShapeControls({ choices }: ControlProps) {
+    const { model, settings, update } = choices
 
-    const setAspectRatio = useCallback(
-        (aspectRatio: string) => composer.update({ aspectRatio }),
-        [composer],
-    )
-    const setResolution = useCallback(
-        (resolution: string) => composer.update({ resolution }),
-        [composer],
-    )
-    const setQuality = useCallback((quality: string) => composer.update({ quality }), [composer])
+    const setAspectRatio = useCallback((aspectRatio: string) => update({ aspectRatio }), [update])
+    const setResolution = useCallback((resolution: string) => update({ resolution }), [update])
+    const setQuality = useCallback((quality: string) => update({ quality }), [update])
 
     return (
         <>
@@ -117,107 +107,20 @@ function ShapeControls({ composer }: ControlProps) {
     )
 }
 
-interface SettingsControlsProps extends ControlProps {
-    readonly mode: GenerationMode
-}
-
-/** The model and its output settings; which controls exist follows the model. */
-function SettingsControls({ composer, mode }: SettingsControlsProps) {
-    return (
-        <>
-            <motion.div layout transition={REFLOW}>
-                <ModelSelect
-                    mode={mode}
-                    model={composer.model}
-                    onSelect={composer.selectModel}
-                    onToggleStar={composer.toggleStar}
-                    starred={composer.starred}
-                />
-            </motion.div>
-
-            <ShapeControls composer={composer} />
-
-            <motion.div layout transition={REFLOW}>
-                <OutputControl composer={composer} />
-            </motion.div>
-        </>
-    )
-}
-
-interface SubmitClusterProps {
-    readonly price: string
-    readonly blocker: string | null
-    readonly canSubmit: boolean
-}
-
-/**
- * The estimate sits beside the button rather than inside it: it is
- * information, not an action, and stacking it under the arrow forced the
- * primary control out of line with every other pill in the row.
- *
- * Deliberately *not* layout-animated. It is pinned to the end of a row whose
- * other side is `flex-1`, so it never actually needs to move — and measuring
- * it anyway made it drift a pixel or two every time a control to its left
- * changed width.
- */
-function SubmitCluster({ blocker, canSubmit, price }: SubmitClusterProps) {
-    // Never a spinner: a run in flight does not hold the button, and dressing
-    // it as busy would say the opposite of what it does.
-    const submit = (
-        <Button
-            aria-label={
-                price === 'Cost varies' ? 'Generate, cost varies' : `Generate, estimated ${price}`
-            }
-            disabled={!canSubmit || blocker !== null}
-            size="icon"
-            type="submit"
-        >
-            <ArrowUp aria-hidden />
-        </Button>
-    )
-
-    return (
-        <div className="flex items-center gap-2.5">
-            <Tooltip label="Estimated cost of this run. Actual billing comes from your provider.">
-                <span
-                    aria-hidden
-                    className="cursor-default text-[13px] font-medium text-muted tabular-nums"
-                >
-                    {price}
-                </span>
-            </Tooltip>
-
-            {blocker === null ? (
-                submit
-            ) : (
-                <Tooltip label={blocker} wrapTrigger>
-                    {submit}
-                </Tooltip>
-            )}
-        </div>
-    )
-}
-
-export interface ComposerToolbarProps {
-    readonly mode: GenerationMode
-    readonly onModeChange: (mode: GenerationMode) => void
-    readonly composer: ComposerSettingsApi
-    readonly canSubmit: boolean
+export interface ComposerToolbarProps extends Pick<ModelPickerProps, 'onLocked' | 'focusPrompt'> {
+    readonly composer: Composer
     /** Why the send button is disabled even with a prompt, if it is. */
     readonly blocker: string | null
-    /** Some vendors charge a different rate once references are attached. */
-    readonly references: number
 }
 
+/** The row under the prompt: what to make, with which model, in which shape, and send. */
 export function ComposerToolbar({
     blocker,
-    canSubmit,
     composer,
-    mode,
-    onModeChange,
-    references,
+    focusPrompt,
+    onLocked,
 }: ComposerToolbarProps) {
-    const price = formatCost(estimateCost(composer.model, composer.settings, references))
+    const { choices, comparison, mode, offers, prompt, setMode } = composer
 
     return (
         <div className="flex items-end gap-2">
@@ -225,16 +128,31 @@ export function ComposerToolbar({
                 <motion.div layout transition={REFLOW}>
                     <SegmentedControl
                         aria-label="What to generate"
-                        onValueChange={onModeChange}
+                        onValueChange={setMode}
                         options={MODE_OPTIONS}
                         value={mode}
                     />
                 </motion.div>
 
-                <SettingsControls composer={composer} mode={mode} />
+                <motion.div layout transition={REFLOW}>
+                    <ModelPicker
+                        composer={composer}
+                        focusPrompt={focusPrompt}
+                        onLocked={onLocked}
+                    />
+                </motion.div>
+
+                <ShapeControls choices={choices} />
+
+                {/* A comparison is always one picture from each. */}
+                {comparison.others.length > 0 ? null : (
+                    <motion.div layout transition={REFLOW}>
+                        <OutputControl choices={choices} />
+                    </motion.div>
+                )}
             </div>
 
-            <SubmitCluster blocker={blocker} canSubmit={canSubmit} price={price} />
+            <SubmitCluster blocker={blocker} canSubmit={prompt.trim() !== ''} offers={offers} />
         </div>
     )
 }

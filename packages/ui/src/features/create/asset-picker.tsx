@@ -10,6 +10,7 @@ import {
 } from '../../components/ui/dropdown-menu'
 import { Tooltip } from '../../components/ui/tooltip'
 import type { AssetCapabilities } from './catalog'
+import type { AssetRoom } from './source'
 import type { AssetSlot, ComposerAsset } from './use-composer-assets'
 
 /**
@@ -79,13 +80,13 @@ interface SlotOption {
 }
 
 function slotOptions(
-    capabilities: AssetCapabilities,
+    capabilities: AssetRoom,
     assets: readonly ComposerAsset[],
 ): readonly SlotOption[] {
     const options: SlotOption[] = []
     const has = (slot: AssetSlot) => assets.some((asset) => asset.slot === slot)
 
-    if (capabilities.frames) {
+    if (capabilities.frames && capabilities.startTaken !== true) {
         options.push({
             slot: 'start',
             label: 'Start frame',
@@ -141,6 +142,12 @@ function SlotMenuItem({ onOpen, option }: SlotMenuItemProps) {
     )
 }
 
+const SOLE_SLOT_LABELS: Readonly<Record<AssetSlot, string>> = {
+    reference: 'Add reference images',
+    start: 'Add a start frame',
+    end: 'Add an end frame',
+}
+
 interface SoleSlotButtonProps {
     readonly option: SlotOption
     readonly limit: number
@@ -156,7 +163,7 @@ function SoleSlotButton({ limit, modelName, onOpen, option }: SoleSlotButtonProp
 
     const button = (
         <Button
-            aria-label={option.slot === 'reference' ? 'Add reference images' : 'Add a start frame'}
+            aria-label={SOLE_SLOT_LABELS[option.slot]}
             disabled={option.disabled}
             onClick={open}
             size="icon"
@@ -178,7 +185,7 @@ function SoleSlotButton({ limit, modelName, onOpen, option }: SoleSlotButtonProp
 }
 
 export interface AssetPickerProps {
-    readonly capabilities: AssetCapabilities
+    readonly capabilities: AssetRoom
     readonly assets: readonly ComposerAsset[]
     readonly modelName: string
     readonly onOpen: (slot: AssetSlot) => void

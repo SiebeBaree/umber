@@ -120,7 +120,7 @@ export function AppHeader() {
     return (
         <header className="drag-region grid grid-cols-[1fr_auto_1fr] items-center gap-4 px-6 py-4">
             <Link
-                aria-label="Umber — home"
+                aria-label="Umber home"
                 className={cn(
                     'no-drag flex items-center justify-self-start rounded-full outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
                     // Clears the traffic lights, which end 72px from the window

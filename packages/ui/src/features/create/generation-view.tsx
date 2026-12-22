@@ -1,10 +1,11 @@
-import { useCallback, useMemo, useState, useEffect } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 
 import { GenerationDetailDialog } from '../gallery/generation-detail-dialog'
 import type { GenerationJob } from '../generate/generation-context'
 import { RenderingTile } from '../generate/rendering-tile'
 import { ratioParts } from './catalog'
 import { ResultTile, VideoResultTile } from './result-tile'
+import { useElapsed } from './use-elapsed'
 
 /**
  * One run on the stage above the composer: skeletons while rendering, then the
@@ -33,7 +34,7 @@ function columnsFor(count: number): number {
  * Everything around the stage that costs fixed height: header, the docked
  * composer, paddings and the status line. What the grid may use is the rest.
  */
-const CHROME_HEIGHT = 330
+export const CHROME_HEIGHT = 330
 
 /**
  * Caps the grid so the tallest layout still fits between header and composer.
@@ -54,46 +55,18 @@ function gridMaxWidth(job: GenerationJob): string {
     return `min(100%, calc(${columns} * (${tileHeight}) * ${ratio} + ${(columns - 1) * 16}px))`
 }
 
-/** "Rendering with GPT Image 2 · 14s", ticking while the run is in flight. */
-function StatusLine({ job }: { readonly job: GenerationJob }) {
-    const [now, setNow] = useState(() => Date.now())
-
-    useEffect(() => {
-        const timer = setInterval(() => {
-            setNow(Date.now())
-        }, 1000)
-
-        return () => {
-            clearInterval(timer)
-        }
-    }, [])
-
-    const seconds = Math.max(0, Math.round((now - job.startedAt) / 1000))
-
-    return (
-        <p className="flex items-center gap-2 text-[13px] font-medium text-muted tabular-nums">
-            <span aria-hidden className="relative flex size-2">
-                <span className="absolute inset-0 animate-ping rounded-full bg-accent/60" />
-                <span className="relative size-2 rounded-full bg-accent" />
-            </span>
-            Rendering with {job.modelName} · {seconds}s
-        </p>
-    )
-}
-
 /**
- * What a finished run leaves behind. With runs stacking up, an unlabelled grid
- * of pictures says nothing about which prompt or model made it — so the line
- * the run rendered under stays, in the past tense.
+ * "Rendering with GPT Image 2 · 14s", and in the past tense once it lands. The
+ * line stays, because with runs stacking up an unlabelled grid of pictures says
+ * nothing about which model made it.
  */
-function DoneLine({ job }: { readonly job: GenerationJob }) {
-    if (job.status !== 'done') {
-        return null
-    }
+function StatusLine({ job }: { readonly job: GenerationJob }) {
+    const seconds = useElapsed(job)
 
     return (
         <p className="text-[13px] font-medium text-muted tabular-nums">
-            {job.modelName} · {Math.max(1, Math.round(job.generationMs / 1000))}s
+            {job.status === 'running' ? `Rendering with ${job.modelName}` : job.modelName} ·{' '}
+            {seconds}s
         </p>
     )
 }
@@ -160,7 +133,7 @@ export function GenerationView({ job }: { readonly job: GenerationJob }) {
                 <RunTiles job={job} onOpen={setOpenIndex} />
             </div>
 
-            {job.status === 'running' ? <StatusLine job={job} /> : <DoneLine job={job} />}
+            <StatusLine job={job} />
 
             {/* No delete here: these tiles mirror one run, and removing a
                 creation is the gallery's job. */}

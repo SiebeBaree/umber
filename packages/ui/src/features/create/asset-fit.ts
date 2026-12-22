@@ -1,4 +1,5 @@
 import type { AssetCapabilities } from './catalog'
+import type { AssetRoom } from './source'
 
 /**
  * The pure half of the composer's attachments: what a slot is, and how an
@@ -34,11 +35,12 @@ function asReference(asset: ComposerAsset): ComposerAsset {
  * The slot corrections `fitAssets` makes before any counting: frames collapse
  * into references on a model without frame slots, an end frame leaves when the
  * model has no concept of one, and on a model whose reference room is too
- * small the first reference keeps its old meaning by becoming the start frame.
+ * small the first reference keeps its old meaning by becoming the start frame,
+ * unless the picture being edited is that frame already.
  */
 function reslotted(
     assets: readonly ComposerAsset[],
-    capabilities: AssetCapabilities,
+    capabilities: AssetRoom,
     modelName: string,
     notices: string[],
 ): readonly ComposerAsset[] {
@@ -53,7 +55,7 @@ function reslotted(
         fitted = fitted.filter((asset) => asset.slot !== 'end')
     }
 
-    if (!fitted.some((asset) => asset.slot === 'start')) {
+    if (capabilities.startTaken !== true && !fitted.some((asset) => asset.slot === 'start')) {
         const first = fitted.find((asset) => asset.slot === 'reference')
 
         if (first !== undefined && fitted.length > capabilities.maxReferences) {
@@ -109,7 +111,7 @@ function capped(
  */
 export function fitAssets(
     assets: readonly ComposerAsset[],
-    capabilities: AssetCapabilities,
+    capabilities: AssetRoom,
     modelName: string,
 ): AssetFit {
     const notices: string[] = []
@@ -143,18 +145,24 @@ export function fitAssets(
 /**
  * Where files land when they arrive without naming a slot — pasted from the
  * clipboard or dropped onto the page. References when the model takes them,
- * else the start frame; null means the model takes no files at all, and the
- * paste and drop listeners stay off entirely.
+ * else the start frame, or the end frame when the start is taken; null means
+ * there is no room for any file, and the paste and drop listeners stay off
+ * entirely.
  */
-export function intakeSlot(capabilities: AssetCapabilities): AssetSlot | null {
+export function intakeSlot(capabilities: AssetRoom): AssetSlot | null {
     if (capabilities.maxReferences > 0) {
         return 'reference'
+    }
+
+    if (capabilities.startTaken === true) {
+        return capabilities.lastFrame ? 'end' : null
     }
 
     return capabilities.frames ? 'start' : null
 }
 
-function toAsset(file: File, slot: AssetSlot): ComposerAsset {
+/** A file as an attachment. The caller owns its preview URL from here on. */
+export function toAsset(file: File, slot: AssetSlot): ComposerAsset {
     return {
         id: crypto.randomUUID(),
         name: file.name,

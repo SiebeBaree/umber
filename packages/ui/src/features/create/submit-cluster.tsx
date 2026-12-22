@@ -1,0 +1,98 @@
+import { ArrowUp } from 'lucide-react'
+import type { ReactNode } from 'react'
+
+import { Button } from '../../components/ui/button'
+import { Tooltip } from '../../components/ui/tooltip'
+import { PROVIDERS } from './catalog'
+import { formatCost } from './pricing'
+import type { PricedOffer, PricedOffers } from './use-offers'
+
+/** What one send costs in all, or null as soon as one of its models cannot say. */
+function totalOf(offers: readonly PricedOffer[]): number | null {
+    return offers.reduce<number | null>(
+        (total, { cost }) => (total === null || cost === null ? null : total + cost),
+        0,
+    )
+}
+
+/** Who sends the bill, when that is somebody else than the maker of every model. */
+function sellerOf([{ offer }, ...others]: PricedOffers): string | null {
+    const shared =
+        offer.via !== offer.model.provider && others.every((other) => other.offer.via === offer.via)
+
+    return shared ? PROVIDERS[offer.via].name : null
+}
+
+function explanation(offers: PricedOffers, total: number | null): ReactNode {
+    if (offers.length > 1) {
+        return (
+            <span className="grid grid-cols-[auto_auto] gap-x-4 gap-y-0.5 tabular-nums">
+                {offers.map(({ cost, offer }) => (
+                    <span className="contents" key={offer.model.id}>
+                        <span>{offer.model.name}</span>
+                        <span className="text-end text-muted">{formatCost(cost)}</span>
+                    </span>
+                ))}
+            </span>
+        )
+    }
+
+    const seller = PROVIDERS[offers[0].offer.via].name
+
+    return total === null
+        ? `${seller} bills you for what the run uses.`
+        : `The estimated price. ${seller} bills you for the run.`
+}
+
+export interface SubmitClusterProps {
+    readonly offers: PricedOffers
+    readonly blocker: string | null
+    readonly canSubmit: boolean
+}
+
+/**
+ * The estimate sits beside the button rather than inside it: it is
+ * information, not an action, and stacking it under the arrow forced the
+ * primary control out of line with every other pill in the row.
+ *
+ * Deliberately *not* layout-animated. It is pinned to the end of a row whose
+ * other side is `flex-1`, so it never actually needs to move, and measuring
+ * it anyway made it drift a pixel or two every time a control to its left
+ * changed width.
+ */
+export function SubmitCluster({ blocker, canSubmit, offers }: SubmitClusterProps) {
+    const total = totalOf(offers)
+    const price = formatCost(total)
+    const seller = sellerOf(offers)
+
+    // Never a spinner: a run in flight does not hold the button, and dressing
+    // it as busy would say the opposite of what it does.
+    const submit = (
+        <Button
+            aria-label={total === null ? 'Generate, cost varies' : `Generate, estimated ${price}`}
+            disabled={!canSubmit || blocker !== null}
+            size="icon"
+            type="submit"
+        >
+            <ArrowUp aria-hidden />
+        </Button>
+    )
+
+    return (
+        <div className="flex items-center gap-2.5">
+            <Tooltip label={explanation(offers, total)}>
+                <span className="cursor-default text-[13px] font-medium text-muted tabular-nums">
+                    {seller === null ? price : `via ${seller} · ${price}`}
+                </span>
+            </Tooltip>
+
+            {blocker === null ? (
+                submit
+            ) : (
+                <Tooltip label={blocker} wrapTrigger>
+                    {submit}
+                </Tooltip>
+            )}
+        </div>
+    )
+}
