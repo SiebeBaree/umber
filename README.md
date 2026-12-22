@@ -33,7 +33,7 @@ Grab the installer for your machine from the [latest release](https://github.com
 chmod +x Umber-*.AppImage && ./Umber-*.AppImage
 ```
 
-The app checks for new releases on launch and tells you in settings when one is available.
+Umber downloads new versions in the background and asks before it restarts.
 
 ## What it does
 

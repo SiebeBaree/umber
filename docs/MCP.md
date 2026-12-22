@@ -71,7 +71,7 @@ Umber runs three image jobs and three video jobs for agents at a time. The rest 
 
 ### Choosing a model
 
-For each connected model, `list_models` gives `defaultPrice`, the estimated cost in USD of one image or one second of video with the default settings. `paidThrough` names the key that pays for it. `bestFor` says what a model is good at, for the models Umber recommends.
+For each connected model, `list_models` gives `defaultPrice`, the estimated cost in USD of one image or one second of video with the default settings. `paidThrough` names the key that pays for it. `bestFor` says what a model is good at, for the models Umber recommends. For video, `firstFrame` and `lastFrame` say which frames a model takes. Umber refuses the others before it spends anything.
 
 `compare` sends the same prompt to every model it is given, one image each. It is one job with one total price. The images sit side by side in Umber, and the agent gets one entry in `results` per model. If one model fails, the others still count.
 
