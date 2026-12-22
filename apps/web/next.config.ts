@@ -15,6 +15,17 @@ const nextConfig: NextConfig = {
     // PostHog's ingestion endpoints keep their trailing slash (/e/, /flags/).
     // Without this Next redirects them and the events are dropped.
     skipTrailingSlashRedirect: true,
+    // The site's first address. Links to it keep working, page for page.
+    redirects() {
+        return Promise.resolve([
+            {
+                source: '/:path*',
+                has: [{ type: 'host', value: 'umber.s4.nu' }],
+                destination: 'https://umber.cc/:path*',
+                permanent: true,
+            },
+        ])
+    },
     rewrites() {
         return Promise.resolve([
             {
