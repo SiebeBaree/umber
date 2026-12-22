@@ -133,6 +133,12 @@ export const OPENROUTER_LISTINGS: Readonly<Record<string, Listing>> = {
     'heygen-video-1': { id: 'heygen/heygen-video-1' },
 }
 
+/** Ideogram draws 4.5 and 4.6 in any shape. Runway draws them in these. */
+const RUNWAY_IDEOGRAM_SHAPES = {
+    aspectRatios: ['1:1', '3:2', '2:3', '4:3', '3:4', '16:9', '9:16', '5:4', '4:5', '2:1', '1:2'],
+    freeShape: false,
+} as const satisfies Differs<ImageModel>
+
 /**
  * Only what OpenRouter does not sell, because Runway asks more than the maker
  * for the rest. A credit is $0.01 and a run is rounded up to a whole one, so a
@@ -165,14 +171,12 @@ export const RUNWAY_LISTINGS: Readonly<Record<string, Listing>> = {
     },
     'ideogram-v4-6': {
         id: 'ideogram_4_6',
-        image: {
-            aspectRatios: ['1:1', '3:2', '2:3', '4:3', '3:4', '16:9', '9:16'],
-            resolutions: ['2K', '4K'],
-        },
+        image: { ...RUNWAY_IDEOGRAM_SHAPES, resolutions: ['2K', '4K'] },
     },
     'ideogram-v4-5': {
         id: 'ideogram_4_5',
         image: {
+            ...RUNWAY_IDEOGRAM_SHAPES,
             pricePerImage: 0.04,
             quality: {
                 options: ['low', 'medium', 'high'],

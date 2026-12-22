@@ -185,3 +185,34 @@ test('every Runway listing can be sent at every size it is offered in', async ()
         }),
     )
 })
+
+test('a listed image comes back in exactly the shape that was asked for', async () => {
+    const offers = IMAGE_MODELS.flatMap((model) => offersOf(model))
+    const runs = offers.flatMap(({ listingId, model, via }) =>
+        via !== 'runway' || listingId === undefined
+            ? []
+            : model.resolutions.flatMap((resolution) =>
+                  model.aspectRatios.flatMap((ratio) =>
+                      [[], [referenceImage()]].map((references) => ({
+                          listingId,
+                          request: modelRequest(model.id, { resolution, ratio, references }),
+                      })),
+                  ),
+              ),
+    )
+
+    await Promise.all(
+        runs.map(async ({ listingId, request }) => {
+            const { ratio } = await listedImageBody(request, listingId)
+            const [width = 0, height = 0] = String(ratio).split(':').map(Number)
+            const [wide = 0, high = 0] = request.ratio.split(':').map(Number)
+            expect(width / height, `${listingId} ${request.ratio}`).toBeCloseTo(wide / high, 8)
+        }),
+    )
+})
+
+test('Ideogram 4.5 draws wide shapes at another size next to a reference', async () => {
+    const edit = { ratio: '16:9', resolution: '1K', references: [referenceImage()] } as const
+    const body = await listedImageBody(modelRequest('ideogram-v4-5', edit), 'ideogram_4_5')
+    expect(body).toMatchObject({ ratio: '1024:576' })
+})
