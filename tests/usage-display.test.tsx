@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, test } from 'vitest'
 
+import { TooltipProvider } from '../packages/ui/src/components/ui/tooltip'
 import { UsageChart } from '../packages/ui/src/features/usage/usage-chart'
 import { summarizeUsage } from '../packages/ui/src/features/usage/usage-summary'
 import { UsageTotals } from '../packages/ui/src/features/usage/usage-totals'
@@ -22,7 +23,11 @@ test.each([
     }))
     const summary = summarizeUsage(records, '7', now)
     const totals = document.createElement('div')
-    totals.innerHTML = renderToStaticMarkup(<UsageTotals summary={summary} />)
+    totals.innerHTML = renderToStaticMarkup(
+        <TooltipProvider>
+            <UsageTotals summary={summary} />
+        </TooltipProvider>,
+    )
     expect(totals.querySelector('dd')?.textContent).toBe(total)
     const chart = document.createElement('div')
     chart.innerHTML = renderToStaticMarkup(<UsageChart buckets={summary.buckets} period="7" />)

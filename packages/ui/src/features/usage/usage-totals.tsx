@@ -1,3 +1,4 @@
+import { Tooltip } from '../../components/ui/tooltip'
 import { formatCost } from '../create/pricing'
 import type { UsageSummary } from './usage-summary'
 
@@ -8,7 +9,16 @@ export function UsageTotals({ summary }: { readonly summary: UsageSummary }) {
     return (
         <dl className="my-10 grid grid-cols-3 gap-4">
             <div>
-                <dt className="text-xs text-muted">Estimated cost</dt>
+                <dt className="text-xs text-muted">
+                    <Tooltip label="What your providers charged, estimated where they do not say.">
+                        <button
+                            className="cursor-default rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                            type="button"
+                        >
+                            Estimated cost
+                        </button>
+                    </Tooltip>
+                </dt>
                 <dd className="mt-2 text-2xl font-semibold tabular-nums">
                     {summary.count > 0 && summary.unknown === summary.count
                         ? '—'

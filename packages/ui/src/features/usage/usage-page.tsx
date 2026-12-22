@@ -4,8 +4,8 @@ import {
     SegmentedControl,
     type SegmentedControlOption,
 } from '../../components/ui/segmented-control'
-import { listUsage, type UsageRecord } from '../gallery/creations-db'
-import { useGeneration } from '../generate/generation-context'
+import { listUsage, onCreationsChange, type UsageRecord } from '../gallery/creations-db'
+import { RecentRuns } from './recent-runs'
 import { UsageChart } from './usage-chart'
 import { summarizeUsage, type UsagePeriod } from './usage-summary'
 import { UsageModels, UsageTotals } from './usage-totals'
@@ -18,7 +18,6 @@ const PERIODS: readonly SegmentedControlOption<UsagePeriod>[] = [
 function useUsage() {
     const [records, setRecords] = useState<readonly UsageRecord[] | null>(null)
     const [error, setError] = useState(false)
-    const { completions } = useGeneration()
     useEffect(() => {
         let active = true
         const load = async () => {
@@ -33,10 +32,12 @@ function useUsage() {
             }
         }
         void load()
+        const stop = onCreationsChange(() => void load())
         return () => {
             active = false
+            stop()
         }
-    }, [completions])
+    }, [])
     return { records, error }
 }
 export function UsagePage() {
@@ -65,11 +66,7 @@ export function UsagePage() {
                     <UsageTotals summary={summary} />
                     <UsageChart buckets={summary.buckets} period={period} />
                     <UsageModels summary={summary} />
-                    <p className="mt-8 text-xs leading-relaxed text-muted">
-                        Successful creations on this device. Costs are USD estimates saved at
-                        generation time. Your provider may also charge for prompts, uploaded images
-                        and failed requests.
-                    </p>
+                    <RecentRuns records={records} />
                 </>
             )}
         </div>
