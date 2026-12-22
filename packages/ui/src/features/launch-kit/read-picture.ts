@@ -7,7 +7,7 @@ import type { Pixels } from './palette'
 const SAMPLE = 64
 
 /** The picture at thumbnail size as plain bytes, to read its colours from. */
-export function samplePixels(image: ImageBitmap): Pixels {
+function samplePixels(image: ImageBitmap): Pixels {
     const context = new OffscreenCanvas(SAMPLE, SAMPLE).getContext('2d')
 
     if (context === null) {

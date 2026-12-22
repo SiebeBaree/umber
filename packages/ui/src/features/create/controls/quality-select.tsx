@@ -20,7 +20,7 @@ const LABELS: Readonly<Record<ImageQuality, string>> = {
     auto: 'Auto',
 }
 
-export interface QualitySelectProps {
+interface QualitySelectProps {
     readonly options: readonly ImageQuality[]
     readonly value: string
     readonly onValueChange: (value: string) => void

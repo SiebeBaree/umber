@@ -7,7 +7,7 @@ import { keysThatRun } from './key-owner'
 import type { KeyProviderId } from './key-providers'
 import type { KeyNeed } from './use-sellers'
 
-export interface ConnectDialogProps extends KeyNeed {
+interface ConnectDialogProps extends KeyNeed {
     readonly open: boolean
     readonly onOpenChange: (open: boolean) => void
     readonly title: string

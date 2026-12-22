@@ -8,7 +8,7 @@ import { verifyConnection } from './verify-connection'
  * Where a key stands on its way into the vault. A failure stops it. A warning
  * says what will not work yet and holds the key until it is let through.
  */
-export type CheckState =
+type CheckState =
     | { readonly phase: 'idle' }
     | { readonly phase: 'checking'; readonly provider: KeyProvider }
     | { readonly phase: 'failed'; readonly message: string }

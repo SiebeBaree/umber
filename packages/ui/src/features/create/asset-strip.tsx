@@ -100,7 +100,7 @@ function EmptyFrame({ onOpen, slot }: EmptyFrameProps) {
     )
 }
 
-export interface AssetStripProps {
+interface AssetStripProps {
     readonly assets: readonly ComposerAsset[]
     readonly capabilities: AssetRoom
     readonly onRemove: (id: string) => void

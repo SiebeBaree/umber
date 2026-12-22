@@ -39,7 +39,7 @@ function SegmentedControlItem<Value extends string>({
     )
 }
 
-export interface SegmentedControlProps<Value extends string> {
+interface SegmentedControlProps<Value extends string> {
     /** Announced to screen readers; the control itself shows only the segments. */
     readonly 'aria-label': string
     readonly options: readonly SegmentedControlOption<Value>[]

@@ -70,7 +70,7 @@ function useCaretAtEnd() {
     return { ref, onOpenAutoFocus }
 }
 
-export interface EditNameDialogProps {
+interface EditNameDialogProps {
     readonly open: boolean
     readonly onOpenChange: (open: boolean) => void
 }

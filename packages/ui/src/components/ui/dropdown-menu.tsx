@@ -112,13 +112,3 @@ export function DropdownMenuRadioItem({
         </DropdownMenuPrimitive.RadioItem>
     )
 }
-
-/** A radio item that lays its own children out, for rows richer than a label. */
-export function DropdownMenuRichRadioItem({
-    className,
-    ...rest
-}: ComponentProps<typeof DropdownMenuPrimitive.RadioItem>) {
-    return <DropdownMenuPrimitive.RadioItem className={cn(ITEM_CLASSES, className)} {...rest} />
-}
-
-export const DropdownMenuItemIndicator = DropdownMenuPrimitive.ItemIndicator

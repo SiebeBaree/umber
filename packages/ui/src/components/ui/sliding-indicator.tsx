@@ -8,7 +8,7 @@ import { cn } from '../../lib/cn'
  */
 const TRAVEL: Transition = { type: 'spring', stiffness: 520, damping: 34, mass: 0.9 }
 
-export interface SlidingIndicatorProps {
+interface SlidingIndicatorProps {
     /**
      * Ties the indicators of one control together. Must be unique per rendered
      * control, or two controls on the same page will slide into each other.

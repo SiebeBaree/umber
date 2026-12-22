@@ -58,7 +58,7 @@ const UNSAVED =
     'Umber could not write this file. Ask the user to free up disk space and to save it from the Create page in Umber before quitting.'
 
 /** Where a result was wanted, and what it is for. */
-export interface Destination {
+interface Destination {
     readonly saveTo: string
     readonly kind: MediaKind
 }

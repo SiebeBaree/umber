@@ -8,7 +8,7 @@ import { CheckLine } from './check-line'
 import { OwnerMenu } from './owner-menu'
 import { useKeyEntry, type KeyEntryProps } from './use-key-entry'
 
-export interface PasteKeyFieldProps extends KeyEntryProps {
+interface PasteKeyFieldProps extends KeyEntryProps {
     readonly placeholder: string
 }
 

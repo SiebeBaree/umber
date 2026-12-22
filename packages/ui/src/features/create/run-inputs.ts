@@ -7,7 +7,7 @@ import type { ModeSettings } from './settings/schema'
 import { roomFor, type ComposerSource } from './source'
 
 /** What the composer holds at the moment it sends. */
-export interface Ask {
+interface Ask {
     readonly prompt: string
     readonly settings: ModeSettings
     readonly assets: readonly ComposerAsset[]

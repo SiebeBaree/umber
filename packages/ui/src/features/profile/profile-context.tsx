@@ -13,7 +13,7 @@ export const PROFILE_KEY = 'umber.profile.v1'
 
 const profileSchema = z.object({ name: z.string().min(1) }).nullable()
 
-export interface ProfileApi {
+interface ProfileApi {
     /** Null for anyone who never gave one. */
     readonly name: string | null
     readonly setName: (name: string) => void

@@ -21,7 +21,7 @@ interface Box {
     readonly size: number
 }
 
-export interface FittedText {
+interface FittedText {
     readonly lines: readonly string[]
     readonly size: number
     /** The narrowest box that holds the text in as many lines, which evens them out. */

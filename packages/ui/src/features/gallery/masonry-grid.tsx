@@ -85,7 +85,7 @@ const StaggeredTile = memo(function StaggeredTile({
     )
 })
 
-export interface MasonryProps {
+interface MasonryProps {
     readonly entries: readonly GalleryEntry[]
     readonly actions: TileActions
     readonly selectedIds: ReadonlySet<string>

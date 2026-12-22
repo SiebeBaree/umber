@@ -10,7 +10,7 @@ export interface ProfileSet extends ShotSet {
 }
 
 /** A seed for each new pick, so shuffling twice gives two different sets. */
-export function randomSeed(): number {
+function randomSeed(): number {
     return Math.floor(Math.random() * 2 ** 32)
 }
 

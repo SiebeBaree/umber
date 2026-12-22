@@ -107,7 +107,7 @@ function ShapeControls({ choices }: ControlProps) {
     )
 }
 
-export interface ComposerToolbarProps extends Pick<ModelPickerProps, 'onLocked' | 'focusPrompt'> {
+interface ComposerToolbarProps extends Pick<ModelPickerProps, 'onLocked' | 'focusPrompt'> {
     readonly composer: Composer
     /** Why the send button is disabled even with a prompt, if it is. */
     readonly blocker: string | null

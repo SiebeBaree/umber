@@ -25,7 +25,7 @@ import { launchRun, type RunInput } from './run'
  * sending a prompt never waits on the run before it.
  */
 
-export type { GenerationJob, JobOrigin, StartInput } from './job'
+export type { GenerationJob, StartInput } from './job'
 
 export interface GenerationApi {
     /** Every run of this session still on the stage, oldest first. */

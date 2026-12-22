@@ -156,7 +156,7 @@ function YouForm() {
     )
 }
 
-export interface YouDialogProps {
+interface YouDialogProps {
     readonly open: boolean
     readonly onOpenChange: (open: boolean) => void
 }

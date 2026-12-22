@@ -19,7 +19,7 @@ export interface Board extends BoardContent, Shot {
 }
 
 /** A picture a model made to stand behind the boards. */
-export interface Scene extends Shot {
+interface Scene extends Shot {
     readonly image: ImageBitmap
     readonly look: Look
 }
@@ -42,7 +42,7 @@ export interface Kit {
 export const MAX_BOARDS = 8
 
 /** The background each direction is drawn for. */
-export const OWN_BACKGROUND: Readonly<Record<Direction, Tone>> = {
+const OWN_BACKGROUND: Readonly<Record<Direction, Tone>> = {
     calm: 'mist',
     bold: 'brand',
     close: 'night',

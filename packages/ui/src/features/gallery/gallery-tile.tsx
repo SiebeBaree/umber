@@ -11,7 +11,7 @@ import { TileMetadata } from './tile-metadata'
 /** Asks for creations to be deleted. */
 export type DeleteRequest = (ids: readonly string[]) => void
 
-export interface GalleryTileProps {
+interface GalleryTileProps {
     readonly image: Creation
     readonly actions: TileActions
     readonly selected: boolean

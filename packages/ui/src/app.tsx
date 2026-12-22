@@ -5,11 +5,11 @@ import { AppProviders } from './app-providers'
 import type { Host } from './features/host/host-context'
 import type { KeyVault } from './features/keys/vault'
 import type { McpBridge } from './features/mcp/contract'
-import type { UpdateChecker } from './features/updates/updates-context'
+import type { UpdateChecker } from './features/updates/checker'
 import { setHttpTransport, type HttpTransport } from './lib/http'
 import { createUmberRouter } from './router'
 
-export interface AppProps {
+interface AppProps {
     /** What the desktop shell can do beyond a page: the folder, the sign-in, the quit warning. */
     readonly host?: Host | undefined
     readonly mcp?: McpBridge | undefined

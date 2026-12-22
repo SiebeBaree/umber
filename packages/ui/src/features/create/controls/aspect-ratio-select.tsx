@@ -46,7 +46,7 @@ function RatioMenu({ onValueChange, options, value, allowFirst }: RatioMenuProps
     )
 }
 
-export interface AspectRatioSelectProps {
+interface AspectRatioSelectProps {
     readonly allowFirst?: boolean | undefined
     readonly options: readonly AspectRatio[]
     readonly value: AspectRatio | 'first-image'

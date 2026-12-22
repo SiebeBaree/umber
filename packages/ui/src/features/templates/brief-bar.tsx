@@ -3,7 +3,7 @@ import { useCallback, type ChangeEvent } from 'react'
 import { BriefPhotos, type BriefPhotosProps } from './brief-photos'
 import { TemplateBar, type TemplateBarProps } from './template-bar'
 
-export interface BriefBarProps extends Pick<TemplateBarProps, 'model' | 'step'> {
+interface BriefBarProps extends Pick<TemplateBarProps, 'model' | 'step'> {
     readonly brief: BriefPhotosProps['brief']
     readonly photosLabel: string
     /** Set where the template cannot start without a picture. */

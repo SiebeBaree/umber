@@ -13,7 +13,8 @@ import { McpProvider } from './features/mcp/mcp-context'
 import { NotificationsProvider } from './features/notifications/notifications-context'
 import { ProfileProvider } from './features/profile/profile-context'
 import { TemplatesProvider } from './features/templates/templates-context'
-import { UpdatesProvider, type UpdateChecker } from './features/updates/updates-context'
+import type { UpdateChecker } from './features/updates/checker'
+import { UpdatesProvider } from './features/updates/updates-context'
 
 /** A browser preview: nothing beyond the page. */
 const NO_HOST: Host = {}

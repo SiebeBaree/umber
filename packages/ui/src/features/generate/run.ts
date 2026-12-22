@@ -11,9 +11,9 @@ import { removePendingRun, savePendingRun } from './pending-runs'
  * shared state, so any number of these can be in flight together.
  */
 
-export type CredentialsOf = (providerId: string) => Promise<Readonly<Record<string, string>> | null>
+type CredentialsOf = (providerId: string) => Promise<Readonly<Record<string, string>> | null>
 
-export interface RunResult {
+interface RunResult {
     readonly records: readonly CreationRecord[]
     readonly outcome: FinishedJob
     /** False when the render finished but could not be written to the gallery. */
@@ -183,7 +183,7 @@ async function performRun(
     return { ...(await land(job, blobs, charged, wanted)), failures }
 }
 
-export interface RunEffects {
+interface RunEffects {
     /** The provider took the job and its ticket is stored, so a restart can pick it up. */
     readonly accepted: (ticket: string) => void
     /** Hands the run's object URLs to the store, which owns them from there. */
@@ -242,7 +242,7 @@ function recordFailure(job: RunningJob, error: unknown, taken: boolean): string 
 }
 
 /** A run that made nothing: why, and whether the provider may bill for it all the same. */
-export interface RunFailure {
+interface RunFailure {
     readonly error: string
     readonly charged: 'no' | 'maybe'
 }

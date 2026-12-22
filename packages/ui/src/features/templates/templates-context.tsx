@@ -16,7 +16,7 @@ export interface ProfileApi extends ProfileSetApi {
  * Templates' state, held above the router so a set keeps rendering and stays
  * put while the user looks at the gallery and comes back.
  */
-export interface TemplatesApi {
+interface TemplatesApi {
     readonly profile: ProfileApi
     readonly website: WebsiteApi
     readonly product: ProductApi

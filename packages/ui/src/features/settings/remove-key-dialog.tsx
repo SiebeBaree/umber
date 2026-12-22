@@ -19,7 +19,7 @@ export interface RemoveKeyTarget {
     readonly connection: VaultConnection
 }
 
-export interface RemoveKeyDialogProps {
+interface RemoveKeyDialogProps {
     /** The connection awaiting an answer, or null when none is. */
     readonly target: RemoveKeyTarget | null
     readonly onConfirm: () => void

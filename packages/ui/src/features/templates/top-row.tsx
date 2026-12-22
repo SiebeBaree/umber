@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import { Button } from '../../components/ui/button'
 import { Tooltip } from '../../components/ui/tooltip'
 
-export interface TopRowProps {
+interface TopRowProps {
     /** One step back inside the template. Without it the arrow leaves for Templates. */
     readonly onBack?: (() => void) | undefined
     /** What goes in the middle column and the last one. */

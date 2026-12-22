@@ -23,13 +23,13 @@ export interface SearchFilter {
     readonly end: number
 }
 
-export interface SearchWord {
+interface SearchWord {
     readonly text: string
     /** What it could still become. A half typed "vert" already finds vertical pictures. */
     readonly unfinished: readonly KnownWord[]
 }
 
-export interface SearchQuery {
+interface SearchQuery {
     readonly filters: readonly SearchFilter[]
     readonly words: readonly SearchWord[]
 }

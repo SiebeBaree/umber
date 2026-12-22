@@ -10,7 +10,7 @@ import type { ConnectCheck } from './use-connect-check'
 import { useOpenRouterSignIn } from './use-openrouter-sign-in'
 import { useSellers, type KeyNeed } from './use-sellers'
 
-export interface ConnectAnyProps extends KeyNeed {
+interface ConnectAnyProps extends KeyNeed {
     readonly title: string
     readonly checking: ConnectCheck
     /** Goes on to one company's own form, with the key if there is one already. */

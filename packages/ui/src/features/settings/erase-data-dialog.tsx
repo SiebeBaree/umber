@@ -152,7 +152,7 @@ function EraseActions({
     )
 }
 
-export interface EraseDataDialogProps {
+interface EraseDataDialogProps {
     readonly open: boolean
     readonly onOpenChange: (open: boolean) => void
 }

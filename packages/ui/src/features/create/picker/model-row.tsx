@@ -18,7 +18,7 @@ const ROW_CLASSES = cn(
     'data-active:bg-[var(--umber-hover-tint)] aria-disabled:cursor-default',
 )
 
-export interface ModelRowProps {
+interface ModelRowProps {
     readonly row: PickerRow
     readonly composer: Composer
     readonly picker: Picker

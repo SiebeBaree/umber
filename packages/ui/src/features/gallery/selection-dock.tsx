@@ -19,7 +19,7 @@ const INSTANT: Transition = { duration: 0 }
 const OFFSTAGE = { y: 20, opacity: 0, scale: 0.95 }
 const ON_STAGE = { y: 0, opacity: 1, scale: 1 }
 
-export interface SelectionDockProps {
+interface SelectionDockProps {
     /** What is selected, in wall order; the dock leaves the stage when it is empty. */
     readonly selected: readonly Creation[]
     /** Whether these were deleted, which leaves two things to do with them. */

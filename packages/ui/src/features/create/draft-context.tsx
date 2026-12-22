@@ -7,7 +7,7 @@ import type { ModeSettings } from './settings/schema'
  * A prompt on its way to the composer from somewhere else: an example, or a
  * creation someone wants to make again. Create takes it when it shows, once.
  */
-export interface Draft {
+interface Draft {
     readonly mode: GenerationMode
     readonly prompt: string
     /** Only what the source knows. The composer keeps its own value for the rest. */

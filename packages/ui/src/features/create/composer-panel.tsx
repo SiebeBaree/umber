@@ -13,7 +13,7 @@ import type { Sending } from './use-send'
 /** Shared with the toolbar's own reflow, so the whole panel moves as one. */
 const PANEL_MOTION: Transition = { type: 'spring', stiffness: 620, damping: 42, mass: 0.7 }
 
-export interface ComposerPanelProps {
+interface ComposerPanelProps {
     readonly composer: Composer
     readonly sending: Sending
     readonly fieldRef: RefObject<HTMLTextAreaElement | null>

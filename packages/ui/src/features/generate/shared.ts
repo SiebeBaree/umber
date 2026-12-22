@@ -20,7 +20,7 @@ function isPassing(status: number): boolean {
 }
 
 /** A job a provider has taken, and how to ask about it. */
-export interface JobWatch<T> {
+interface JobWatch<T> {
     /** The name to use in the sentence when Umber stops waiting. */
     readonly provider: string
     readonly url: string

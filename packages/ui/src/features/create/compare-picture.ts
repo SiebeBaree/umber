@@ -4,7 +4,7 @@
  * wherever people talk about which one is best.
  */
 
-export interface ComparePart {
+interface ComparePart {
     readonly url: string
     readonly name: string
     readonly detail: string

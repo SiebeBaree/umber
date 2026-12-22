@@ -5,7 +5,7 @@ import { ratioParts, type ImageModel } from '../create/catalog'
 import { ShotTile, type ShotActions, type ShotTileProps } from './shot-tile'
 import { shownRatio, type Shot } from './template-set'
 
-export interface ShotGridProps {
+interface ShotGridProps {
     readonly shots: readonly Shot[]
     readonly actions: ShotActions
     readonly model: ImageModel
@@ -45,7 +45,7 @@ function RowItem(props: ShotTileProps) {
     )
 }
 
-export interface ShotRowProps extends ShotGridProps {
+interface ShotRowProps extends ShotGridProps {
     readonly onPick?: ShotTileProps['onPick']
     /** The chosen one, which the others step back for. */
     readonly picked?: string | null

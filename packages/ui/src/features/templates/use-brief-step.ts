@@ -8,7 +8,7 @@ import type { BarStep } from './template-bar'
 import { showsPrompt, type Shot, type ShotCard } from './template-set'
 import type { BriefApi } from './use-brief'
 
-export interface BriefStepInput {
+interface BriefStepInput {
     readonly stage: BriefStage
     readonly brief: BriefApi
     readonly busy: boolean

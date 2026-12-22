@@ -38,7 +38,7 @@ function stayOpen(event: Event) {
     event.preventDefault()
 }
 
-export interface SpendQuestionDialogProps {
+interface SpendQuestionDialogProps {
     readonly question: SpendQuestion | null
     readonly onAnswer: (question: AnsweredQuestion, answer: SpendAnswer) => void
 }

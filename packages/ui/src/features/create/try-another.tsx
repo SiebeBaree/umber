@@ -74,7 +74,7 @@ function TryAnother({ sent }: { readonly sent: StartInput }) {
     )
 }
 
-export interface TryAnotherHintProps {
+interface TryAnotherHintProps {
     readonly jobs: readonly GenerationJob[]
     /** What the last send asked for. */
     readonly sent: StartInput | null

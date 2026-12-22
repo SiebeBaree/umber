@@ -10,7 +10,7 @@ import { ratioParts, type AspectRatio } from '../catalog'
 const BOX = 18
 const STROKE = 1.6
 
-export interface AspectRatioIconProps {
+interface AspectRatioIconProps {
     readonly ratio: AspectRatio
     readonly className?: string | undefined
 }

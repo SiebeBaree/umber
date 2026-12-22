@@ -184,7 +184,7 @@ function SoleSlotButton({ limit, modelName, onOpen, option }: SoleSlotButtonProp
     )
 }
 
-export interface AssetPickerProps {
+interface AssetPickerProps {
     readonly capabilities: AssetRoom
     readonly assets: readonly ComposerAsset[]
     readonly modelName: string

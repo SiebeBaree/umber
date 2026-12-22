@@ -6,7 +6,7 @@ import type { RunningJob } from './job'
  * the first check. A clip takes minutes and is paid for when it is accepted, so
  * quitting halfway must not cost it: on the next start Umber asks for it again.
  */
-export interface PendingRun {
+interface PendingRun {
     /** The job's own id. */
     readonly id: string
     readonly job: RunningJob

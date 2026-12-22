@@ -10,7 +10,7 @@ const DB_NAME = 'umber'
 const DB_VERSION = 3
 
 /** Creations hold the files, usage what each run cost, runs the video jobs still out. */
-export type StoreName = 'creations' | 'usage' | 'runs'
+type StoreName = 'creations' | 'usage' | 'runs'
 
 const STORES: readonly StoreName[] = ['creations', 'usage', 'runs']
 

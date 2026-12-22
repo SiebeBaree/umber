@@ -13,7 +13,7 @@ import { TopRow } from './top-row'
 /** The same spring Create docks its composer on. */
 const DOCK_MOTION: Transition = { type: 'spring', stiffness: 420, damping: 40, mass: 0.8 }
 
-export interface TemplateScreenProps {
+interface TemplateScreenProps {
     /** The question while idle, or what to do next. */
     readonly title: string
     /** Set once the pictures speak for themselves; screen readers keep the title. */

@@ -1,4 +1,4 @@
-import type { Host, KeyVault, LibraryBridge } from '@umber/ui'
+import type { Host, KeyVault } from '@umber/ui'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { beforeEach, expect, test, vi } from 'vitest'
@@ -28,7 +28,7 @@ const vault: KeyVault = {
     credentials: () => Promise.resolve({ apiKey: 'test-key' }),
 }
 
-const save = vi.fn<LibraryBridge['save']>()
+const save = vi.fn<NonNullable<Host['library']>['save']>()
 const onRunsAtRisk = vi.fn<(count: number) => void>()
 const host: Host = {
     onRunsAtRisk,

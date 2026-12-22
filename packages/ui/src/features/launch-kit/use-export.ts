@@ -5,7 +5,7 @@ import { useNotifications } from '../notifications/notifications-context'
 import { archiveName, exportKit } from './export-kit'
 import type { Kit } from './kit'
 
-export interface ExportApi {
+interface ExportApi {
     readonly exporting: boolean
     readonly run: () => Promise<void>
 }

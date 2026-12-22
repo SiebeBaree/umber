@@ -17,7 +17,7 @@ import { ratioToCss } from './catalog'
 const IMAGE_ENTER = { opacity: 0, scale: 0.985, filter: 'blur(10px)' }
 const IMAGE_SETTLED = { opacity: 1, scale: 1, filter: 'blur(0px)' }
 
-export interface ResultTileProps {
+interface ResultTileProps {
     readonly job: GenerationJob
     readonly url: string
     /** The blob's own media type, which names the download. */

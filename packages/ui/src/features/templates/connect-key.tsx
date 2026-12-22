@@ -4,7 +4,7 @@ import { offerFor, type ImageModel } from '../create/catalog'
 import { useKeys } from '../keys/keys-context'
 import { ConnectDialog } from '../settings/connect-dialog'
 
-export interface KeyGate {
+interface KeyGate {
     /**
      * Runs `action` when a connected key sells the model. Without one it asks
      * for a key first and runs `action` as soon as that key is in.

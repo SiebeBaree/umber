@@ -7,7 +7,7 @@
  */
 
 /** What gets written next to a file, so it can be made again without Umber. */
-export interface LibraryDetails {
+interface LibraryDetails {
     readonly prompt: string
     readonly modelId: string
     readonly modelName: string

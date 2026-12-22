@@ -5,7 +5,7 @@ import { PromptField } from './prompt-field'
 import { PROMPT_SUGGESTIONS, SOURCE_QUESTIONS } from './prompt-suggestions'
 import type { Composer } from './use-composer'
 
-export interface PromptLineProps {
+interface PromptLineProps {
     readonly composer: Composer
     readonly picker: AssetFilePicker
     readonly fieldRef: RefObject<HTMLTextAreaElement | null>

@@ -17,7 +17,7 @@ const INSTANT: Transition = { duration: 0 }
 /** A wide board gets this much width for every pixel of height the row has. */
 const WIDEST = 1.1
 
-export interface TileProps {
+interface TileProps {
     readonly board: Board
     readonly sheet: Sheet
     /** The height of the row, in pixels of the page. */
@@ -66,7 +66,7 @@ function useDragWithoutClick() {
     return { onDragStart, onPointerDownCapture, onClickCapture }
 }
 
-export interface BoardTileProps extends TileProps {
+interface BoardTileProps extends TileProps {
     readonly onMove: (id: string, by: -1 | 1) => void
 }
 

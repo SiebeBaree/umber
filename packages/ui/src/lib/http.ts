@@ -12,7 +12,7 @@
  */
 
 /** A multipart body, decomposed so it can cross an IPC boundary. */
-export type HttpFormPart =
+type HttpFormPart =
     | { readonly kind: 'field'; readonly name: string; readonly value: string }
     | {
           readonly kind: 'file'
@@ -23,11 +23,11 @@ export type HttpFormPart =
       }
 
 /** A request body in one of the shapes every transport can carry. */
-export type HttpBody =
+type HttpBody =
     | { readonly kind: 'text'; readonly text: string; readonly contentType: string }
     | { readonly kind: 'form'; readonly parts: readonly HttpFormPart[] }
 
-export interface HttpRequestData {
+interface HttpRequestData {
     readonly url: string
     readonly method: string
     readonly headers: Readonly<Record<string, string>>
@@ -35,7 +35,7 @@ export interface HttpRequestData {
 }
 
 /** What a transport hands back; enough to rebuild a `Response`. */
-export interface HttpResponseData {
+interface HttpResponseData {
     readonly status: number
     readonly headers: Readonly<Record<string, string>>
     readonly body: Uint8Array
@@ -44,7 +44,7 @@ export interface HttpResponseData {
 export type HttpTransport = (request: HttpRequestData) => Promise<HttpResponseData>
 
 /** Rebuilds a real body from the decomposed parts, for transports that fetch. */
-export function toFetchBody(body: HttpBody | undefined): BodyInit | undefined {
+function toFetchBody(body: HttpBody | undefined): BodyInit | undefined {
     if (body === undefined) {
         return undefined
     }

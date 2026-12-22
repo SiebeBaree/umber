@@ -31,7 +31,7 @@ export function periodLabel(days: LimitPeriod): string {
     return days === 1 ? 'every day' : `every ${days} days`
 }
 
-export interface AddLimitDialogProps {
+interface AddLimitDialogProps {
     readonly open: boolean
     readonly onOpenChange: (open: boolean) => void
     readonly onAdd: (limit: SpendingLimit) => void

@@ -1,7 +1,7 @@
 import type { Size } from './devices'
 
 /** Which part of a picture a board shows, in the picture's own pixels. */
-export interface Crop extends Size {
+interface Crop extends Size {
     readonly x: number
     readonly y: number
 }

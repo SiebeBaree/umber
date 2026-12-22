@@ -11,9 +11,7 @@ import {
 import { useNotifications } from '../notifications/notifications-context'
 import { NO_UPDATES, type UpdateChecker, type UpdateStatus } from './checker'
 
-export type { UpdateChecker, UpdateStatus }
-
-export interface UpdatesApi {
+interface UpdatesApi {
     readonly status: UpdateStatus
     readonly retry: () => void
     readonly restart: () => void
@@ -22,7 +20,7 @@ export interface UpdatesApi {
 const NO_NEWS: UpdateStatus = { state: 'idle', latestVersion: null }
 const UpdatesContext = createContext<UpdatesApi | null>(null)
 
-export interface UpdatesProviderProps {
+interface UpdatesProviderProps {
     readonly children: ReactNode
     readonly checker?: UpdateChecker | undefined
 }

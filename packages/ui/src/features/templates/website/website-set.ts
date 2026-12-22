@@ -54,7 +54,7 @@ export function shownShots(set: WebsiteSet | null): readonly Shot[] {
     return set === null ? [] : [...directionsOf(set), ...followUpsOf(set)]
 }
 
-export type WebsiteStage = BriefStage | 'follow' | 'pick'
+type WebsiteStage = BriefStage | 'follow' | 'pick'
 
 /**
  * Where a website set stands. Past the shared stages it waits for a direction

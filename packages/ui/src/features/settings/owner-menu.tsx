@@ -12,7 +12,7 @@ import { ProviderMenuItem } from './provider-menu-item'
 /** Everyone a key can be from when it does not say. OpenRouter's always do. */
 const UNNAMED = KEY_PROVIDERS.filter(({ id }) => id !== 'openrouter')
 
-export interface OwnerMenuProps {
+interface OwnerMenuProps {
     readonly open: boolean
     readonly onOpenChange: (open: boolean) => void
     readonly onAnswer: (provider: KeyProvider) => void

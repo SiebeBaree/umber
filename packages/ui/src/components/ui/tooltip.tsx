@@ -8,7 +8,7 @@ const CONTENT_CLASSES = cn(
     'data-[state=delayed-open]:overlay-enter data-[state=closed]:overlay-exit',
 )
 
-export interface TooltipProps {
+interface TooltipProps {
     readonly label: ReactNode
     readonly children: ReactNode
     /** Wrap the trigger in a span — needed when the child is a disabled control. */

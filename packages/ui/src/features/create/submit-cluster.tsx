@@ -44,7 +44,7 @@ function explanation(offers: PricedOffers, total: number | null): ReactNode {
         : `About what ${seller} will bill you for this.`
 }
 
-export interface SubmitClusterProps {
+interface SubmitClusterProps {
     readonly offers: PricedOffers
     readonly blocker: string | null
     readonly canSubmit: boolean

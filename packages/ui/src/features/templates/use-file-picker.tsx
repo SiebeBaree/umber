@@ -2,7 +2,7 @@ import { useCallback, useRef, type ChangeEvent, type ReactNode } from 'react'
 
 import { PHOTO_TYPES } from './fit-photo'
 
-export interface FilePicker {
+interface FilePicker {
     /** Opens the system's file dialog. */
     readonly pick: () => void
     /** The hidden input behind it. Render it once, anywhere. */
