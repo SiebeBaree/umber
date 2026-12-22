@@ -21,12 +21,14 @@ import { MAX_YOU_PHOTOS } from './you-photos'
 const TIP = 'Recent and without filters, a clear front view first and one full length.'
 
 function PhotoSlot({
+    disabled,
     index,
     onRemove,
     photo,
 }: {
     readonly photo: PickedPhoto
     readonly index: number
+    readonly disabled: boolean
     readonly onRemove: (id: string) => void
 }) {
     const remove = useCallback(() => {
@@ -44,6 +46,7 @@ function PhotoSlot({
             <Button
                 aria-label={`Remove photo ${index + 1}`}
                 className="absolute top-1 right-1 size-6 [&_svg]:size-3.5"
+                disabled={disabled}
                 onClick={remove}
                 size="icon-sm"
                 variant="overlay"
@@ -74,8 +77,11 @@ function AddTile({ onPick }: { readonly onPick: () => void }) {
     )
 }
 
-/** The stored photos, then one tile to add more while there is room. */
-function PhotoGrid({ you }: { readonly you: YouPhotosApi }) {
+/**
+ * The stored photos, then one tile to add more while there is room. They stay
+ * while a set renders: what is still waiting would be made without the person.
+ */
+function PhotoGrid({ busy, you }: { readonly you: YouPhotosApi; readonly busy: boolean }) {
     const { add } = you
 
     const addPicked = useCallback(
@@ -90,7 +96,13 @@ function PhotoGrid({ you }: { readonly you: YouPhotosApi }) {
         <>
             <ul className="mt-5 grid grid-cols-5 gap-2">
                 {you.photos.map((photo, index) => (
-                    <PhotoSlot index={index} key={photo.id} onRemove={you.remove} photo={photo} />
+                    <PhotoSlot
+                        disabled={busy}
+                        index={index}
+                        key={photo.id}
+                        onRemove={you.remove}
+                        photo={photo}
+                    />
                 ))}
 
                 {you.photos.length < MAX_YOU_PHOTOS ? <AddTile onPick={pick} /> : null}
@@ -129,7 +141,7 @@ function PermissionCheck({
 }
 
 function YouForm() {
-    const { allow, allowed, you } = useTemplates().profile
+    const { allow, allowed, busy, you } = useTemplates().profile
     // Asked while this dialog opened without an answer, so the line does not
     // vanish from under the pointer once it is ticked.
     const [asking] = useState(!allowed)
@@ -137,7 +149,7 @@ function YouForm() {
 
     return (
         <>
-            <PhotoGrid you={you} />
+            <PhotoGrid busy={busy} you={you} />
 
             {you.error === null ? null : (
                 <p className="mt-3 text-[13px] text-rose-600" role="alert">
