@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 
+import { isInFront } from '../../lib/in-front'
 import { useGallery } from '../gallery/gallery-context'
 import type { Creation } from '../gallery/records'
 import { NOTHING } from '../gallery/use-creations'
@@ -69,15 +70,17 @@ interface Following extends Pick<Place, 'current' | 'go' | 'row'> {
     readonly pool: Pool
     readonly siblings: readonly Creation[]
     readonly busy: boolean
+    readonly stage: RefObject<HTMLElement | null>
 }
 
 /**
  * Goes along with what happens to the pictures: on from the one on show once it
  * is gone, to the first result of a run made from it, and back to one deleted
- * here that was put back. Nobody is taken away from a prompt they are writing,
- * so `busy` lets those last two pass.
+ * here that was put back. Nobody is taken away from a prompt they are writing, so
+ * `busy` lets those last two pass, and so does a menu or a dialog over the
+ * `stage`: what is chosen there is for the picture it was opened on.
  */
-function useFollow({ anchor, busy, current, go, pool, row, siblings }: Following) {
+function useFollow({ anchor, busy, current, go, pool, row, siblings, stage }: Following) {
     const { close } = useViewer()
     const { jobs } = useGeneration()
     const deleted = useRef(new Set<string>())
@@ -109,23 +112,27 @@ function useFollow({ anchor, busy, current, go, pool, row, siblings }: Following
         const returned = [...deleted.current].find((id) => pool.has(id) && !last.pool.has(id))
         const arrived = landed?.id ?? returned
 
-        if (arrived !== undefined && !busy) {
+        if (arrived !== undefined && !busy && isInFront(stage.current)) {
             go(arrived)
         }
-    }, [anchor, busy, close, current.id, go, jobs, pool, row, siblings])
+    }, [anchor, busy, close, current.id, go, jobs, pool, row, siblings, stage])
 
     return deleted
 }
 
 /** Where the viewer is, and every way to somewhere else. */
-export function usePlace(opened: Opened, busy: boolean): Place {
+export function usePlace(
+    opened: Opened,
+    busy: boolean,
+    stage: RefObject<HTMLElement | null>,
+): Place {
     const { siblings } = opened
     const { remove: moveToTrash } = useGallery()
     const pool = usePool(siblings)
     const { anchor, go, id } = usePosition(opened)
     const current = useCurrent(id, pool, opened.creation)
     const row = useMemo(() => rowOf(current, pool), [current, pool])
-    const deleted = useFollow({ anchor, busy, current, go, pool, row, siblings })
+    const deleted = useFollow({ anchor, busy, current, go, pool, row, siblings, stage })
 
     const walk = useCallback(
         (by: -1 | 1) => go((beside(siblings, anchor, by, pool) ?? current).id),
