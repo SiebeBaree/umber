@@ -65,6 +65,15 @@ test('the proxy carries credentials to provider hosts and nothing else', () => {
     expect(proxyVerdictFor('nonsense', 'GET')).toBe('refuse')
 })
 
+test('the proxy follows a run to the region that took it, on that maker alone', () => {
+    for (const host of ['api.bfl.ai', 'api.us4.bfl.ai', 'openrouter.ai', 'eu.openrouter.ai']) {
+        expect(proxyVerdictFor(`https://${host}/v1/result?id=1`, 'GET')).toBe('full')
+    }
+    for (const host of ['api.bfl.ai.example.com', 'evilbfl.ai', 'openrouter.ai.example.com']) {
+        expect(proxyVerdictFor(`https://${host}/v1/result?id=1`, 'GET')).toBe('bare-get')
+    }
+})
+
 test('the proxy permits Alibaba workspace APIs without trusting lookalike domains', () => {
     for (const region of ['ap-southeast-1', 'cn-beijing']) {
         expect(

@@ -5,6 +5,7 @@ import { VIDEO_MODELS as LISTED_VIDEO_MODELS } from './video-models'
 export * from './types'
 export * from './output-size'
 export * from './offers'
+export * from './tools'
 
 export const PROVIDERS: Readonly<Record<CompanyId, Company>> = {
     openrouter: { id: 'openrouter', name: 'OpenRouter' },
@@ -23,7 +24,6 @@ export const PROVIDERS: Readonly<Record<CompanyId, Company>> = {
     recraft: { id: 'recraft', name: 'Recraft' },
     minimax: { id: 'minimax', name: 'MiniMax' },
     xai: { id: 'xai', name: 'xAI' },
-    reve: { id: 'reve', name: 'Reve' },
     imagineart: { id: 'imagineart', name: 'ImagineArt' },
     meta: { id: 'meta', name: 'Meta' },
     microsoft: { id: 'microsoft', name: 'Microsoft' },

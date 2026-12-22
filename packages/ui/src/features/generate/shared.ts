@@ -1,45 +1,69 @@
 import { httpFetch } from '../../lib/http'
 import { ratioParts, type AspectRatio } from '../create/catalog'
-import { GenerationError, LostTouchError, messageOf, offlineError } from './errors'
+import { GenerationError, LostTouchError, messageOf } from './errors'
 import type { EngineRequest } from './request'
 
 /**
- * The handful of moves every provider integration makes: polling an async
+ * The handful of moves every provider integration makes: waiting for an async
  * job, decoding base64 payloads, downloading a finished file. Kept together
  * so each provider module is only its API's vocabulary.
  */
 
-export interface PollOptions<T> {
-    /** Checks the job once; null means "not done yet, ask again". */
-    readonly check: () => Promise<T | null>
-    readonly intervalMs: number
-    readonly timeoutMs: number
-    /** Display-ready sentence for the give-up case. */
-    readonly timeoutMessage: string
-}
-
-const wait = (ms: number) =>
+export const wait = (ms: number) =>
     new Promise<void>((resolve) => {
         setTimeout(resolve, ms)
     })
 
-/** Polls `check` until it yields, or gives up loudly after `timeoutMs`. */
-export async function poll<T>(options: PollOptions<T>): Promise<T> {
-    const deadline = Date.now() + options.timeoutMs
+/** Statuses that say something about this moment and nothing about the job. 409 is "not ready yet". */
+function isPassing(status: number): boolean {
+    return status === 408 || status === 409 || status === 429 || status >= 500
+}
 
-    for (;;) {
-        const result = await options.check()
+/** A job a provider has taken, and how to ask about it. */
+export interface JobWatch<T> {
+    /** The name to use in the sentence when Umber stops waiting. */
+    readonly provider: string
+    readonly url: string
+    readonly headers: Readonly<Record<string, string>>
+    readonly intervalMs: number
+    readonly minutes: number
+    /** Reads one answer. Null means the job is still going, a failed job throws. */
+    readonly read: (response: Response) => Promise<T | null>
+}
+
+/**
+ * Asks about a job until it is done.
+ *
+ * The job is already paid for, so a dropped connection or a busy provider never
+ * ends the wait. Umber just asks again. The wait is counted in questions rather
+ * than by the clock, so a laptop that slept through it still gets to ask.
+ */
+export async function awaitJob<T>(job: JobWatch<T>): Promise<T> {
+    const questions = Math.ceil((job.minutes * 60_000) / job.intervalMs)
+
+    for (let asked = 0; asked <= questions; asked += 1) {
+        if (asked > 0) {
+            await wait(job.intervalMs)
+        }
+
+        const response = await httpFetch(job.url, { headers: job.headers }).catch(() => null)
+
+        // Makers keep a finished file for a day or so, and then the job is gone.
+        if (response?.status === 404 || response?.status === 410) {
+            throw new GenerationError(`${job.provider} no longer has this one.`)
+        }
+
+        const result =
+            response === null || isPassing(response.status) ? null : await job.read(response)
 
         if (result !== null) {
             return result
         }
-
-        if (Date.now() >= deadline) {
-            throw new LostTouchError(options.timeoutMessage)
-        }
-
-        await wait(options.intervalMs)
     }
+
+    throw new LostTouchError(
+        `${job.provider} is still working on this one after ${job.minutes} minutes.`,
+    )
 }
 
 /**
@@ -116,9 +140,9 @@ export async function encodeBase64(file: File): Promise<string> {
 }
 
 /**
- * Downloads a finished asset — providers hand results back as short-lived
- * URLs more often than as bytes. `fallbackType` names the blob's type when
- * the server does not.
+ * Downloads a finished asset. Providers hand results back as short-lived URLs
+ * more often than as bytes. `fallbackType` names the blob's type when the
+ * server does not.
  */
 export async function fetchBinary(
     providerName: string,
@@ -126,18 +150,18 @@ export async function fetchBinary(
     fallbackType: string,
     headers?: Readonly<Record<string, string>>,
 ): Promise<Blob> {
-    let response: Response
+    const response = await httpFetch(url, headers === undefined ? {} : { headers }).catch(
+        () => null,
+    )
+    const reason = `Umber could not download the finished result from ${providerName}.`
 
-    try {
-        response = await httpFetch(url, headers === undefined ? {} : { headers })
-    } catch {
-        throw offlineError(providerName)
+    // The file is still over there, so this counts as losing touch.
+    if (response === null || isPassing(response.status)) {
+        throw new LostTouchError(reason)
     }
 
     if (!response.ok) {
-        throw new GenerationError(
-            `Umber could not download the finished result from ${providerName}. Try again.`,
-        )
+        throw new GenerationError(reason)
     }
 
     const blob = await response.blob()
@@ -188,50 +212,4 @@ export async function encodeDataUri(file: File): Promise<string> {
     const type = file.type === '' ? 'image/png' : file.type
 
     return `data:${type};base64,${await encodeBase64(file)}`
-}
-
-/**
- * Redraws an image to exactly `width`×`height`, cropping like `object-cover`.
- * For APIs that demand a reference frame in the output's own dimensions.
- */
-export async function resizeToCover(file: File, width: number, height: number): Promise<Blob> {
-    const bitmap = await createImageBitmap(file)
-
-    try {
-        const scale = Math.max(width / bitmap.width, height / bitmap.height)
-        const drawWidth = bitmap.width * scale
-        const drawHeight = bitmap.height * scale
-
-        const canvas = document.createElement('canvas')
-        canvas.width = width
-        canvas.height = height
-
-        const context = canvas.getContext('2d')
-
-        if (context === null) {
-            throw new GenerationError('This machine could not prepare the reference image.')
-        }
-
-        context.drawImage(
-            bitmap,
-            (width - drawWidth) / 2,
-            (height - drawHeight) / 2,
-            drawWidth,
-            drawHeight,
-        )
-
-        return await new Promise<Blob>((resolve, reject) => {
-            canvas.toBlob((blob) => {
-                if (blob === null) {
-                    reject(
-                        new GenerationError('This machine could not prepare the reference image.'),
-                    )
-                } else {
-                    resolve(blob)
-                }
-            }, 'image/png')
-        })
-    } finally {
-        bitmap.close()
-    }
 }

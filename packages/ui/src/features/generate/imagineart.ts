@@ -2,7 +2,7 @@ import { httpFetch } from '../../lib/http'
 import { GenerationError, offlineError, unexpectedError } from './errors'
 import type { KeyVerification } from './openai'
 import type { EngineRequest } from './request'
-import { fanOut, fetchBinary, poll, readJson } from './shared'
+import { awaitJob, fanOut, fetchBinary, readJson } from './shared'
 
 /**
  * The ImagineArt API: submit an image job, poll it to completion, download
@@ -82,23 +82,8 @@ async function submitJob(request: EngineRequest): Promise<string> {
     return id
 }
 
-/** Checks a job once: the signed image URL when it is done, null while it runs. */
-async function checkJob(request: EngineRequest, id: string): Promise<string | null> {
-    let response: Response
-
-    try {
-        response = await httpFetch(`${API_ROOT}/generations/${encodeURIComponent(id)}/status`, {
-            headers: headersOf(request),
-        })
-    } catch {
-        throw offlineError('ImagineArt')
-    }
-
-    // Polls count toward the rate limit; a 429 here means wait, not fail.
-    if (response.status === 429) {
-        return null
-    }
-
+/** One answer about a job: the signed image URL when it is done, null while it runs. */
+async function readImageUrl(response: Response): Promise<string | null> {
     if (!response.ok) {
         throw toGenerationError(response)
     }
@@ -135,11 +120,13 @@ async function generateOneImage(request: EngineRequest): Promise<Blob> {
     }
 
     const id = await submitJob(request)
-    const url = await poll({
+    const url = await awaitJob({
+        provider: 'ImagineArt',
+        url: `${API_ROOT}/generations/${encodeURIComponent(id)}/status`,
+        headers: headersOf(request),
         intervalMs: 3000,
-        timeoutMs: 600_000,
-        timeoutMessage: 'ImagineArt took too long to finish this one. Try again.',
-        check: () => checkJob(request, id),
+        minutes: 10,
+        read: readImageUrl,
     })
 
     return fetchBinary('ImagineArt', url, 'image/png')

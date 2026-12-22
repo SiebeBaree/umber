@@ -1,41 +1,22 @@
 import { httpFetch } from '../../lib/http'
-import { GPT_IMAGE_2_SIZE, pixelSize, type AspectRatio } from '../create/catalog'
+import { GPT_IMAGE_2_SIZE, pixelSize } from '../create/catalog'
 import { GenerationError, unexpectedError } from './errors'
 import type { EngineRequest } from './request'
 import { decodeBase64Blob, readJson } from './shared'
 
 /**
- * The OpenAI Images and Videos APIs, spoken with the user's own key. Plain
+ * The OpenAI Images API, spoken with the user's own key. Plain
  * requests over `httpFetch`: no SDK, no shared state, errors translated once
  * into sentences the composer can show.
  */
 
 const API_ROOT = 'https://api.openai.com/v1'
 
-/** Catalog ids that differ from the wire name; anything absent is used as-is. */
-const WIRE_MODEL_IDS: Readonly<Record<string, string>> = {
-    'gpt-image-1-5': 'gpt-image-1.5',
-}
+/** Free-form sizes, so the pixels carry both the shape and the tier. */
+function sizeOf({ ratio, resolution }: EngineRequest): string {
+    const { height, width } = pixelSize(ratio, resolution, GPT_IMAGE_2_SIZE)
 
-/**
- * The fixed sizes every GPT Image model before 2 accepts, keyed by the
- * composer ratios that map onto them.
- */
-const FIXED_SIZES: Readonly<Partial<Record<AspectRatio, string>>> = {
-    '1:1': '1024x1024',
-    '3:2': '1536x1024',
-    '2:3': '1024x1536',
-}
-
-function sizeFor(modelId: string, ratio: AspectRatio, resolution: string): string {
-    // GPT Image 2 and its 2.5 and 2.6 successors take free-form sizes.
-    if (modelId.startsWith('gpt-image-2')) {
-        const { height, width } = pixelSize(ratio, resolution, GPT_IMAGE_2_SIZE)
-
-        return `${width}x${height}`
-    }
-
-    return FIXED_SIZES[ratio] ?? '1024x1024'
+    return `${width}x${height}`
 }
 
 interface OpenAiErrorBody {
@@ -100,10 +81,10 @@ function postJson(request: EngineRequest): Promise<Response> {
     return httpFetch(`${API_ROOT}/images/generations`, {
         headers: { Authorization: `Bearer ${apiKeyOf(request)}` },
         json: {
-            model: WIRE_MODEL_IDS[request.modelId] ?? request.modelId,
+            model: request.modelId,
             prompt: request.prompt,
             n: request.count,
-            size: sizeFor(request.modelId, request.ratio, request.resolution),
+            size: sizeOf(request),
             quality: request.quality,
             output_format: 'png',
         },
@@ -113,10 +94,10 @@ function postJson(request: EngineRequest): Promise<Response> {
 /** Edits are multipart: the same knobs, plus the reference images as files. */
 function postEdit(request: EngineRequest): Promise<Response> {
     const form = new FormData()
-    form.set('model', WIRE_MODEL_IDS[request.modelId] ?? request.modelId)
+    form.set('model', request.modelId)
     form.set('prompt', request.prompt)
     form.set('n', String(request.count))
-    form.set('size', sizeFor(request.modelId, request.ratio, request.resolution))
+    form.set('size', sizeOf(request))
     form.set('quality', request.quality)
 
     for (const reference of request.references) {

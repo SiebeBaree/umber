@@ -8,7 +8,7 @@ import {
     unwrapKling,
 } from './kling'
 import type { EngineRequest } from './request'
-import { encodeBase64, fetchBinary, poll } from './shared'
+import { awaitJob, encodeBase64, fetchBinary, submitOrResume } from './shared'
 
 /**
  * Kling 3.0, 4.0 and 4.5 Preview on the API 2.0 surface, split from the legacy module
@@ -132,33 +132,30 @@ async function createKlingThreeTask(request: EngineRequest): Promise<string> {
     return job.id
 }
 
-/** Polls the shared `/tasks` endpoint until the run settles. */
-function awaitKlingThreeTask(request: EngineRequest, taskId: string): Promise<KlingV2Task> {
-    return poll({
+/** One answer about a task: the finished one, or null while it renders. */
+async function readTask(response: Response): Promise<KlingV2Task | null> {
+    const [task] = await unwrapKling<readonly KlingV2Task[]>(response, 'report the run')
+
+    if (task?.status === 'failed') {
+        throw new GenerationError(
+            task.message === undefined || task.message === ''
+                ? 'Kling could not finish this run.'
+                : `Kling: ${task.message}`,
+        )
+    }
+
+    return task?.status === 'succeeded' ? task : null
+}
+
+/** Waits on the shared `/tasks` endpoint until the run settles. */
+async function awaitKlingThreeTask(request: EngineRequest, taskId: string): Promise<KlingV2Task> {
+    return awaitJob({
+        provider: 'Kling',
+        url: `${KLING_DOMAIN}/tasks?task_ids=${taskId}`,
+        headers: await klingHeadersOf(request),
         intervalMs: 10_000,
-        timeoutMs: 20 * 60_000,
-        timeoutMessage: 'Kling is still rendering after 20 minutes. Try again.',
-        check: async () => {
-            const response = await httpFetch(`${KLING_DOMAIN}/tasks?task_ids=${taskId}`, {
-                headers: await klingHeadersOf(request),
-            })
-            const tasks = await unwrapKling<readonly KlingV2Task[]>(response, 'report the run')
-            const task = tasks[0]
-
-            if (task?.status === 'succeeded') {
-                return task
-            }
-
-            if (task?.status === 'failed') {
-                throw new GenerationError(
-                    task.message === undefined || task.message === ''
-                        ? 'Kling could not finish this run.'
-                        : `Kling: ${task.message}`,
-                )
-            }
-
-            return null
-        },
+        minutes: 20,
+        read: readTask,
     })
 }
 
@@ -254,7 +251,7 @@ async function generateKlingFourImages(request: EngineRequest): Promise<Blob[]> 
 async function generateKlingThreeVideo(request: EngineRequest): Promise<Blob[]> {
     requireApiKey(request)
 
-    const taskId = await createKlingThreeTask(request)
+    const taskId = await submitOrResume(request, () => createKlingThreeTask(request))
     const finished = await awaitKlingThreeTask(request, taskId)
     const url = finished.outputs?.find((output) => output.type === 'video')?.url
 

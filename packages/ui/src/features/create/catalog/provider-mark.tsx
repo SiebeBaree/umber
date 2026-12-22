@@ -9,9 +9,13 @@ export interface ProviderMarkProps {
 
 /**
  * A vendor's logo, inlined so it paints in `currentColor` and scales with
- * whatever size class the caller passes — see `./logos` for the artwork.
+ * whatever size class the caller passes, see `./logos` for the artwork. Nothing
+ * for a company Umber no longer carries, whose older creations are still in the
+ * gallery under its id.
  */
 export function ProviderMark({ className, provider }: ProviderMarkProps) {
+    if (!Object.hasOwn(PROVIDER_LOGOS, provider)) return null
+
     return (
         <span
             aria-hidden

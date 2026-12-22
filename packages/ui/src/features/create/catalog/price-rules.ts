@@ -1,24 +1,12 @@
 import { FLUX_2_SIZE, GPT_IMAGE_2_SIZE, pixelSize } from './output-size'
-import type { AspectRatio, ImageQuality, PriceContext } from './types'
+import type { ImageQuality, PriceContext } from './types'
 
 /** Output-cost formulas for the models that publish a calculation instead of a rate. */
 
-type LegacyImageQuality = 'low' | 'medium' | 'high'
-
-/** USD per million output tokens, per GPT Image model. */
-const GPT_IMAGE_TOKEN_RATES: Readonly<Record<string, number>> = {
-    'gpt-image-2': 30,
-    'gpt-image-1-5': 32,
-    'gpt-image-1': 40,
-    'gpt-image-1-mini': 8,
-}
-
 /** The grid OpenAI lays over the image, per quality tier. */
-const GPT_IMAGE_2_BASE: Readonly<Record<LegacyImageQuality, number>> = {
-    low: 16,
-    medium: 48,
-    high: 96,
-}
+const GPT_IMAGE_2_BASE = { low: 16, medium: 48, high: 96 } as const
+
+type GptImage2Quality = keyof typeof GPT_IMAGE_2_BASE
 
 /**
  * OpenAI's own published calculation for GPT Image 2: a quality-sized grid
@@ -26,7 +14,7 @@ const GPT_IMAGE_2_BASE: Readonly<Record<LegacyImageQuality, number>> = {
  * figure in OpenAI's per-image table exactly, including the fact that a wide
  * 4K frame costs less than a 2K square.
  */
-function gptImage2Tokens(quality: LegacyImageQuality, width: number, height: number): number {
+function gptImage2Tokens(quality: GptImage2Quality, width: number, height: number): number {
     const base = GPT_IMAGE_2_BASE[quality]
     const longest = Math.max(width, height)
     const shortest = Math.min(width, height)
@@ -36,36 +24,12 @@ function gptImage2Tokens(quality: LegacyImageQuality, width: number, height: num
     return Math.ceil((gridArea * (2e6 + width * height)) / 4e6)
 }
 
-/**
- * The models before GPT Image 2 render three fixed sizes, and OpenAI publishes
- * the output tokens for each. Keyed by the composer's ratios.
- */
-const LEGACY_TOKENS: Readonly<
-    Record<LegacyImageQuality, Readonly<Partial<Record<AspectRatio, number>>>>
-> = {
-    low: { '1:1': 272, '2:3': 408, '3:2': 400 },
-    medium: { '1:1': 1056, '2:3': 1584, '3:2': 1568 },
-    high: { '1:1': 4160, '2:3': 6240, '3:2': 6208 },
-}
-
-/**
- * What one GPT Image render costs at a quality tier. `gpt-image-1-mini` comes
- * out under OpenAI's own quoted figures, which appear to fold in a fixed
- * prompt cost; billing follows the tokens, so the tokens are what is used.
- */
-export function gptImagePrice(modelId: string, quality: LegacyImageQuality) {
-    const rate = GPT_IMAGE_TOKEN_RATES[modelId] ?? 30
-
+/** What one GPT Image 2 render costs at a quality tier, at $30 per million output tokens. */
+export function gptImagePrice(quality: GptImage2Quality) {
     return (context: PriceContext): number => {
-        if (modelId === 'gpt-image-2') {
-            const { height, width } = pixelSize(context.ratio, context.resolution, GPT_IMAGE_2_SIZE)
+        const { height, width } = pixelSize(context.ratio, context.resolution, GPT_IMAGE_2_SIZE)
 
-            return (gptImage2Tokens(quality, width, height) * rate) / 1e6
-        }
-
-        const tokens = LEGACY_TOKENS[quality][context.ratio] ?? LEGACY_TOKENS[quality]['1:1'] ?? 0
-
-        return (tokens * rate) / 1e6
+        return (gptImage2Tokens(quality, width, height) * 30) / 1e6
     }
 }
 

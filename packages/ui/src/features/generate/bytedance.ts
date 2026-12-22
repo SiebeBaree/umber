@@ -2,7 +2,15 @@ import { httpFetch } from '../../lib/http'
 import { GenerationError, offlineError, unexpectedError } from './errors'
 import type { EngineRequest } from './request'
 import { seedreamSize } from './seedream-sizes'
-import { decodeBase64Blob, encodeDataUri, fanOut, fetchBinary, poll, readJson } from './shared'
+import {
+    awaitJob,
+    decodeBase64Blob,
+    encodeDataUri,
+    fanOut,
+    fetchBinary,
+    readJson,
+    submitOrResume,
+} from './shared'
 
 /**
  * ByteDance's BytePlus ModelArk: Seedream images synchronously, Seedance
@@ -230,42 +238,31 @@ async function createSeedanceTask(request: EngineRequest): Promise<string> {
     return task.id
 }
 
+/** One answer about a task: the finished one, or null while it renders. */
+async function readTask(response: Response): Promise<SeedanceTask | null> {
+    if (!response.ok) {
+        throw toGenerationError(response)
+    }
+
+    const task = (await readJson(response)) as SeedanceTask | null
+
+    if (task?.status === 'failed' || task?.status === 'cancelled' || task?.status === 'expired') {
+        throw new GenerationError(task.error?.message ?? 'ByteDance could not finish this video.')
+    }
+
+    return task?.status === 'succeeded' ? task : null
+}
+
 export async function generateBytedanceVideo(request: EngineRequest): Promise<Blob[]> {
-    const taskId = await createSeedanceTask(request)
-
-    const finished = await poll({
+    const taskId = await submitOrResume(request, () => createSeedanceTask(request))
+    const finished = await awaitJob({
+        provider: 'ByteDance',
+        url: `${API_ROOT}/contents/generations/tasks/${taskId}`,
+        headers: headersOf(request),
         intervalMs: 10_000,
-        timeoutMs: 15 * 60_000,
-        timeoutMessage: 'ByteDance is still rendering after 15 minutes. Try again.',
-        check: async () => {
-            const response = await httpFetch(`${API_ROOT}/contents/generations/tasks/${taskId}`, {
-                headers: headersOf(request),
-            })
-
-            if (!response.ok) {
-                throw toGenerationError(response)
-            }
-
-            const state = (await readJson(response)) as SeedanceTask | null
-
-            if (state?.status === 'succeeded') {
-                return state
-            }
-
-            if (
-                state?.status === 'failed' ||
-                state?.status === 'cancelled' ||
-                state?.status === 'expired'
-            ) {
-                throw new GenerationError(
-                    state.error?.message ?? 'ByteDance could not finish this video.',
-                )
-            }
-
-            return null
-        },
+        minutes: 15,
+        read: readTask,
     })
-
     const url = finished.content?.video_url
 
     if (typeof url !== 'string' || url === '') {

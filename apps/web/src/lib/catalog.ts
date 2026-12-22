@@ -17,7 +17,6 @@ export const LABS = {
     ideogram: 'Ideogram',
     recraft: 'Recraft',
     xai: 'xAI',
-    reve: 'Reve',
     minimax: 'MiniMax',
     imagineart: 'ImagineArt',
     meta: 'Meta',

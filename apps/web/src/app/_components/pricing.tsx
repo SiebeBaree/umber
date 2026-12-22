@@ -18,7 +18,7 @@ function find<T extends Model>(models: readonly T[], id: string): T {
 }
 
 const image = find(IMAGE_MODELS, 'gpt-image-2.5-flare')
-const video = find(VIDEO_MODELS, 'veo-3-1')
+const video = find(VIDEO_MODELS, 'gemini-omni-flash')
 const imageRate = image.quality?.pricePerImage.high
 if (!imageRate || !video.pricePerSecond) {
     throw new Error('Pricing needs a fixed price for both models')
@@ -52,8 +52,9 @@ export function Pricing() {
             <div className="mx-auto mt-8 max-w-[1400px] px-5 sm:px-8">
                 <p className="max-w-3xl text-[13px] text-dim">
                     Estimates for one month on monthly billing, October 2026. Images are GPT Image
-                    2.5, square, at 2K and high quality. Videos are 8 second Veo 3.1 clips at 1080p.
-                    Krea only prices Veo 3.1 at 720p without sound, so its figure uses that.
+                    2.5, square, at 2K and high quality. Videos are 8 second Gemini Omni Flash clips
+                    at 1080p. The plans still price Google video by its last model, Veo 3.1, and
+                    Krea only at 720p without sound, so their figures use that.
                 </p>
             </div>
         </section>
