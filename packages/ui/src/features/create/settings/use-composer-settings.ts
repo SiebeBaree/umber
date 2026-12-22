@@ -63,43 +63,50 @@ function useChoices(source: ComposerSource | undefined) {
     const choose = useCallback(
         (mode: GenerationMode, next: ModeSettings) => {
             if (own === null) {
-                store({ ...stored, [mode]: next })
+                store((current) => ({ ...current, [mode]: next }))
             } else {
                 setOwn({ ...own, [mode]: next })
             }
         },
-        [own, store, stored],
+        [own, store],
     )
 
     return { stored, store, chosen: own ?? stored, choose }
 }
 
-/** The lists kept beside the choices: pinned models, recent ones and the last prompt. */
-function useMemory(stored: ComposerSettings, store: (next: ComposerSettings) => void) {
-    const starred = useMemo(() => new Set(stored.starredModelIds), [stored.starredModelIds])
+type Store = ReturnType<typeof useChoices>['store']
+
+/**
+ * The lists kept beside the choices: pinned models, recent ones and the last
+ * prompt. Every composer shares them.
+ */
+function useMemory({ starredModelIds }: ComposerSettings, store: Store) {
+    const starred = useMemo(() => new Set(starredModelIds), [starredModelIds])
 
     const toggleStar = useCallback(
         (modelId: string) => {
-            const next = stored.starredModelIds.includes(modelId)
-                ? stored.starredModelIds.filter((id) => id !== modelId)
-                : [...stored.starredModelIds, modelId]
-
-            store({ ...stored, starredModelIds: next })
+            store((current) => ({
+                ...current,
+                starredModelIds: current.starredModelIds.includes(modelId)
+                    ? current.starredModelIds.filter((id) => id !== modelId)
+                    : [...current.starredModelIds, modelId],
+            }))
         },
-        [store, stored],
+        [store],
     )
 
     const remember = useCallback(
         (prompt: string, modelIds: readonly string[]) => {
-            const recentModelIds = [...new Set([...modelIds, ...stored.recentModelIds])]
-
-            store({
-                ...stored,
+            store(({ recentModelIds, ...current }) => ({
+                ...current,
                 lastPrompt: prompt,
-                recentModelIds: recentModelIds.slice(0, RECENT_MODELS),
-            })
+                recentModelIds: [...new Set([...modelIds, ...recentModelIds])].slice(
+                    0,
+                    RECENT_MODELS,
+                ),
+            }))
         },
-        [store, stored],
+        [store],
     )
 
     return { starred, toggleStar, remember }
