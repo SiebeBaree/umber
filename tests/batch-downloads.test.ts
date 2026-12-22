@@ -67,9 +67,12 @@ function play(before: readonly unknown[], answers: readonly number[]) {
 
 /** Runs it without waiting out the pauses between two tries. */
 async function run(modelId: string) {
-    const failures: string[] = []
+    const failures: (readonly [message: string, charged: string])[] = []
     const blobs = runGeneration(
-        modelRequest(modelId, { count: 3, onAttemptFailed: (message) => failures.push(message) }),
+        modelRequest(modelId, {
+            count: 3,
+            onAttemptFailed: (...failure) => failures.push(failure),
+        }),
     )
     await vi.runAllTimersAsync()
 
@@ -89,7 +92,7 @@ test.each(MAKERS)('%s keeps the images that did download', async (modelId, befor
     const { blobs, failures } = await run(modelId)
 
     expect(blobs).toHaveLength(2)
-    expect(failures).toEqual([expect.stringContaining('could not download')])
+    expect(failures).toEqual([[expect.stringContaining('could not download'), 'maybe']])
 })
 
 test('a link that is busy for a moment is tried again', async () => {

@@ -154,7 +154,7 @@ async function generateOneImage(request: EngineRequest): Promise<Blob> {
 }
 
 export function generateBflImages(request: EngineRequest): Promise<Blob[]> {
-    return fanOut(request, () => generateOneImage(request))
+    return fanOut(request, generateOneImage)
 }
 
 /** A free authenticated call: the account's credit balance. */

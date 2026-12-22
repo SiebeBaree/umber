@@ -197,8 +197,8 @@ async function generateMultimodalImages(request: EngineRequest): Promise<Blob[]>
 
 export function generateAlibabaImages(request: EngineRequest): Promise<Blob[]> {
     if (request.modelId === 'z-image-turbo') {
-        return fanOut(request, async () => {
-            const [image] = await generateMultimodalImages({ ...request, count: 1 })
+        return fanOut(request, async (one) => {
+            const [image] = await generateMultimodalImages({ ...one, count: 1 })
             if (image === undefined) throw new GenerationError('Alibaba returned no image.')
             return image
         })

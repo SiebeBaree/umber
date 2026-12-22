@@ -23,6 +23,8 @@ interface RunResult {
      * least one did. Empty for a run that delivered everything.
      */
     readonly failures: readonly string[]
+    /** How many of those the provider may bill for without having named a price. */
+    readonly maybeCharged: number
 }
 
 export interface RunInput {
@@ -154,17 +156,17 @@ async function performRun(
         throw new AccessError('No key is connected for this provider. Add one in Settings.')
     }
 
-    // Runs that make several images at once make them with several independent
-    // calls, and one of those failing is not the run failing. The ones that
-    // landed are still wanted; what the rest hit is collected here and told
-    // separately.
+    // One image of several failing is not the run failing. The ones that landed
+    // are still wanted; what the rest hit is collected here and told separately.
     const failures: string[] = []
+    let maybeCharged = 0
     let charged: number | null = null
 
     const blobs = await runGeneration({
         ...toRequest(input, credentials),
-        onAttemptFailed: (message) => {
+        onAttemptFailed: (message, mayBill) => {
             failures.push(message)
+            maybeCharged += mayBill === 'maybe' ? 1 : 0
         },
         onCharged: (usd) => {
             charged = (charged ?? 0) + usd
@@ -184,7 +186,7 @@ async function performRun(
         failures.push(`${job.modelName} sent back fewer images than you asked for.`)
     }
 
-    return { ...(await land(job, blobs, charged, wanted)), failures }
+    return { ...(await land(job, blobs, charged, wanted)), failures, maybeCharged }
 }
 
 interface RunEffects {

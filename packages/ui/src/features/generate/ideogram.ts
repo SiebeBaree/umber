@@ -163,7 +163,7 @@ function generateV4(request: EngineRequest): Promise<Blob[]> {
         )
     }
 
-    return fanOut(request, () => generateOneV4(request))
+    return fanOut(request, generateOneV4)
 }
 
 /**

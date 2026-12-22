@@ -262,6 +262,21 @@ test('what the provider says it charged is passed on, and so is that it may have
     ).toMatchObject({ ok: false, message: expect.any(String), charged: 'maybe' })
 })
 
+// The maker names a price for the image that landed, or names none at all.
+test.each([0.5, null])('a failed image that may be billed counts too (%s)', async (said) => {
+    const { estimatedCost } = await call('estimate', request)
+    const each = estimatedCost ?? 0
+    vi.mocked(runGeneration).mockImplementationOnce(({ onAttemptFailed, onCharged }) => {
+        if (said !== null) onCharged?.(said)
+        onAttemptFailed?.('Umber could not reach the maker.', 'maybe')
+        return Promise.resolve([testMedia('one')])
+    })
+    expect(await call('generate', request)).toMatchObject({
+        chargedCost: null,
+        estimatedTotalCost: expect.closeTo((said ?? each) + each),
+    })
+})
+
 test('a model without a connected provider is refused with the way to fix it', async () => {
     const disconnected = { ...keys, connectedProviders: new Set<string>() }
     await expect(call('generate', request, disconnected)).rejects.toThrow('Umber Settings')

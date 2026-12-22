@@ -134,7 +134,7 @@ async function generateOneImage(request: EngineRequest): Promise<Blob> {
 }
 
 export function generateImagineArtImages(request: EngineRequest): Promise<Blob[]> {
-    return fanOut(request, () => generateOneImage(request))
+    return fanOut(request, generateOneImage)
 }
 
 /** A free authenticated call: the model list rejects an invalid key with 401. */

@@ -95,6 +95,12 @@ export async function submitOrResume(
     return ticket
 }
 
+/** An image that did not land, and whether its maker may bill for it without having named a price. */
+interface Miss {
+    readonly error: unknown
+    readonly charged: 'no' | 'maybe'
+}
+
 /**
  * Waits for every image of a run and keeps whatever lands.
  *
@@ -106,42 +112,70 @@ export async function submitOrResume(
  */
 async function keepLanded(
     request: EngineRequest,
-    images: readonly Promise<Blob>[],
+    images: readonly Promise<Blob | Miss>[],
 ): Promise<Blob[]> {
-    const settled = await Promise.allSettled(images)
+    const blobs: Blob[] = []
+    const misses: Miss[] = []
 
-    const blobs = settled
-        .filter((result) => result.status === 'fulfilled')
-        .map((result) => result.value)
-
-    const failures = settled
-        .filter((result) => result.status === 'rejected')
-        .map((result) => result.reason as unknown)
+    for (const image of await Promise.all(images)) {
+        if ('charged' in image) {
+            misses.push(image)
+        } else {
+            blobs.push(image)
+        }
+    }
 
     if (blobs.length === 0) {
         throw (
-            failures.find((failure) => failure instanceof LostTouchError) ??
-            failures[0] ??
+            misses.find(({ error }) => error instanceof LostTouchError)?.error ??
+            misses[0]?.error ??
             new GenerationError('Nothing came back from this run. Try again.')
         )
     }
 
-    for (const failure of failures) {
-        request.onAttemptFailed?.(messageOf(failure))
+    for (const { charged, error } of misses) {
+        request.onAttemptFailed?.(messageOf(error), charged)
     }
 
     return blobs
 }
 
-/** Runs one independent attempt per requested image, for makers that make one per call. */
-export function fanOut(request: EngineRequest, attempt: () => Promise<Blob>): Promise<Blob[]> {
-    return keepLanded(
-        request,
-        Array.from({ length: request.count }, () => attempt()),
-    )
+/**
+ * Runs one independent attempt per requested image, for makers that make one per
+ * call. An attempt has to use the request it is handed, because that one says
+ * whether this very attempt was taken before it failed.
+ */
+export function fanOut(
+    request: EngineRequest,
+    attempt: (request: EngineRequest) => Promise<Blob>,
+): Promise<Blob[]> {
+    const one = async (): Promise<Blob | Miss> => {
+        let taken = false
+        let priced = false
+
+        try {
+            return await attempt({
+                ...request,
+                onAccepted: () => {
+                    taken = true
+                    request.onAccepted?.()
+                },
+                onCharged: (usd) => {
+                    priced = true
+                    request.onCharged?.(usd)
+                },
+            })
+        } catch (error: unknown) {
+            const mayBill = !priced && (taken || error instanceof LostTouchError)
+
+            return { error, charged: mayBill ? 'maybe' : 'no' }
+        }
+    }
+
+    return keepLanded(request, Array.from({ length: request.count }, one))
 }
 
-/** Downloads every image of a run that a maker made in one call. */
+/** Downloads every image of a run that a maker made in one call. All of them are billed by then. */
 export function downloadAll(
     request: EngineRequest,
     providerName: string,
@@ -150,7 +184,12 @@ export function downloadAll(
 ): Promise<Blob[]> {
     return keepLanded(
         request,
-        urls.map((url) => fetchBinary(providerName, url, fallbackType)),
+        urls.map((url) =>
+            fetchBinary(providerName, url, fallbackType).catch((error: unknown): Miss => ({
+                error,
+                charged: 'maybe',
+            })),
+        ),
     )
 }
 

@@ -100,7 +100,7 @@ async function generateOneImage(request: EngineRequest): Promise<Blob> {
 }
 
 export function generateOpenRouterImages(request: EngineRequest): Promise<Blob[]> {
-    return fanOut(request, () => generateOneImage(request))
+    return fanOut(request, generateOneImage)
 }
 
 async function framesOf({ firstFrame, lastFrame }: EngineRequest): Promise<Fields> {

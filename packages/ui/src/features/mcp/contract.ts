@@ -135,7 +135,7 @@ export interface McpCalls {
     readonly generate: {
         readonly input: GenerationRequest
         readonly output: CostEstimate & {
-            /** What the provider said it charged, in USD. Null when it does not say. */
+            /** What the provider said it charged, in USD. Null when it did not say, or not for everything. */
             readonly chargedCost: number | null
             readonly details: Details
             readonly outputs: readonly MediaFile[]
