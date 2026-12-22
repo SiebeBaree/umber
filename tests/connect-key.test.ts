@@ -66,7 +66,7 @@ test('the credit sentence counts only what can be spent, and rounds down', () =>
 })
 
 test('without a price to count with, the sentence promises no number', () => {
-    const general = '$5 of credit costs $5.80 and runs almost every model.'
+    const general = '$5 of credit costs $5.80 and runs most models.'
 
     expect(creditSentence()).toBe(general)
     // OpenRouter does not sell this one here.

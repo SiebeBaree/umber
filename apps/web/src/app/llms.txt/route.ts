@@ -43,9 +43,9 @@ Key facts:
   ${video.models} for video, from ${listOf(PROVIDERS)}.
 - Keys: ${listOf(KEYS.map((key) => key.name))}. One is enough to start.
 - Agents: an agent can look up models and prices, make images and video,
-  compare one prompt on up to four models and save files into a project. It can
-  spend $5 a day until you change that, and Umber asks before a job over $1.
-  It never gets a key.
+  compare one prompt on up to four models and save files into a project. A new
+  install lets agents spend $5 a day until you change that, and Umber asks
+  before a job over $1. Agents never get a key.
 - Templates: matching sets of pictures for a profile, an app, a website or a
   product.
 - Cost preview: the price of every generation is shown before it runs.

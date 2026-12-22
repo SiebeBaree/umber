@@ -41,6 +41,7 @@ describe('plans', () => {
     })
 
     // What /your-own-key says in words above its table. OpenRouter adds 5.5%.
+    // The page names the one first month that is cheaper, Higgsfield Ultra at $79.
     test('a plan paid by the month never beats your own key, even through OpenRouter', () => {
         const clip = 5 * priceOf('seedance-2-5', '720p').usd * 1.055
 

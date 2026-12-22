@@ -22,8 +22,8 @@ export function usePictures(kit: Kit, setKit: Dispatch<SetStateAction<Kit>>) {
     const room = MAX_BOARDS - kit.boards.length
 
     return useCallback(
-        async (files: FileList) => {
-            const taken = [...files].slice(0, room)
+        async (files: readonly File[]) => {
+            const taken = files.slice(0, room)
             const read = await Promise.allSettled(taken.map((file) => readBoard(file)))
             const boards = read.flatMap((one) => (one.status === 'fulfilled' ? [one.value] : []))
 

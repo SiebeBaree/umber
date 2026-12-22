@@ -19,7 +19,7 @@ import {
 } from './shared'
 
 /**
- * Images and video through OpenRouter. One key and one body reach every maker,
+ * Images and video through OpenRouter. One key and one body reach most makers,
  * and `listingId` names the model. An image comes back in the answer itself. A
  * video is a job with its own address to ask at.
  */

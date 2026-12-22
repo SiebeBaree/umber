@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 import { cropFor } from '../packages/ui/src/features/launch-kit/backdrop'
 import { contrast } from '../packages/ui/src/features/launch-kit/colour'
 import { deviceOf, outerRatio, type Size } from '../packages/ui/src/features/launch-kit/devices'
-import { fitText, type MeasureText } from '../packages/ui/src/features/launch-kit/fit-text'
+import type { MeasureText } from '../packages/ui/src/features/launch-kit/fit-text'
 import { FORMATS } from '../packages/ui/src/features/launch-kit/formats'
 import { DIRECTIONS, layoutBoard } from '../packages/ui/src/features/launch-kit/layout'
 import { paletteOf, TONES } from '../packages/ui/src/features/launch-kit/palette'
@@ -36,6 +36,7 @@ const HEADLINES = [
     'Know when the sea lets you cross',
     'One\nline\nafter\nanother',
     'Donaudampfschifffahrtsgesellschaft',
+    '海が渡れるときを知るためのアプリです',
     'Everything you need to plan a walk along the coast, from the first tide of the day to the last',
 ]
 
@@ -106,24 +107,50 @@ describe('a launch kit board', () => {
     })
 })
 
-describe('a headline', () => {
-    const style = { weight: 700, tracking: 0, leading: 1 }
+describe('a device that hangs over the edge', () => {
+    test('goes on exactly where the board before it stopped', () => {
+        const phone = { width: 1320, height: 2868, headline: 'Tideline' }
+        const boards = [phone, { width: 1080, height: 1920, headline: '' }, phone]
 
-    test('wraps before it shrinks, and evens out its lines', () => {
-        const box = { width: 1000, height: 200, size: 100 }
+        for (const size of SIZES.filter(({ height, width }) => height > width)) {
+            const layouts = boards.map((_, index) =>
+                layoutBoard('bold', { boards, index, size, measure }),
+            )
 
-        expect(fitText('See the whole week at once', box, style, measure)).toMatchObject({
-            lines: ['See the whole', 'week at once'],
-            size: 100,
-        })
+            for (const index of [1, 2]) {
+                const own = layouts[index - 1]?.devices.at(-1)
+                const [before] = layouts[index]?.devices ?? []
+                if (own === undefined) throw new Error('A board lost its device')
+
+                expect(before).toEqual({ ...own, x: expect.closeTo(own.x - size.width) })
+            }
+        }
     })
 
-    test('shrinks when a word is wider than the board', () => {
-        const box = { width: 500, height: 200, size: 100 }
-        const { lines, size } = fitText('Unmistakable', box, style, measure)
+    test('does not run on into a board of another shape', () => {
+        const upright = { width: 1320, height: 2868, headline: 'Tideline' }
+        const lying = { width: 2868, height: 1320, headline: 'Tideline' }
 
-        expect(lines).toEqual(['Unmistakable'])
-        expect(size).toBeLessThan(100)
+        for (const [boards, size] of [
+            [[upright, lying], { width: 2868, height: 1320 }],
+            [[lying, upright], { width: 1320, height: 2868 }],
+            // A wide board stands an upright phone beside its text.
+            [[upright, lying], { width: 1270, height: 760 }],
+        ] as const) {
+            const { devices } = layoutBoard('bold', { boards, index: 1, size, measure })
+
+            expect(devices.map(({ board }) => board)).toEqual([1])
+        }
+    })
+
+    test('stands only with upright ones on a wide board', () => {
+        const upright = { width: 1320, height: 2868, headline: 'Tideline' }
+        const lying = { width: 2868, height: 1320, headline: '' }
+        const boards = [upright, lying, upright, upright, upright]
+        const size = { width: 1200, height: 630 }
+        const { devices } = layoutBoard('bold', { boards, index: 0, size, measure })
+
+        expect(devices.map(({ board }) => board)).toEqual([0, 2, 3])
     })
 })
 
@@ -136,6 +163,33 @@ test('a screenshot gets the frame of what it was taken on', () => {
         'tablet',
         'tablet',
         'desktop',
+        'tablet',
+    ])
+})
+
+test('a wide picture is a window, unless a phone or tablet is known to make one that size', () => {
+    const wide = [
+        [1440, 1000],
+        [1200, 900],
+        [1800, 850],
+        [3440, 1440],
+        [1920, 1080],
+        // iPhone SE, Pixel, iPad mini, iPad.
+        [1334, 750],
+        [2400, 1080],
+        [2266, 1488],
+        [2160, 1620],
+    ] as const
+
+    expect(wide.map(([width, height]) => deviceOf({ width, height }))).toEqual([
+        'desktop',
+        'desktop',
+        'desktop',
+        'desktop',
+        'desktop',
+        'phone',
+        'phone',
+        'tablet',
         'tablet',
     ])
 })

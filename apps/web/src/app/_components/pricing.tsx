@@ -29,7 +29,7 @@ export function Pricing() {
             </PricingEstimate>
             <div className="mx-auto mt-8 max-w-[1400px] space-y-3 px-5 sm:px-8">
                 <p className="max-w-3xl text-pretty">
-                    A plan paid by the year is cheaper once you use most of its credits.{' '}
+                    A plan paid by the year can be cheaper once you use enough of its credits.{' '}
                     <TextLink href={`${PAGES.yourOwnKey.path}#plans`}>See from when</TextLink>
                 </p>
                 <p className="max-w-3xl text-[13px] text-dim">

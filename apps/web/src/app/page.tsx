@@ -43,7 +43,7 @@ const FAQ_ITEMS = [
     },
     {
         q: 'How do Claude Code and Codex use it?',
-        a: 'Press Connect in Settings, then ask your agent for a picture. It can spend $5 a day until you change that, and Umber asks you first when a job costs more than $1.',
+        a: 'Press Connect in Settings, then ask your agent for a picture. A new install lets agents spend $5 a day until you change that, and Umber asks you first when a job costs more than $1.',
     },
     {
         q: 'Which keys can I use?',

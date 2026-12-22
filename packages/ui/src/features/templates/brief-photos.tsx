@@ -93,14 +93,7 @@ export function BriefPhotos({ brief, label, required }: BriefPhotosProps) {
         [max],
     )
 
-    const addDropped = useCallback(
-        (files: FileList) => {
-            add([...files])
-        },
-        [add],
-    )
-
-    const dropzone = useAssetDropzone(takes, addDropped, groupRef)
+    const dropzone = useAssetDropzone(takes, add, groupRef)
 
     return (
         <div className="contents" ref={groupRef}>

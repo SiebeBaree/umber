@@ -11,8 +11,8 @@ interface Target {
     /** A folder in the zip, or the file itself when only the first board goes in. */
     readonly path: string
     readonly size: Size
-    /** Which screenshots it takes: all of the first kind listed that the kit has. Without it, every one. */
-    readonly devices?: readonly Device[]
+    /** Takes only the screenshots that came from this device. Without it, every one. */
+    readonly device?: Device
     /** The store takes this one lying down too, so it turns with its screenshot. */
     readonly turns?: true
     /** One picture, of the first board. */
@@ -26,32 +26,32 @@ export const FORMATS = {
             {
                 path: 'app-store/iphone-6.9',
                 size: { width: 1320, height: 2868 },
-                devices: ['phone'],
+                device: 'phone',
                 turns: true,
             },
             {
                 path: 'app-store/ipad-13',
                 size: { width: 2064, height: 2752 },
-                devices: ['tablet'],
+                device: 'tablet',
                 turns: true,
             },
             {
                 path: 'app-store/mac',
                 size: { width: 2880, height: 1800 },
-                devices: ['desktop'],
+                device: 'desktop',
             },
-            // Apple asks for both from April 2027 on. Until an app has its own
-            // screenshots of an iPhone Duo, the ones of an iPhone stand in.
+            // Never from ordinary iPhone screenshots: with either of these, the App
+            // Store shows a badge that says the app is made for iPhone Duo.
             {
                 path: 'app-store/iphone-duo-outside',
                 size: { width: 1398, height: 2034 },
-                devices: ['duo', 'phone'],
+                device: 'duo',
                 turns: true,
             },
             {
                 path: 'app-store/iphone-duo-inside',
                 size: { width: 2007, height: 2853 },
-                devices: ['duo', 'phone'],
+                device: 'duo',
                 turns: true,
             },
         ],
@@ -108,14 +108,9 @@ export interface Sheet {
 
 /** The boards a target takes, as places in the kit. */
 function rowOf(target: Target, shots: readonly Size[]): readonly number[] {
-    const places = shots.map((_, place) => place)
-    const kind = target.devices?.find((device) => shots.some((shot) => deviceOf(shot) === device))
-
-    if (target.devices === undefined) {
-        return places
-    }
-
-    return shots.flatMap((shot, place) => (deviceOf(shot) === kind ? [place] : []))
+    return shots.flatMap((shot, place) =>
+        target.device === undefined || target.device === deviceOf(shot) ? [place] : [],
+    )
 }
 
 function sheetsOf(target: Target, shots: readonly Size[]): readonly Sheet[] {
@@ -148,8 +143,8 @@ export function everySheet(shots: readonly Size[]): readonly Sheet[] {
 
 /**
  * What the page shows for a format: its single pictures and then every board
- * once, in the order of the kit. The App Store wants an iPhone board at three
- * sizes, and the first one stands for all of them.
+ * once, in the order of the kit. The App Store wants an iPhone Duo board at two
+ * sizes, and the first one stands for both.
  */
 export function shownSheets(format: FormatId, shots: readonly Size[]): readonly Sheet[] {
     const sheets = FORMATS[format].targets.flatMap((target) => sheetsOf(target, shots))

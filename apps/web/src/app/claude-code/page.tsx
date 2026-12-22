@@ -78,8 +78,8 @@ export default function ClaudeCodePage() {
 
             <PageSection title="Set a limit">
                 <p>
-                    An agent can spend $5 a day. You change that in Settings. When it wants to spend
-                    more than $1 at once, Umber asks you first.
+                    A new install lets agents spend $5 a day. You change that in Settings. When an
+                    agent wants to spend more than $1 at once, Umber asks you first.
                 </p>
                 <p>
                     Agents can only make images until you turn on video, because a clip costs more.

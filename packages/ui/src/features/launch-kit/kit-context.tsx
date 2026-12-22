@@ -23,7 +23,7 @@ interface LaunchKitApi {
     readonly kit: Kit
     /** Applies one of the changes in `kit.ts`. */
     readonly change: Dispatch<SetStateAction<Kit>>
-    readonly addPictures: (files: FileList) => Promise<void>
+    readonly addPictures: (files: readonly File[]) => Promise<void>
     readonly scene: SceneApi
     /** Forgets the kit. For Erase all data. */
     readonly reset: () => void
