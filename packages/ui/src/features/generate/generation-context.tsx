@@ -208,7 +208,8 @@ function useResume(
 
                 // One that is on the stage is already being waited for.
                 if (payable && !jobsRef.current.some((current) => current.id === id)) {
-                    launch({ job: { ...job, resumable: true }, files: { references: [] }, ticket })
+                    const resumed = { ...job, startedAt: undefined, resumable: true }
+                    launch({ job: resumed, files: { references: [] }, ticket })
                 }
             }
         }

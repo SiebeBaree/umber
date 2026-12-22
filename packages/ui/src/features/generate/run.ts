@@ -84,7 +84,7 @@ async function land(
     charged: number | null,
     wanted: RunEffects['wanted'],
 ): Promise<Pick<RunResult, 'outcome' | 'persisted' | 'records'>> {
-    const generationMs = Date.now() - job.startedAt
+    const generationMs = job.startedAt === undefined ? undefined : Date.now() - job.startedAt
     // The provider's charge is for the run. Its files share it evenly.
     const cost = charged === null ? undefined : charged / blobs.length
     let records: readonly CreationRecord[] = blobs.map((blob) =>

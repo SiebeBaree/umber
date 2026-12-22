@@ -56,17 +56,17 @@ function gridMaxWidth(job: GenerationJob): string {
 }
 
 /**
- * "Rendering with GPT Image 2 · 14s", and in the past tense once it lands. The
- * line stays, because with runs stacking up an unlabelled grid of pictures says
- * nothing about which model made it.
+ * "Rendering with GPT Image 2 · 14s", and in the past tense once it lands, with
+ * the time left out when nobody knows it. The line stays, because with runs
+ * stacking up an unlabelled grid of pictures says nothing about which model made it.
  */
 function StatusLine({ job }: { readonly job: GenerationJob }) {
     const seconds = useElapsed(job)
 
     return (
         <p className="text-[13px] font-medium text-muted tabular-nums">
-            {job.status === 'running' ? `Rendering with ${job.modelName}` : job.modelName} ·{' '}
-            {seconds}s
+            {job.status === 'running' ? `Rendering with ${job.modelName}` : job.modelName}
+            {seconds === undefined ? null : ` · ${seconds}s`}
         </p>
     )
 }

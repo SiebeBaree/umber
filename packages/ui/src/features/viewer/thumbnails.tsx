@@ -61,13 +61,13 @@ function Thumbnail({
     )
 }
 
-/** The place of a result that is still being made, with how long that has taken. */
+/** The place of a result that is still being made, with how long that has taken, if known. */
 function RunningTile({ job }: { readonly job: RunningJob }) {
     const seconds = useElapsed(job)
 
     return (
         <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-ink/[0.06] text-[13px] text-muted tabular-nums">
-            {seconds}s
+            {seconds === undefined ? '…' : `${seconds}s`}
         </span>
     )
 }

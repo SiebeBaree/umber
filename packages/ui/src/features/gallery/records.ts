@@ -33,7 +33,8 @@ export interface CreationRecord {
     readonly durationSeconds?: number | undefined
     /**
      * How long the run took, in milliseconds, from pressing send to the file
-     * arriving. Absent on rows stored before it was recorded.
+     * arriving. Absent on rows stored before it was recorded and on a clip that
+     * Umber was closed for.
      */
     readonly generationMs?: number | undefined
     /** Epoch milliseconds; the gallery sorts newest first on this. */

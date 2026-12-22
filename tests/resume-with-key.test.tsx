@@ -1,10 +1,10 @@
-import type { KeyVault } from '@umber/ui'
-import { act } from 'react'
+import { act, type ComponentProps } from 'react'
 import { createRoot } from 'react-dom/client'
 import { beforeEach, expect, test, vi } from 'vitest'
 
 import { AppProviders } from '../packages/ui/src/app-providers'
 import { bestOffer, defaultModel } from '../packages/ui/src/features/create/catalog'
+import { listUsage } from '../packages/ui/src/features/gallery/creations-db'
 import { runGeneration } from '../packages/ui/src/features/generate/engine'
 import { newJob } from '../packages/ui/src/features/generate/job'
 import { savePendingRun } from '../packages/ui/src/features/generate/pending-runs'
@@ -29,13 +29,13 @@ const JOB = newJob({
     references: [],
 })
 
-const vault: KeyVault = {
+const vault = {
     list: () => Promise.resolve([]),
     save: ({ keyTail, providerId }) =>
         Promise.resolve({ providerId, keyTail, addedAt: new Date().toISOString() }),
     remove: () => Promise.resolve(),
     credentials: () => Promise.resolve({ apiKey: 'test-key' }),
-}
+} satisfies ComponentProps<typeof AppProviders>['vault']
 
 const store: { keys?: KeysApi } = {}
 
@@ -59,10 +59,14 @@ declare global {
 
 beforeEach(() => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true
-    vi.mocked(runGeneration).mockReturnValue(new Promise(() => {}))
+    vi.mocked(runGeneration)
+        .mockReset()
+        .mockReturnValue(new Promise(() => {}))
+    URL.createObjectURL = () => 'blob:clip'
 })
 
-test('a clip is picked up once a key that pays for it is connected, and only once', async () => {
+/** Starts Umber, with a clip that was still rendering when it quit. */
+async function restart() {
     await savePendingRun({ id: JOB.id, job: JOB, ticket: 'ticket' })
     act(() => {
         createRoot(document.createElement('div')).render(
@@ -72,6 +76,10 @@ test('a clip is picked up once a key that pays for it is connected, and only onc
         )
     })
     await settled()
+}
+
+test('a clip is picked up once a key that pays for it is connected, and only once', async () => {
+    await restart()
     await act(() => store.keys?.connect('somebody-else', { apiKey: 'other' }))
     await settled()
     expect(runGeneration).not.toHaveBeenCalled()
@@ -84,4 +92,14 @@ test('a clip is picked up once a key that pays for it is connected, and only onc
     await act(() => store.keys?.connect(JOB.via, { apiKey: 'newer' }))
     await settled()
     expect(runGeneration).toHaveBeenCalledTimes(1)
+})
+
+test('a clip that was picked up again does not say how long it took', async () => {
+    vi.mocked(runGeneration).mockResolvedValue([new Blob(['clip'], { type: 'video/mp4' })])
+    await restart()
+    await act(() => store.keys?.connect(JOB.via, { apiKey: 'back' }))
+    await settled()
+
+    // Umber was closed for part of it, and that is nothing the model did.
+    expect(await listUsage()).toMatchObject([{ modelId: MODEL.id, generationMs: undefined }])
 })
