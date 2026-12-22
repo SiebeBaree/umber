@@ -140,6 +140,33 @@ test('a screenshot gets the frame of what it was taken on', () => {
     ])
 })
 
+test('a wide picture is a window, unless a phone or tablet is known to make one that size', () => {
+    const wide = [
+        [1440, 1000],
+        [1200, 900],
+        [1800, 850],
+        [3440, 1440],
+        [1920, 1080],
+        // iPhone SE, Pixel, iPad mini, iPad.
+        [1334, 750],
+        [2400, 1080],
+        [2266, 1488],
+        [2160, 1620],
+    ] as const
+
+    expect(wide.map(([width, height]) => deviceOf({ width, height }))).toEqual([
+        'desktop',
+        'desktop',
+        'desktop',
+        'desktop',
+        'desktop',
+        'phone',
+        'phone',
+        'tablet',
+        'tablet',
+    ])
+})
+
 test('one scene runs on from board to board without leaving the picture', () => {
     const picture = { width: 2520, height: 1080 }
     const size = { width: 1320, height: 2868 }

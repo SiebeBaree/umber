@@ -10,14 +10,10 @@ export interface Size {
 
 export type Device = 'phone' | 'duo' | 'tablet' | 'desktop'
 
-/** iPhone Duo, outside and inside. An iPad has nearly the same shape, so only the exact size tells. */
-const DUO_SIZES: readonly (readonly [short: number, long: number])[] = [
-    [1398, 2034],
-    [2007, 2853],
-]
+type ScreenSize = readonly [short: number, long: number]
 
 /** iPhones with a Dynamic Island, which a screenshot leaves out. */
-const ISLAND_SIZES: readonly (readonly [short: number, long: number])[] = [
+const ISLAND_SIZES: readonly ScreenSize[] = [
     [1179, 2556],
     [1206, 2622],
     [1260, 2736],
@@ -25,10 +21,46 @@ const ISLAND_SIZES: readonly (readonly [short: number, long: number])[] = [
     [1320, 2868],
 ]
 
-function isOneOf(
-    { height, width }: Size,
-    sizes: readonly (readonly [short: number, long: number])[],
-): boolean {
+/**
+ * What a screenshot of these exact sizes was taken on, whichever way it was held:
+ * Apple's own sizes, and those of the phones most used with Android.
+ */
+const KNOWN_SIZES: Readonly<Record<Exclude<Device, 'desktop'>, readonly ScreenSize[]>> = {
+    phone: [
+        ...ISLAND_SIZES,
+        [750, 1334],
+        [828, 1792],
+        [1080, 2340],
+        [1125, 2436],
+        [1170, 2532],
+        [1242, 2208],
+        [1242, 2688],
+        [1284, 2778],
+        // Android
+        [1080, 2400],
+        [1080, 2424],
+        [1440, 3120],
+    ],
+    // Outside and inside. An iPad has nearly the same shape.
+    duo: [
+        [1398, 2034],
+        [2007, 2853],
+    ],
+    tablet: [
+        [1488, 2266],
+        [1512, 2316],
+        [1536, 2048],
+        [1620, 2160],
+        [1640, 2360],
+        [1668, 2224],
+        [1668, 2388],
+        [1668, 2420],
+        [2048, 2732],
+        [2064, 2752],
+    ],
+}
+
+function isOneOf({ height, width }: Size, sizes: readonly ScreenSize[]): boolean {
     return sizes.some(
         ([short, long]) => Math.min(width, height) === short && Math.max(width, height) === long,
     )
@@ -38,18 +70,22 @@ export function isLandscape({ height, width }: Size): boolean {
     return width > height
 }
 
+/**
+ * By its exact size where that is known. Any other wide picture is a window,
+ * which can have every shape, and any other upright one goes by its shape.
+ */
 export function deviceOf(shot: Size): Device {
-    if (isOneOf(shot, DUO_SIZES)) {
-        return 'duo'
+    for (const device of ['phone', 'duo', 'tablet'] as const) {
+        if (isOneOf(shot, KNOWN_SIZES[device])) {
+            return device
+        }
     }
 
-    const stretch = Math.max(shot.width, shot.height) / Math.min(shot.width, shot.height)
-
-    if (isLandscape(shot) && stretch >= 1.5 && stretch < 1.95) {
+    if (isLandscape(shot)) {
         return 'desktop'
     }
 
-    return stretch >= 1.55 ? 'phone' : 'tablet'
+    return shot.height / shot.width >= 1.55 ? 'phone' : 'tablet'
 }
 
 /** Everything as a share of the short side of the screen. */
