@@ -33,7 +33,7 @@ export function ShotGrid({
         >
             {shots.map((shot) => (
                 <li key={shot.id}>
-                    <ShotTile actions={actions} maker={model.provider} shot={shot} />
+                    <ShotTile actions={actions} maker={model.provider} shot={shot} shots={shots} />
                 </li>
             ))}
         </ul>
@@ -71,6 +71,7 @@ export function ShotRow({ actions, model, onPick, picked = null, shots }: ShotRo
                     // A click on the chosen one opens it, like any other picture.
                     onPick={picked === shot.id ? undefined : onPick}
                     shot={shot}
+                    shots={shots}
                 />
             ))}
         </ul>

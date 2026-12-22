@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import {
     clearCreations,
+    deleteCreations,
     listCreations,
     listTrash,
     saveCreations,
@@ -163,4 +164,18 @@ test('undo goes back one deletion at a time', async () => {
         expect(deleted()).toEqual([])
     })
     expect(await listCreations()).toHaveLength(3)
+})
+
+test('what was erased is still known to be gone, and what was put back is not', async () => {
+    await run(() => {
+        gallery().remove(['one', 'two'])
+    })
+    await run(() => {
+        gallery().putBack(['two'])
+        void deleteCreations(['one'])
+    })
+    await vi.waitFor(() => {
+        expect(deleted()).toEqual([])
+    })
+    expect([...(gallery().creations?.gone ?? [])]).toEqual(['one'])
 })

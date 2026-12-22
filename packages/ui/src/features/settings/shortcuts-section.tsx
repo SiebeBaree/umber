@@ -51,6 +51,7 @@ const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
             ['Reuse', 'R'],
             ['Edit', 'E'],
             ['Use this video frame', 'S'],
+            ['Play or pause', 'Space'],
         ],
     },
     {

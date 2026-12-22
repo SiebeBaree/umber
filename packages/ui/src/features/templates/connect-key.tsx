@@ -44,7 +44,7 @@ function useAfterConnecting(connected: boolean) {
 
 /**
  * Nobody needs a key to plan a set or to write a brief, so Templates asks for
- * one at the moment of the first run and not before.
+ * one at the moment of the first run and not before. The viewer's tools do too.
  */
 export function useKeyGate(model: ImageModel): KeyGate {
     const { connectedProviders } = useKeys()

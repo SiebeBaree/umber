@@ -48,16 +48,16 @@ function FolderList({
     )
 }
 
-interface FolderMenuProps {
+interface FilingProps {
     readonly selected: readonly Creation[]
-    readonly onFiled: () => void
+    readonly onFiled?: (() => void) | undefined
 }
 
 /**
  * Files the selected creations. A folder is only a name on a creation, so making
  * one is filing something under a new name, and a folder nobody uses is gone.
  */
-function useFiling({ onFiled, selected }: FolderMenuProps) {
+function useFiling({ onFiled, selected }: FilingProps) {
     const { creations } = useGallery()
     const folders = useMemo(() => folderNames(creations?.kept ?? []), [creations])
 
@@ -66,7 +66,7 @@ function useFiling({ onFiled, selected }: FolderMenuProps) {
             const ids = selected.map(({ id }) => id)
 
             void patchCreations(ids, { folder: folder ?? undefined })
-            onFiled()
+            onFiled?.()
         },
         [onFiled, selected],
     )
@@ -86,13 +86,44 @@ function useFiling({ onFiled, selected }: FolderMenuProps) {
     return { create, file, folders, takeOut }
 }
 
-export function FolderMenu(props: FolderMenuProps) {
+/**
+ * What any menu needs to file creations: the items that go in it, and the dialog
+ * that asks for a new name, which goes beside the menu because it outlives it.
+ */
+export function useFolderItems(props: FilingProps) {
     const { create, file, folders, takeOut } = useFiling(props)
     const [naming, setNaming] = useState(false)
 
     const startNaming = useCallback(() => {
         setNaming(true)
     }, [])
+
+    const createAndClose = useCallback(
+        (name: string) => {
+            setNaming(false)
+            create(name)
+        },
+        [create],
+    )
+
+    return {
+        items: (
+            <>
+                <FolderList folders={folders} onPick={file} selected={props.selected} />
+                <DropdownMenuItem onSelect={startNaming}>New folder</DropdownMenuItem>
+                {props.selected.some(({ folder }) => folder !== undefined) ? (
+                    <DropdownMenuItem onSelect={takeOut}>Remove from folder</DropdownMenuItem>
+                ) : null}
+            </>
+        ),
+        dialog: (
+            <NewFolderDialog onCreate={createAndClose} onOpenChange={setNaming} open={naming} />
+        ),
+    }
+}
+
+export function FolderMenu(props: FilingProps) {
+    const { dialog, items } = useFolderItems(props)
 
     return (
         <>
@@ -105,14 +136,10 @@ export function FolderMenu(props: FolderMenuProps) {
                     </DropdownMenuTrigger>
                 </Tooltip>
                 <DropdownMenuContent className="max-w-72" side="top" sideOffset={14}>
-                    <FolderList folders={folders} onPick={file} selected={props.selected} />
-                    <DropdownMenuItem onSelect={startNaming}>New folder</DropdownMenuItem>
-                    {props.selected.some(({ folder }) => folder !== undefined) ? (
-                        <DropdownMenuItem onSelect={takeOut}>Remove from folder</DropdownMenuItem>
-                    ) : null}
+                    {items}
                 </DropdownMenuContent>
             </DropdownMenu>
-            <NewFolderDialog onCreate={create} onOpenChange={setNaming} open={naming} />
+            {dialog}
         </>
     )
 }

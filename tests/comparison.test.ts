@@ -40,6 +40,7 @@ const SQUARISH: ImageModel = {
 
 const SOURCE: ComposerSource = {
     file: referenceImage(),
+    mode: 'image',
     parentId: 'second',
     rootId: 'first',
     version: 3,

@@ -1,13 +1,14 @@
 import { AnimatePresence, motion, type Transition } from 'motion/react'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useState } from 'react'
 
 import { cn } from '../../lib/cn'
 import { useCreationCount } from '../gallery/gallery-context'
-import { useGeneration, type GenerationJob, type StartInput } from '../generate/generation-context'
+import type { StartInput } from '../generate/generation-context'
 import { Examples } from './example-row'
 import { PromptComposer } from './prompt-composer'
 import { RotatingTitle } from './rotating-title'
 import { RunStack, type RunStackProps } from './run-stack'
+import { useStageJobs } from './use-stage-jobs'
 
 /** The same spring the composer panel uses, so the dock reads as one motion. */
 const DOCK_MOTION: Transition = { type: 'spring', stiffness: 420, damping: 40, mass: 0.8 }
@@ -112,13 +113,6 @@ function Dock({ idle, onSent }: DockProps) {
     )
 }
 
-/** The runs this stage shows. Templates shows its own. */
-function useCreateJobs(): readonly GenerationJob[] {
-    const { jobs } = useGeneration()
-
-    return useMemo(() => jobs.filter((job) => job.origin === 'create'), [jobs])
-}
-
 /**
  * The home page. Idle, it is an empty stage: title and composer at centre,
  * the prompt the only thing asking for attention. The first send docks the
@@ -127,7 +121,7 @@ function useCreateJobs(): readonly GenerationJob[] {
  * results. Sending again never waits on what is already rendering.
  */
 export function CreatePage() {
-    const jobs = useCreateJobs()
+    const jobs = useStageJobs()
     const idle = jobs.length === 0
     const nothingMade = useCreationCount() === 0
 

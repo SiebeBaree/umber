@@ -24,8 +24,8 @@ export interface CreationRecord {
     readonly ratio: AspectRatio
     /**
      * The settings the run was made with. Optional because rows written before
-     * the detail view existed carry neither, and a stored creation is never
-     * rewritten — the detail view leaves out what a row cannot answer.
+     * the details were shown carry neither, and a stored creation is never
+     * rewritten — the details leave out what a row cannot answer.
      */
     readonly resolution?: string | undefined
     readonly quality?: string | undefined

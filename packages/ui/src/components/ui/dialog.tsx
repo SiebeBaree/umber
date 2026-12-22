@@ -50,11 +50,24 @@ interface DialogContentProps extends ComponentProps<typeof DialogPrimitive.Conte
     readonly showClose?: boolean | undefined
 }
 
+/** What has the keyboard now. For an item of a menu that is the button of the menu, which outlives it. */
+function whoHasFocus(): Element | null {
+    let focused = document.activeElement
+    let menu = focused?.closest('[role="menu"]')
+
+    while (menu) {
+        focused = document.querySelector(`[id="${menu.getAttribute('aria-labelledby') ?? ''}"]`)
+        menu = focused?.closest('[role="menu"]')
+    }
+
+    return focused
+}
+
 /**
  * Gives the keyboard back to whatever had it. Radix does so for a dialog with a
  * trigger of its own, and most dialogs here are opened by state instead.
  */
-function useReturnFocus({
+export function useReturnFocus({
     onCloseAutoFocus,
     onOpenAutoFocus,
 }: Pick<DialogContentProps, 'onCloseAutoFocus' | 'onOpenAutoFocus'>) {
@@ -62,7 +75,7 @@ function useReturnFocus({
 
     const remember = useCallback(
         (event: Event) => {
-            before.current = document.activeElement
+            before.current = whoHasFocus()
             onOpenAutoFocus?.(event)
         },
         [onOpenAutoFocus],

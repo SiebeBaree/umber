@@ -12,6 +12,7 @@ import {
 } from 'react'
 
 import { cn } from '../../lib/cn'
+import { isInFront } from '../../lib/in-front'
 import { Button } from './button'
 
 /**
@@ -117,7 +118,8 @@ function usePlayer(autoPlay: boolean): PlayerState {
     const events = useMediaEvents(setTime)
 
     useEffect(() => {
-        if (autoPlay) {
+        // A clip that lands behind a dialog waits there to be played.
+        if (autoPlay && isInFront(videoRef.current)) {
             videoRef.current?.play().catch(stayPaused)
         }
     }, [autoPlay])
@@ -205,14 +207,23 @@ interface VideoPlayerProps {
     readonly src: string
     /** The clip's accessible name — in Umber, its prompt. */
     readonly label: string
-    /** Begin playing on mount. Falls back to paused if the host refuses. */
+    /** Begin playing on mount. Falls back to paused if the host refuses or something covers it. */
     readonly autoPlay?: boolean
+    /** Off where a clip only stands at one frame. */
+    readonly controls?: boolean
     readonly className?: string
     /** For sizing the frame, typically an `aspectRatio` from the clip's ratio. */
     readonly style?: CSSProperties
 }
 
-export function VideoPlayer({ autoPlay = false, className, label, src, style }: VideoPlayerProps) {
+export function VideoPlayer({
+    autoPlay = false,
+    className,
+    controls = true,
+    label,
+    src,
+    style,
+}: VideoPlayerProps) {
     const player = usePlayer(autoPlay)
 
     return (
@@ -240,7 +251,7 @@ export function VideoPlayer({ autoPlay = false, className, label, src, style }: 
                 src={src}
             />
 
-            <ControlBar player={player} />
+            {controls ? <ControlBar player={player} /> : null}
         </div>
     )
 }

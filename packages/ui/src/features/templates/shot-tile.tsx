@@ -4,7 +4,6 @@ import {
     useEffect,
     useMemo,
     useRef,
-    useState,
     type ChangeEvent,
     type CSSProperties,
 } from 'react'
@@ -14,8 +13,8 @@ import { Tooltip } from '../../components/ui/tooltip'
 import { cn } from '../../lib/cn'
 import { mediaExtension } from '../../lib/media'
 import { ratioToCss } from '../create/catalog'
-import { GenerationDetailDialog } from '../gallery/generation-detail-dialog'
 import { RenderingTile } from '../generate/rendering-tile'
+import { PhotoButton, usePromptAfterDelete } from './shot-photo'
 import { showsPrompt, shownRatio, type Shot, type ShotPhoto } from './template-set'
 
 /**
@@ -170,6 +169,8 @@ function PromptCard({
 
 export interface ShotTileProps {
     readonly shot: Shot
+    /** The set the shot is in, whose pictures the viewer walks through. */
+    readonly shots: readonly Shot[]
     readonly actions: ShotActions
     /** Whose mark breathes on the tile while it renders. */
     readonly maker: string
@@ -179,52 +180,8 @@ export interface ShotTileProps {
     readonly dimmed?: boolean
 }
 
-/** The landed picture. A click opens the same detail view as everywhere else, or picks it. */
-function PhotoButton({
-    onPick,
-    photo,
-    shot,
-    style,
-}: Pick<ShotTileProps, 'onPick' | 'shot'> & {
-    readonly photo: ShotPhoto
-    readonly style: CSSProperties
-}) {
-    const [open, setOpen] = useState(false)
-
-    const press = useCallback(() => {
-        if (onPick === undefined) {
-            setOpen(true)
-        } else {
-            onPick(shot.id)
-        }
-    }, [onPick, shot.id])
-
-    const close = useCallback(() => {
-        setOpen(false)
-    }, [])
-
-    return (
-        <>
-            <button
-                aria-label={onPick === undefined ? shot.card.title : `Use ${shot.card.title}`}
-                className="block w-full cursor-pointer rounded-2xl outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                onClick={press}
-                type="button"
-            >
-                <img
-                    alt=""
-                    className="block w-full rounded-2xl object-cover shadow-[0_16px_40px_-18px_var(--umber-glass-shadow)] inset-ring inset-ring-ink/10"
-                    draggable={false}
-                    src={photo.image.url}
-                    style={style}
-                />
-            </button>
-            {open ? <GenerationDetailDialog image={photo.image} onClose={close} /> : null}
-        </>
-    )
-}
-
-function ShotBody({ actions, maker, onPick, shot }: Omit<ShotTileProps, 'dimmed'>) {
+function ShotBody({ actions, maker, onPick, shot, shots }: Omit<ShotTileProps, 'dimmed'>) {
+    usePromptAfterDelete(shot, actions.startEditing)
     const ratio = shownRatio(shot.card)
     const style = useMemo(() => ({ aspectRatio: ratioToCss(ratio) }), [ratio])
 
@@ -247,7 +204,9 @@ function ShotBody({ actions, maker, onPick, shot }: Omit<ShotTileProps, 'dimmed'
         return <PromptCard onEdit={actions.editScene} shot={shot} style={style} />
     }
 
-    return <PhotoButton onPick={onPick} photo={shot.photo} shot={shot} style={style} />
+    return (
+        <PhotoButton onPick={onPick} photo={shot.photo} shot={shot} shots={shots} style={style} />
+    )
 }
 
 export function ShotTile({ dimmed = false, ...props }: ShotTileProps) {

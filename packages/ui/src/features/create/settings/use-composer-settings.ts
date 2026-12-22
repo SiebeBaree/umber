@@ -40,6 +40,17 @@ export interface ComposerSettingsApi {
     readonly remember: (prompt: string, modelIds: readonly string[]) => void
 }
 
+/** Create's choices, with what made the source in its own mode. The other mode only takes over its shape. */
+function fromSource(stored: ComposerSettings, { mode, settings }: ComposerSource) {
+    const { aspectRatio } = settings
+    const shape = aspectRatio === undefined ? {} : { aspectRatio }
+
+    return {
+        image: { ...stored.image, ...(mode === 'image' ? settings : shape) },
+        video: { ...stored.video, ...(mode === 'video' ? settings : shape) },
+    }
+}
+
 /**
  * The choices themselves. Create's are remembered between launches. A composer
  * with a source starts from what made that picture, and what is changed there
@@ -47,17 +58,7 @@ export interface ComposerSettingsApi {
  */
 function useChoices(source: ComposerSource | undefined) {
     const [stored, store] = usePersistedState(COMPOSER_SETTINGS_KEY, composerSettingsSchema, FRESH)
-    const [own, setOwn] = useState(() =>
-        source === undefined
-            ? null
-            : {
-                  image: { ...stored.image, ...source.settings },
-                  video: {
-                      ...stored.video,
-                      aspectRatio: source.settings.aspectRatio ?? stored.video.aspectRatio,
-                  },
-              },
-    )
+    const [own, setOwn] = useState(() => (source === undefined ? null : fromSource(stored, source)))
 
     const choose = useCallback(
         (mode: GenerationMode, next: ModeSettings) => {

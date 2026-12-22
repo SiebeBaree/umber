@@ -19,6 +19,8 @@ export interface Shortcut {
      * ⌘1 means "go to Create" even mid-prompt.
      */
     readonly whileTyping?: boolean
+    /** Whether holding the key down goes on. Off by default, so one press is one action. */
+    readonly repeats?: boolean
 }
 
 /** True when the key went to somewhere the user is entering text. */
@@ -33,13 +35,12 @@ function isTypingTarget(target: EventTarget | null): boolean {
 
 /**
  * Whether this key press is the shortcut. Every modifier is checked in both
- * directions, so ⌘1 does not also answer to ⌥⌘1, and a held key repeats
- * nothing: a shortcut is one action per press. Only `/` answers with Shift as
+ * directions, so ⌘1 does not also answer to ⌥⌘1. Only `/` answers with Shift as
  * well, because that is how most European keyboards type it. A digit also
  * answers by its place on the keyboard: on a French one that key types `&`.
  */
 export function matchesShortcut(event: KeyboardEvent, shortcut: Shortcut): boolean {
-    if (event.repeat || event.altKey) {
+    if ((event.repeat && shortcut.repeats !== true) || event.altKey) {
         return false
     }
 

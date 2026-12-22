@@ -1,6 +1,5 @@
 import { useCallback, useState, type Dispatch, type SetStateAction } from 'react'
 
-import { useShortcut, type Shortcut } from '../../lib/use-shortcut'
 import type { GenerationMode, Model, Offer } from './catalog'
 import { useComparison, type Comparison } from './comparison'
 import { useComposerSettings, type ComposerSettingsApi } from './settings/use-composer-settings'
@@ -29,23 +28,9 @@ export interface Composer {
     readonly fits: (model: Model) => boolean
 }
 
-/** Toggles the mode. Fires mid-prompt, which is where the wish usually lands. */
-const SWITCH_MODE: Shortcut = { key: 'm', meta: true, shift: true, whileTyping: true }
-
-function useMode() {
-    const [mode, setMode] = useState<GenerationMode>('image')
-
-    // Cmd+Shift+M flips image and video, exactly like the toolbar control.
-    useShortcut(SWITCH_MODE, () => {
-        setMode((current) => (current === 'image' ? 'video' : 'image'))
-    })
-
-    return { mode, setMode }
-}
-
 export function useComposer(source?: ComposerSource): Composer {
     const [prompt, setPrompt] = useState('')
-    const { mode, setMode } = useMode()
+    const [mode, setMode] = useState<GenerationMode>(source?.mode ?? 'image')
     const choices = useComposerSettings(mode, source)
     const assets = useComposerAssets(choices.model, source)
     const { model, update } = choices

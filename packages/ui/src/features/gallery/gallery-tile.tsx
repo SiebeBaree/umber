@@ -8,9 +8,6 @@ import { TileControls, type SelectRequest, type TileActions } from './tile-contr
 import { DurationBadge, TileImage, TileVideo } from './tile-media'
 import { TileMetadata } from './tile-metadata'
 
-/** Asks for creations to be deleted. */
-export type DeleteRequest = (ids: readonly string[]) => void
-
 interface GalleryTileProps {
     readonly image: Creation
     readonly actions: TileActions
