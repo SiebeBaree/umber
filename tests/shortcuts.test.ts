@@ -48,6 +48,15 @@ test('/ answers on a keyboard that types it with Shift', () => {
     expect(matchesShortcut(press({ key: '/', shiftKey: true }), FOCUS_PROMPT)).toBe(true)
 })
 
+test('a digit answers on a keyboard that types it with Shift', () => {
+    expect(matchesShortcut(press({ key: 'é', code: 'Digit2', metaKey: true }), GO_TO_GALLERY)).toBe(
+        true,
+    )
+    expect(matchesShortcut(press({ key: '&', code: 'Digit1', metaKey: true }), GO_TO_GALLERY)).toBe(
+        false,
+    )
+})
+
 test('a held key repeats nothing', () => {
     expect(matchesShortcut(press({ key: '2', metaKey: true, repeat: true }), GO_TO_GALLERY)).toBe(
         false,
