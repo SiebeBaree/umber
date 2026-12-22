@@ -59,6 +59,13 @@ test('a model without the chosen shape gets its nearest', () => {
     expect(nearestShape({ ...SETTINGS, aspectRatio: '9:16' }, SQUARISH).aspectRatio).toBe('2:3')
 })
 
+test('a model that takes any shape keeps the exact one of the first picture', () => {
+    expect(
+        nearestShape({ ...SETTINGS, aspectRatio: '880:1184' }, model('gpt-image-2.6-flare'))
+            .aspectRatio,
+    ).toBe('880:1184')
+})
+
 test('a model without the chosen size gets its nearest', () => {
     // FLUX 1.1 [pro] stops at 1K, Nano Banana Pro at 4K.
     expect(nearestShape({ ...SETTINGS, resolution: '4K' }, model('flux-pro-1-1')).resolution).toBe(

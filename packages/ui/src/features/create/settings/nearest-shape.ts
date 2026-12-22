@@ -34,14 +34,13 @@ function nearestResolution(resolution: string, model: ImageModel): ImageResoluti
  */
 export function nearestShape(settings: ModeSettings, model: ImageModel): ModeSettings {
     const { aspectRatio } = settings
-
-    return reconcileToModel(
-        {
-            ...settings,
-            aspectRatio:
-                aspectRatio === 'first-image' ? aspectRatio : nearestRatio(aspectRatio, model),
-            resolution: nearestResolution(settings.resolution, model),
-        },
+    const nearest = reconcileToModel(
+        { ...settings, resolution: nearestResolution(settings.resolution, model) },
         model,
     )
+
+    // Its nearest shape can be one a model takes without listing it, so it is not reconciled.
+    return aspectRatio === 'first-image'
+        ? nearest
+        : { ...nearest, aspectRatio: nearestRatio(aspectRatio, model) }
 }

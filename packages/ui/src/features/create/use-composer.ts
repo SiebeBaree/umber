@@ -1,4 +1,4 @@
-import { useCallback, useState, type Dispatch, type SetStateAction } from 'react'
+import { useCallback, useMemo, useState, type Dispatch, type SetStateAction } from 'react'
 
 import type { GenerationMode, Model, Offer } from './catalog'
 import { useComparison, type Comparison } from './comparison'
@@ -35,14 +35,18 @@ export function useComposer(source?: ComposerSource): Composer {
     const assets = useComposerAssets(choices.model, source)
     const { model, update } = choices
 
-    const pictures = assets.assets.length + (source === undefined ? 0 : 1)
+    const files = useMemo(() => {
+        const attached = assets.assets.map(({ file }) => file)
+
+        return source === undefined ? attached : [source.file, ...attached]
+    }, [assets.assets, source])
     const fits = useCallback(
-        (candidate: Model) => pictures === 0 || takesPicture(candidate),
-        [pictures],
+        (candidate: Model) => files.length === 0 || takesPicture(candidate),
+        [files.length],
     )
     const select = useCallback((modelId: string) => update({ modelId }), [update])
     const comparison = useComparison(mode, model.id, select, fits)
-    const { offers, priceOf } = useOffers(choices, comparison.others, pictures)
+    const { offers, priceOf } = useOffers(choices, comparison.others, files)
 
     return {
         mode,

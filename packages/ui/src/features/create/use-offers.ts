@@ -1,7 +1,8 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { useKeys } from '../keys/keys-context'
-import { bestOffer, isImageModel, type Model, type Offer } from './catalog'
+import { bestOffer, isImageModel, type AspectRatio, type Model, type Offer } from './catalog'
+import { imageRatio } from './first-image-ratio'
 import { estimateCost } from './pricing'
 import { comparedSettings } from './run-inputs'
 import { reconcileToModel } from './settings/reconcile'
@@ -18,6 +19,34 @@ export interface PricedOffer {
 /** Everyone one send goes to, the selected model first. */
 export type PricedOffers = readonly [PricedOffer, ...PricedOffer[]]
 
+/**
+ * The settings with the first picture's own shape in place of "First image",
+ * which is what a run gets too. Some makers charge by the pixel, so without it
+ * there is no price. It is missing for the moment it takes to open the picture.
+ */
+function useShaped(settings: ModeSettings, first: File | undefined): ModeSettings {
+    const [shape, setShape] = useState<{ readonly of: File; readonly ratio: AspectRatio }>()
+    const wanted = settings.aspectRatio === 'first-image' ? first : undefined
+
+    useEffect(() => {
+        if (wanted !== undefined) {
+            // One that cannot be read says so when it is sent.
+            imageRatio(wanted).then(
+                (ratio) => setShape({ of: wanted, ratio }),
+                () => null,
+            )
+        }
+    }, [wanted])
+
+    return useMemo(
+        () =>
+            shape !== undefined && shape.of === wanted
+                ? { ...settings, aspectRatio: shape.ratio }
+                : settings,
+        [settings, shape, wanted],
+    )
+}
+
 /** What one picture or clip costs on a model, set up as close to the current choices as it gets. */
 function usePriceOf(settings: ModeSettings, pictures: number) {
     return useCallback(
@@ -32,13 +61,15 @@ function usePriceOf(settings: ModeSettings, pictures: number) {
     )
 }
 
-/** The next send, priced. `pictures` is how many go along with the prompt. */
+/** The next send, priced. `files` are the pictures that go along with the prompt. */
 export function useOffers(
-    { model, offer, settings }: ComposerSettingsApi,
+    { model, offer, settings: chosen }: ComposerSettingsApi,
     others: readonly Model[],
-    pictures: number,
+    files: readonly File[],
 ) {
     const { connectedProviders } = useKeys()
+    const settings = useShaped(chosen, files[0])
+    const pictures = files.length
     const priceOf = usePriceOf(settings, pictures)
 
     const offers = useMemo((): PricedOffers => {
