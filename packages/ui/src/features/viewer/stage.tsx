@@ -26,29 +26,55 @@ function useFit(ratio: number) {
 }
 
 /**
- * One element for every picture shown after another. It holds on to the last
- * one, and to its shape, until the next is ready, so nothing flashes between.
+ * One picture, out of sight until its file is in. Only then is its shape known,
+ * because what came back is not always the shape that was asked for.
  */
-function Picture({ creation }: { readonly creation: Creation }) {
+function Picture({
+    creation,
+    hidden,
+    onReady,
+}: {
+    readonly creation: Creation
+    readonly hidden: boolean
+    readonly onReady: (creation: Creation) => void
+}) {
     const [ratio, setRatio] = useState(() => plannedRatio(creation))
     const style = useFit(ratio)
 
-    // What came back is not always the shape that was asked for.
-    const measure = useCallback(({ currentTarget }: SyntheticEvent<HTMLImageElement>) => {
-        setRatio(currentTarget.naturalWidth / currentTarget.naturalHeight)
-    }, [])
+    const show = useCallback(
+        ({ currentTarget }: SyntheticEvent<HTMLImageElement>) => {
+            setRatio(currentTarget.naturalWidth / currentTarget.naturalHeight)
+            onReady(creation)
+        },
+        [creation, onReady],
+    )
 
     return (
         <img
             alt={creation.prompt}
-            className="col-start-1 row-start-1 block rounded-2xl"
+            className={cn('col-start-1 row-start-1 block rounded-2xl', hidden && 'invisible')}
             decoding="sync"
             draggable={false}
-            onLoad={measure}
+            onLoad={show}
             src={creation.url}
             style={style}
         />
     )
+}
+
+/** Keeps the last picture up until the next one is ready, so nothing flashes or stretches between them. */
+function Pictures({ creation }: { readonly creation: Creation }) {
+    const [shown, setShown] = useState(creation)
+    const both = shown.url === creation.url ? [creation] : [shown, creation]
+
+    return both.map((each) => (
+        <Picture
+            creation={each}
+            hidden={each.url !== shown.url}
+            key={each.url}
+            onReady={setShown}
+        />
+    ))
 }
 
 function Clip({
@@ -99,7 +125,7 @@ export function Stage({ creation, frozen, original, ref }: StageProps) {
                         key={creation.url}
                     />
                 ) : null}
-                {picture === undefined ? null : <Picture creation={picture} />}
+                {picture === undefined ? null : <Pictures creation={picture} />}
             </div>
         </div>
     )

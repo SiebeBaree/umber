@@ -6,8 +6,8 @@ import type { Viewing, ViewerActions } from './use-viewing'
 import { useViewer } from './viewer-context'
 
 const KEYS: readonly (readonly [Shortcut, (actions: ViewerActions) => void])[] = [
-    [{ key: 'ArrowLeft' }, ({ walk }) => walk(-1)],
-    [{ key: 'ArrowRight' }, ({ walk }) => walk(1)],
+    [{ key: 'ArrowLeft', repeats: true }, ({ walk }) => walk(-1)],
+    [{ key: 'ArrowRight', repeats: true }, ({ walk }) => walk(1)],
     [{ key: 'ArrowUp' }, ({ turn }) => turn(-1)],
     [{ key: 'ArrowDown' }, ({ turn }) => turn(1)],
     [{ key: '1' }, ({ pick }) => pick(0)],
