@@ -11,21 +11,21 @@ import {
 
 import { useGeneration } from '../generate/generation-context'
 import { useKeys } from '../keys/keys-context'
-import type { LocalApiBridge, LocalApiSettings, LocalApiStatus } from './contract'
-import { serveLocalApi } from './service'
+import type { McpBridge, McpSettings, McpStatus } from './contract'
+import { serveMcp } from './service'
 
-interface LocalApiContextValue {
+interface McpContextValue {
     readonly available: boolean
-    readonly status: LocalApiStatus | null
+    readonly status: McpStatus | null
     readonly busy: boolean
     readonly error: string | null
-    readonly update: (patch: Partial<LocalApiSettings>) => void
+    readonly update: (patch: Partial<McpSettings>) => void
     readonly reset: () => Promise<void>
 }
 
-const LocalApiContext = createContext<LocalApiContextValue | null>(null)
+const McpContext = createContext<McpContextValue | null>(null)
 
-function useApiHandler(bridge: LocalApiBridge | undefined) {
+function useMcpHandler(bridge: McpBridge | undefined) {
     const keys = useKeys()
     const generation = useGeneration()
     const current = useRef({ keys, generation })
@@ -35,15 +35,15 @@ function useApiHandler(bridge: LocalApiBridge | undefined) {
     useEffect(
         () =>
             bridge?.handle((request) =>
-                serveLocalApi(request, current.current.keys, current.current.generation),
+                serveMcp(request, current.current.keys, current.current.generation),
             ),
         [bridge],
     )
 }
 
 /** The shell's status, read once and then pushed on every change. */
-function useBridgeStatus(bridge: LocalApiBridge | undefined) {
-    const [status, setStatus] = useState<LocalApiStatus | null>(null)
+function useBridgeStatus(bridge: McpBridge | undefined) {
+    const [status, setStatus] = useState<McpStatus | null>(null)
     const [error, setError] = useState<string | null>(null)
     useEffect(() => {
         if (bridge === undefined) return
@@ -54,7 +54,7 @@ function useBridgeStatus(bridge: LocalApiBridge | undefined) {
                 const next = await bridge.status()
                 if (active) setStatus(next)
             } catch {
-                if (active) setError('Could not read the local API settings.')
+                if (active) setError('Could not read the MCP settings.')
             }
         }
         void load()
@@ -66,25 +66,25 @@ function useBridgeStatus(bridge: LocalApiBridge | undefined) {
     return { status, setStatus, error, setError }
 }
 
-export function LocalApiProvider({
+export function McpProvider({
     bridge,
     children,
 }: {
-    readonly bridge: LocalApiBridge | undefined
+    readonly bridge: McpBridge | undefined
     readonly children: ReactNode
 }) {
     const { error, setError, setStatus, status } = useBridgeStatus(bridge)
     const [busy, setBusy] = useState(false)
-    useApiHandler(bridge)
+    useMcpHandler(bridge)
     const update = useCallback(
-        (patch: Partial<LocalApiSettings>) => {
+        (patch: Partial<McpSettings>) => {
             if (bridge === undefined || busy) return
             setBusy(true)
             setError(null)
             void bridge
                 .update(patch)
                 .then(setStatus)
-                .catch(() => setError('Could not change the local API settings. Try again.'))
+                .catch(() => setError('Could not change the MCP settings. Try again.'))
                 .finally(() => setBusy(false))
         },
         [bridge, busy, setError, setStatus],
@@ -96,11 +96,11 @@ export function LocalApiProvider({
         () => ({ available: bridge !== undefined, status, busy, error, update, reset }),
         [bridge, status, busy, error, update, reset],
     )
-    return <LocalApiContext.Provider value={value}>{children}</LocalApiContext.Provider>
+    return <McpContext.Provider value={value}>{children}</McpContext.Provider>
 }
 
-export function useLocalApi() {
-    const value = useContext(LocalApiContext)
-    if (value === null) throw new Error('useLocalApi requires LocalApiProvider')
+export function useMcp() {
+    const value = useContext(McpContext)
+    if (value === null) throw new Error('useMcp requires McpProvider')
     return value
 }

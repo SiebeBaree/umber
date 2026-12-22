@@ -43,6 +43,10 @@ The app checks for new releases on launch and tells you in settings when one is 
 
 You pay the providers directly for what you generate. Umber itself is free and MIT licensed.
 
+## Use it from an agent
+
+Umber has a local MCP endpoint, so T3 Code, Claude Code, Codex and other agents on your computer can generate with your keys. Turn on **MCP** in Settings, choose what agents may generate and set spending limits. [docs/MCP.md](docs/MCP.md) has the setup for each app.
+
 ## Building from source
 
 You need Node 24 and pnpm 11 (`corepack enable`).

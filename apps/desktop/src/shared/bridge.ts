@@ -1,4 +1,4 @@
-import type { LocalApiBridge } from '@umber/ui/local-api'
+import type { McpBridge } from '@umber/ui/mcp'
 import type { UpdateChecker } from '@umber/ui/updates'
 
 /**
@@ -120,7 +120,7 @@ export const UPDATE_CHANNELS = {
 } as const
 
 export interface UmberBridge {
-    readonly localApi?: LocalApiBridge
+    readonly mcp?: McpBridge
 
     readonly os: UmberOperatingSystem
     readonly versions: UmberVersions

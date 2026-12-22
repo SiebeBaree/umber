@@ -1,22 +1,32 @@
 import { readFile, rename, writeFile } from 'node:fs/promises'
 
-import type {
-    LimitPeriod,
-    LocalApiAccess,
-    LocalApiKind,
-    LocalApiSettings,
-    SpendingLimit,
-} from '@umber/ui/local-api'
+import {
+    AgentError,
+    type LimitPeriod,
+    type AgentAccess,
+    type MediaKind,
+    type McpSettings,
+    type SpendingLimit,
+} from '@umber/ui/mcp'
 
-export const DEFAULT_SETTINGS: LocalApiSettings = { enabled: false, access: 'images', limits: [] }
+export const DEFAULT_SETTINGS: McpSettings = { enabled: false, access: 'images', limits: [] }
 
-const ACCESS: readonly LocalApiAccess[] = ['images', 'videos', 'both']
+const ACCESS: readonly AgentAccess[] = ['images', 'videos', 'both']
 /** Display order too: shortest window first, all time last. */
 const PERIODS: readonly LimitPeriod[] = [1, 7, 30, null]
 
-export function kindsOf(access: LocalApiAccess): readonly LocalApiKind[] {
+export function kindsOf(access: AgentAccess): readonly MediaKind[] {
     if (access === 'both') return ['image', 'video']
     return access === 'images' ? ['image'] : ['video']
+}
+
+/** Throws what the agent should tell the user when the settings do not allow `kind`. */
+export function requireAllowed({ access, enabled }: McpSettings, kind: MediaKind): void {
+    if (!enabled) throw new AgentError('The user turned MCP off in Umber Settings.')
+    if (!kindsOf(access).includes(kind))
+        throw new AgentError(
+            `The user has ${kind}s turned off for agents. Ask them to allow ${kind}s under MCP in Umber Settings.`,
+        )
 }
 
 function parseLimit(value: unknown): SpendingLimit {
@@ -31,9 +41,9 @@ function parseLimit(value: unknown): SpendingLimit {
 }
 
 /** Validates a partial settings update. Throws on any malformed field so nothing half-applies. */
-export function parseSettingsPatch(value: unknown): Partial<LocalApiSettings> {
+export function parseSettingsPatch(value: unknown): Partial<McpSettings> {
     if (typeof value !== 'object' || value === null) throw new Error('Settings must be an object')
-    const patch: { -readonly [Key in keyof LocalApiSettings]?: LocalApiSettings[Key] } = {}
+    const patch: { -readonly [Key in keyof McpSettings]?: McpSettings[Key] } = {}
     if ('enabled' in value) {
         if (typeof value.enabled !== 'boolean') throw new Error('Enabled must be a boolean')
         patch.enabled = value.enabled
@@ -52,7 +62,7 @@ export function parseSettingsPatch(value: unknown): Partial<LocalApiSettings> {
     return patch
 }
 
-export async function readSettings(path: string): Promise<LocalApiSettings> {
+export async function readSettings(path: string): Promise<McpSettings> {
     try {
         return {
             ...DEFAULT_SETTINGS,
@@ -64,7 +74,7 @@ export async function readSettings(path: string): Promise<LocalApiSettings> {
     }
 }
 
-/** Atomic and owner-only, for every file the local API keeps. */
+/** Atomic and owner-only, for the settings and the spend ledger. */
 export async function writeJson(path: string, value: unknown): Promise<void> {
     await writeFile(`${path}.tmp`, JSON.stringify(value), { mode: 0o600 })
     await rename(`${path}.tmp`, path)

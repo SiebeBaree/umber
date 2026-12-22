@@ -5,7 +5,7 @@ import { COMPOSER_SETTINGS_KEY } from '../create/settings/schema'
 import { clearCreations } from '../gallery/creations-db'
 import { useGeneration } from '../generate/generation-context'
 import { useKeys } from '../keys/keys-context'
-import { useLocalApi } from '../local-api/local-api-context'
+import { useMcp } from '../mcp/mcp-context'
 import { useProfile } from '../profile/profile-context'
 import { useTemplates } from '../templates/templates-context'
 
@@ -15,21 +15,21 @@ import { useTemplates } from '../templates/templates-context'
  * Templates keeps, and the name from onboarding. Nothing is sent anywhere and
  * nothing is kept elsewhere, so this really is the whole of it.
  *
- * Stop API admission and clear the stage before clearing storage: a run still
- * rendering saves only while it is on the stage, so neither an API request nor
+ * Stop agent requests and clear the stage before clearing storage: a run still
+ * rendering saves only while it is on the stage, so neither an agent request nor
  * a render already in flight can refill the gallery. The profile goes last:
  * its absence is what drops the app back into onboarding, so by the time the
  * flow appears the erase is already complete.
  */
 export function useEraseEverything(): () => Promise<void> {
-    const localApi = useLocalApi()
+    const mcp = useMcp()
     const keys = useKeys()
     const generation = useGeneration()
     const profile = useProfile()
     const templates = useTemplates()
 
     return useCallback(async () => {
-        await localApi.reset()
+        await mcp.reset()
         generation.clear()
         await clearCreations()
         await templates.erase()
@@ -44,5 +44,5 @@ export function useEraseEverything(): () => Promise<void> {
 
         clearPersistedState(COMPOSER_SETTINGS_KEY)
         profile.clear()
-    }, [keys, generation, profile, localApi, templates])
+    }, [keys, generation, profile, mcp, templates])
 }

@@ -7,10 +7,10 @@ import {
     type SegmentedControlOption,
 } from '../../components/ui/segmented-control'
 import { TextInput } from '../../components/ui/text-input'
-import type { LimitPeriod, SpendingLimit } from '../local-api/contract'
+import type { LimitPeriod, SpendingLimit } from '../mcp/contract'
 
 /**
- * A new spending limit for the local API: an amount and the rolling window it
+ * A new spending limit for agents: an amount and the rolling window it
  * covers. Adding a second limit for the same window replaces the first.
  */
 
@@ -113,7 +113,7 @@ export function AddLimitDialog({ onAdd, onOpenChange, open }: AddLimitDialogProp
                 <form onSubmit={submit}>
                     <DialogTitle className="pe-0">Add spending limit</DialogTitle>
                     <DialogDescription>
-                        Umber rejects API requests that would pass this amount. It counts its own
+                        Umber rejects agent requests that would pass this amount. It counts its own
                         estimates, not your provider bill.
                     </DialogDescription>
 

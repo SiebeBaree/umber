@@ -1,8 +1,7 @@
 import { readFile } from 'node:fs/promises'
 
-import type { LimitPeriod, LimitUsage, SpendingLimit } from '@umber/ui/local-api'
+import { AgentError, type LimitPeriod, type LimitUsage, type SpendingLimit } from '@umber/ui/mcp'
 
-import { HttpError } from './http'
 import { writeJson } from './preferences'
 
 const DAY = 86_400_000
@@ -54,7 +53,7 @@ function periodText(days: LimitPeriod): string {
 }
 
 /**
- * Estimated USD that finished API generations cost, kept by the main process
+ * Estimated USD that finished agent generations cost, kept by the main process
  * rather than the gallery's usage history so deleting creations cannot reset a
  * limit. Generations still running hold their estimate until they finish.
  */
@@ -99,24 +98,20 @@ export class SpendLedger {
     }
 
     /**
-     * Holds `cost` against every limit, or throws a 402 naming the limit it
+     * Holds `cost` against every limit, or throws an error naming the limit it
      * would pass. An unknown cost cannot be checked, so it is refused whenever
      * any limit exists. Returns the release for when the generation settles.
      */
     reserve(limits: readonly SpendingLimit[], cost: number | null): () => void {
         if (limits.length > 0 && cost === null)
-            throw new HttpError(
-                402,
-                'cost_unknown',
+            throw new AgentError(
                 'This request has no cost estimate, so it cannot run while a spending limit is set.',
             )
         const amount = cost ?? 0
         for (const limit of this.remaining(limits)) {
             // A tenth of a cent of slack absorbs floating point sums.
             if (amount > limit.remaining + 0.001)
-                throw new HttpError(
-                    402,
-                    'spending_limit',
+                throw new AgentError(
                     `This request costs about ${money(amount)}. Your limit of ${money(limit.usd)} ${periodText(limit.days)} has ${money(limit.remaining)} left.`,
                 )
         }

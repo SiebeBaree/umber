@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 
 import { AppProviders } from './app-providers'
 import type { KeyVault } from './features/keys/vault'
-import type { LocalApiBridge } from './features/local-api/contract'
+import type { McpBridge } from './features/mcp/contract'
 import { OnboardingFlow } from './features/onboarding/onboarding-flow'
 import { useProfile } from './features/profile/profile-context'
 import type { UpdateChecker } from './features/updates/updates-context'
@@ -11,7 +11,7 @@ import { setHttpTransport, type HttpTransport } from './lib/http'
 import { createUmberRouter } from './router'
 
 export interface AppProps {
-    readonly localApi?: LocalApiBridge | undefined
+    readonly mcp?: McpBridge | undefined
     /**
      * The running build's version, shown at the foot of the settings page. The
      * shell knows it; the UI package has no way to find it out on its own.
@@ -96,7 +96,7 @@ function AppContent({ router }: { readonly router: UmberRouter }) {
  * host shell, which cannot change while the app is running.
  */
 export function App({
-    localApi,
+    mcp,
     overlaidWindowControls = false,
     runtime,
     transport,
@@ -116,7 +116,7 @@ export function App({
     })
 
     return (
-        <AppProviders localApi={localApi} updates={updates} vault={vault}>
+        <AppProviders mcp={mcp} updates={updates} vault={vault}>
             <AppContent router={router} />
         </AppProviders>
     )
