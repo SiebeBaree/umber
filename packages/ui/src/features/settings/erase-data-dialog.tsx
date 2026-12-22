@@ -4,6 +4,7 @@ import { Button } from '../../components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../../components/ui/dialog'
 import { TextInput } from '../../components/ui/text-input'
 import { useCreationCount } from '../gallery/gallery-context'
+import { useHost } from '../host/host-context'
 import { useKeys } from '../keys/keys-context'
 import { useEraseEverything } from './erase-everything'
 
@@ -34,11 +35,16 @@ function CountRow({ children, label }: { readonly label: string; readonly childr
     )
 }
 
-/** What goes, itemised. */
+/** What goes, itemised. Only the desktop app has copies in a folder. */
 function Counts({ creations, keys }: CountsProps) {
+    const { library } = useHost()
+
     return (
         <ul className="mt-4 divide-y divide-ink/[0.06] rounded-2xl bg-ink/[0.03] px-4 text-[13px]">
             <CountRow label="Creations">{creations === null ? '…' : String(creations)}</CountRow>
+            {library === undefined ? null : (
+                <CountRow label="Copies in your folder">To the system trash</CountRow>
+            )}
             <CountRow label="Keys">{String(keys)}</CountRow>
             <CountRow label="Composer settings">Reset</CountRow>
             <CountRow label="Your name">Cleared</CountRow>
@@ -166,8 +172,7 @@ export function EraseDataDialog({ onOpenChange, open }: EraseDataDialogProps) {
             <DialogContent className="max-w-sm" showClose={false}>
                 <DialogTitle className="pe-0">Erase everything?</DialogTitle>
                 <DialogDescription>
-                    All of it lives on this device and nowhere else, so there is nothing to restore
-                    it from.
+                    Umber keeps no backup, so this cannot be undone.
                 </DialogDescription>
 
                 <Counts creations={creations} keys={keys.connections.length} />
