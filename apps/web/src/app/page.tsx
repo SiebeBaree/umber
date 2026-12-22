@@ -39,7 +39,7 @@ const FAQ_ITEMS = [
     },
     {
         q: 'Is that cheaper than a subscription?',
-        a: 'Next to a plan you pay by the month, usually yes. A yearly plan from Krea or Higgsfield can be cheaper, but only if you use most of its credits every month.',
+        a: 'Next to a plan you pay by the month, usually yes. A yearly plan from Krea or Higgsfield can be cheaper if you use most of its credits every month.',
     },
     {
         q: 'How do Claude Code and Codex use it?',

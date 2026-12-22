@@ -40,6 +40,26 @@ describe('plans', () => {
         expect(clipDeals(0.5)[0]).toMatchObject({ name: 'Krea Basic', yearlyWinsFrom: null })
     })
 
+    // What /your-own-key says in words above its table. OpenRouter adds 5.5%.
+    test('a plan paid by the month never beats your own key, even through OpenRouter', () => {
+        const clip = 5 * priceOf('seedance-2-5', '720p').usd * 1.055
+
+        for (const { monthly } of clipDeals(clip)) {
+            expect(monthly).toBeGreaterThan(clip)
+        }
+    })
+
+    // Krea's sales take up to 70% off a year. The table has to hold when none is on.
+    test("Krea's year is only cheaper with most of the plan used", () => {
+        const krea = clipDeals(5 * priceOf('seedance-2-5', '720p').usd).filter(({ name }) =>
+            name.startsWith('Krea'),
+        )
+
+        for (const { clips, yearlyWinsFrom } of krea) {
+            expect((yearlyWinsFrom ?? 0) / clips).toBeGreaterThan(0.75)
+        }
+    })
+
     // Krea lists what 2.1 costs and Higgsfield what 3 costs. The block compares
     // both with one price from Google.
     test('Nano Banana 2.1 and 3 cost the same at 1K', () => {

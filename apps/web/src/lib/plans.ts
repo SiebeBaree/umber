@@ -1,19 +1,19 @@
 /*
  * The two subscriptions people weigh Umber against, from their own pages:
  *
- * - https://www.krea.ai/pricing.md for plans, for Nano Banana 2.1 at 1K (803
- *   images on Pro) and for a 5 second Seedance 2.5 clip at 720p (856 units).
+ * - https://www.krea.ai/pricing for plans, from the question "How much does each
+ *   Krea plan cost?". That answer leaves out sales, which come and go every few
+ *   weeks. The cards above it and pricing.md show the sale of the day.
+ * - https://www.krea.ai/pricing.md for Nano Banana 2.1 at 1K (803 images on Pro)
+ *   and for a 5 second Seedance 2.5 clip at 720p (856 units).
  * - https://higgsfield.ai/pricing.md for plans,
  *   https://higgsfield.ai/blog/nano-banana-3-on-higgsfield for Nano Banana 3 at
  *   1K and https://higgsfield.ai/blog/best-affordable-ai-video-generators for
  *   the same clip.
  *
- * Both change prices often. Check all five again before you change the date.
+ * Both change prices often. Check all of them again before you change the date.
  */
 export const PLANS_CHECKED = '2026-12-22'
-
-/** Krea's prices below include a sale that ends on this day. */
-export const KREA_SALE_ENDS = '2026-12-24'
 
 export interface Month {
     readonly images: number
@@ -50,8 +50,8 @@ export const SUBSCRIPTIONS: readonly Subscription[] = [
         plans: [
             { name: 'Basic', monthly: 9, yearly: 5.25, allowance: 5_000, video: true },
             { name: 'Pro', monthly: 35, yearly: 21, allowance: 20_000, video: true },
-            { name: 'Max', monthly: 70, yearly: 28, allowance: 40_000, video: true },
-            { name: 'Max 2', monthly: 105, yearly: 42, allowance: 60_000, video: true },
+            { name: 'Max', monthly: 70, yearly: 42, allowance: 40_000, video: true },
+            { name: 'Max 2', monthly: 105, yearly: 63, allowance: 60_000, video: true },
         ],
         privacy: 'Images kept in their cloud',
     },
