@@ -7,6 +7,14 @@ import { MCP_CHANNELS } from '../../shared/mcp'
 
 /** More than every queue together can have running: three image comparisons and three videos. */
 const MAX_PENDING = 32
+/** Looking something up in the window. */
+const LOOKUP_TIMEOUT = 30_000
+/**
+ * Only for a window that hangs. A provider may render for half an hour, counted
+ * in questions and not by the clock, and then the clip still has to download. An
+ * agent that is told too early that its clip failed pays for it again.
+ */
+const GENERATE_TIMEOUT = 60 * 60_000
 
 /** Event-driven RPC to the already running renderer, with no polling when idle. */
 export class McpRenderer {
@@ -73,7 +81,7 @@ export class McpRenderer {
                         target.setBackgroundThrottling(true)
                     reject(new Error('The Umber renderer did not respond'))
                 },
-                action === 'generate' ? 30 * 60_000 : 30_000,
+                action === 'generate' ? GENERATE_TIMEOUT : LOOKUP_TIMEOUT,
             )
             const settle = (reply: McpReply) => {
                 // The id ties this reply to `action`, which IPC cannot express in types.
