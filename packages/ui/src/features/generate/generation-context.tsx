@@ -32,8 +32,6 @@ export interface GenerationApi {
     readonly jobs: readonly GenerationJob[]
     /** How many runs are in flight right now. */
     readonly running: number
-    /** Bumped when a run lands in the gallery, so galleries can re-query. */
-    readonly completions: number
     readonly start: (input: StartInput) => ReturnType<typeof launchRun>
     /** Clears every run that has landed, leaving the ones still working. */
     readonly clearFinished: () => void
@@ -144,14 +142,13 @@ function accepted(jobs: readonly GenerationJob[], id: string) {
     )
 }
 
-/** Putting a run in flight, and the tally of runs that reached the gallery. */
+/** Puts a run in flight and follows it until it lands. */
 function useLaunch({ adopt, commit, jobsRef }: Omit<ReturnType<typeof useJobs>, 'jobs'>) {
     const keys = useKeys()
     const { notify } = useNotifications()
     const copyToFolder = useFolderCopies()
-    const [completions, setCompletions] = useState(0)
 
-    const launch = useCallback(
+    return useCallback(
         (input: RunInput) => {
             const { job } = input
 
@@ -178,17 +175,12 @@ function useLaunch({ adopt, commit, jobsRef }: Omit<ReturnType<typeof useJobs>, 
                     commit(jobsRef.current.filter((current) => current.id !== job.id))
                     notify(failureTitle(job), reason)
                 },
-                onPersisted: (records) => {
-                    setCompletions((current) => current + 1)
-                    copyToFolder(records)
-                },
+                onPersisted: copyToFolder,
                 wanted: () => jobsRef.current.some((current) => current.id === job.id),
             })
         },
         [adopt, commit, copyToFolder, jobsRef, keys, notify],
     )
-
-    return { launch, completions }
 }
 
 /** Picks up the clips that were still rendering when Umber last quit. Once, when the keys are in. */
@@ -226,7 +218,7 @@ function useReportRunsAtRisk(jobs: readonly GenerationJob[]) {
 
 export function GenerationProvider({ children }: { readonly children: ReactNode }) {
     const { adopt, commit, jobs, jobsRef } = useJobs()
-    const { completions, launch } = useLaunch({ adopt, commit, jobsRef })
+    const launch = useLaunch({ adopt, commit, jobsRef })
     useResume(launch)
     useReportRunsAtRisk(jobs)
 
@@ -248,8 +240,8 @@ export function GenerationProvider({ children }: { readonly children: ReactNode 
     const running = jobs.filter((job) => job.status === 'running').length
 
     const value = useMemo<GenerationApi>(
-        () => ({ jobs, running, completions, start, clearFinished, clear }),
-        [jobs, running, completions, start, clearFinished, clear],
+        () => ({ jobs, running, start, clearFinished, clear }),
+        [jobs, running, start, clearFinished, clear],
     )
 
     return <GenerationContext.Provider value={value}>{children}</GenerationContext.Provider>

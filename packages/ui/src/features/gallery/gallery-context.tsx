@@ -50,9 +50,14 @@ export function useGallery(): GalleryApi {
     return api
 }
 
-/** True once the gallery holds anything a search could find, the trash included. */
-export function useSearchable(): boolean {
+/** How many creations are stored, the trash included. Null until the first read is in. */
+export function useCreationCount(): number | null {
     const { creations } = useGallery()
 
-    return creations !== null && creations.kept.length + creations.deleted.length > 0
+    return creations === null ? null : creations.kept.length + creations.deleted.length
+}
+
+/** True once the gallery holds anything a search could find. */
+export function useSearchable(): boolean {
+    return (useCreationCount() ?? 0) > 0
 }

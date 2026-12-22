@@ -3,7 +3,7 @@ import { useCallback, useEffect, useId, useState, type ChangeEvent } from 'react
 import { Button } from '../../components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../../components/ui/dialog'
 import { TextInput } from '../../components/ui/text-input'
-import { countCreations } from '../gallery/creations-db'
+import { useCreationCount } from '../gallery/gallery-context'
 import { useKeys } from '../keys/keys-context'
 import { useEraseEverything } from './erase-everything'
 
@@ -20,7 +20,7 @@ import { useEraseEverything } from './erase-everything'
 const CONFIRM_WORD = 'ERASE'
 
 interface CountsProps {
-    /** Null while the store is still being counted. */
+    /** Null until the gallery is read. */
     readonly creations: number | null
     readonly keys: number
 }
@@ -44,40 +44,6 @@ function Counts({ creations, keys }: CountsProps) {
             <CountRow label="Your name">Cleared</CountRow>
         </ul>
     )
-}
-
-/** The stored count, recounted each time the question is asked. */
-function useCreationCount(open: boolean): number | null {
-    const [count, setCount] = useState<number | null>(null)
-
-    useEffect(() => {
-        if (!open) {
-            return
-        }
-
-        let cancelled = false
-
-        const load = async () => {
-            try {
-                const counted = await countCreations()
-
-                if (!cancelled) {
-                    setCount(counted)
-                }
-            } catch {
-                // An unreadable store has nothing to promise about; the row
-                // keeps waiting rather than claiming a number it does not have.
-            }
-        }
-
-        void load()
-
-        return () => {
-            cancelled = true
-        }
-    }, [open])
-
-    return count
 }
 
 /** The typed word and the erase itself, reset each time the dialog opens. */
@@ -187,7 +153,7 @@ export interface EraseDataDialogProps {
 
 export function EraseDataDialog({ onOpenChange, open }: EraseDataDialogProps) {
     const keys = useKeys()
-    const creations = useCreationCount(open)
+    const creations = useCreationCount()
 
     const close = useCallback(() => {
         onOpenChange(false)

@@ -170,17 +170,6 @@ export async function emptyOldTrash(now = Date.now()): Promise<void> {
     }
 }
 
-/** How many creations are stored, without reading a single blob back out. */
-export async function countCreations(): Promise<number> {
-    if (!hasLocalDb()) return memory.size
-
-    return (
-        (await withStores<number>(['creations'], 'readonly', (store) =>
-            store('creations').count(),
-        )) ?? 0
-    )
-}
-
 /** Empties the database. Only the settings page's erase reaches for this. */
 export async function clearCreations(): Promise<void> {
     if (!hasLocalDb()) {

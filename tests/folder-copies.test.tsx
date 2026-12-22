@@ -5,6 +5,7 @@ import { beforeEach, expect, test, vi } from 'vitest'
 
 import { AppProviders } from '../packages/ui/src/app-providers'
 import { bestOffer, defaultModel } from '../packages/ui/src/features/create/catalog'
+import { listCreations } from '../packages/ui/src/features/gallery/creations-db'
 import type { EngineRequest } from '../packages/ui/src/features/generate/engine'
 import {
     useGeneration,
@@ -120,7 +121,7 @@ test('a folder that cannot be written is reported once and never fails a run', a
     await run('a lighthouse')
     await run('a harbour')
 
-    expect(stores.generation?.completions).toBe(2)
+    expect(stores.generation?.jobs.map(({ status }) => status)).toEqual(['done', 'done'])
     expect(stores.notices?.notifications.map(({ body }) => body)).toEqual([
         'Umber could not save to ~/Pictures/Umber.',
     ])
@@ -131,6 +132,28 @@ test('a folder that cannot be written is reported once and never fails a run', a
     save.mockRejectedValue(new Error('EACCES'))
     await run('a pier')
     expect(stores.notices?.notifications).toHaveLength(2)
+})
+
+test('a run still rendering when Erase all data clears the stage is never saved', async () => {
+    const calls: ((pictures: Blob[]) => void)[] = []
+    engine.run.mockImplementation(
+        () =>
+            new Promise((resolve) => {
+                calls.push(resolve)
+            }),
+    )
+    await act(async () => {
+        void stores.generation?.start(request('an erased lighthouse'))
+        await settled()
+        stores.generation?.clear()
+        calls[0]?.([new Blob(['one'])])
+        await settled()
+    })
+
+    expect((await listCreations()).map(({ prompt }) => prompt)).not.toContain(
+        'an erased lighthouse',
+    )
+    expect(save).not.toHaveBeenCalled()
 })
 
 test('a run is at risk until its provider has it on a ticket', async () => {
