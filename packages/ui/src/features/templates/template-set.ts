@@ -80,6 +80,29 @@ export function withShot<Set extends ShotSet>(
     return { ...set, shots: set.shots.map((shot) => (shot.id === id ? change(shot) : shot)) }
 }
 
+/**
+ * The set as it is on screen, without the pictures deleted from the gallery
+ * since they landed. One that is being made again keeps its place.
+ */
+export function withoutDeleted<Set extends ShotSet>(
+    set: Set,
+    gone: ReadonlySet<string>,
+): Set | null {
+    const shots = set.shots.filter(
+        (shot) =>
+            shot.photo === null ||
+            shot.editing ||
+            shot.status !== 'idle' ||
+            !gone.has(shot.photo.image.id),
+    )
+
+    if (shots.length === set.shots.length) {
+        return set
+    }
+
+    return shots.length === 0 ? null : { ...set, shots }
+}
+
 /** Drops a shot that never became a picture. The last one takes the set with it. */
 export function withoutShot<Set extends ShotSet>(set: Set, id: string): Set | null {
     const shots = set.shots.filter(

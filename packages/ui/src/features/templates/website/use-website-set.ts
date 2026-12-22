@@ -5,7 +5,14 @@ import { PICTURE_MODEL } from '../template-model'
 import type { Shot } from '../template-set'
 import { useBriefSet, type BriefTemplate } from '../use-brief-set'
 import type { ShotRequest } from '../use-render-queue'
-import { followUpsOf, heroOf, websiteSet, withFollowUps, type WebsiteSet } from './website-set'
+import {
+    followUpsOf,
+    heroOf,
+    shownShots,
+    websiteSet,
+    withFollowUps,
+    type WebsiteSet,
+} from './website-set'
 import { directionPrompt, followUpPrompt } from './website-shots'
 
 /** The chosen direction as a reference: smaller, so four requests with it go out quickly. */
@@ -38,7 +45,9 @@ const WEBSITE: BriefTemplate<WebsiteSet> = {
 /** The website set: three directions, one choice and everything that follows from it. */
 export function useWebsiteSet() {
     const template = useBriefSet(WEBSITE)
-    const { change, make, set } = template
+    const { change, make } = template
+    // The rest of a direction can outlive all three of them, with nothing left to show it from.
+    const set = shownShots(template.set).length === 0 ? null : template.set
 
     const pick = useCallback(
         (id: string) => {
@@ -51,7 +60,7 @@ export function useWebsiteSet() {
     const follow = useCallback(() => {
         const picked = set?.picked
 
-        if (set == null || picked == null) {
+        if (set === null || picked == null) {
             return
         }
 
@@ -61,7 +70,7 @@ export function useWebsiteSet() {
         make(followUpsOf(next).map((shot) => shot.id))
     }, [change, make, set])
 
-    return useMemo(() => ({ ...template, pick, follow }), [follow, pick, template])
+    return useMemo(() => ({ ...template, set, pick, follow }), [follow, pick, set, template])
 }
 
 export type WebsiteApi = ReturnType<typeof useWebsiteSet>

@@ -87,14 +87,10 @@ export function BriefPhotos({ brief, label, required }: BriefPhotosProps) {
     const { input, pick } = useFilePicker(add)
     const groupRef = useRef<HTMLDivElement>(null)
 
+    // Full or not: adding says what did not fit.
     const takes = useMemo<AssetCapabilities>(
-        () => ({
-            frames: false,
-            lastFrame: false,
-            maxReferences: full ? 0 : max,
-            types: PHOTO_TYPES,
-        }),
-        [full, max],
+        () => ({ frames: false, lastFrame: false, maxReferences: max, types: PHOTO_TYPES }),
+        [max],
     )
 
     const addDropped = useCallback(

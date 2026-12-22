@@ -9,7 +9,7 @@ import { UsageTotals } from '../packages/ui/src/features/usage/usage-totals'
 const now = new Date(2026, 8, 22, 12).getTime()
 
 test.each([
-    { costs: [null], total: '—', label: 'cost not recorded' },
+    { costs: [null], total: 'Unknown', label: 'cost not recorded' },
     { costs: [null, 0.1], total: '~$0.10+', label: '~$0.10+, 1 without recorded cost' },
     { costs: [0], total: '$0.00', label: '$0.00' },
     { costs: [], total: '$0.00', label: '$0.00' },

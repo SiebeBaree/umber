@@ -1,7 +1,7 @@
 import { KEY_PROVIDERS } from '@umber/ui/keys'
 
 import { pageMetadata } from '../../lib/metadata'
-import { clipDeals, KREA_SALE_ENDS, PLANS_CHECKED } from '../../lib/plans'
+import { clipDeals, PLANS_CHECKED } from '../../lib/plans'
 import { formatPrice, KEYS, priceOf, SELLER_NOTES } from '../../lib/prices'
 import { longDate, PAGES } from '../../lib/site'
 import { DownloadButton } from '../_components/buttons'
@@ -94,10 +94,9 @@ export default function YourOwnKeyPage() {
                     rows={PLAN_ROWS}
                 />
                 <p className="text-sm text-dim">
-                    From the <TextLink href="https://www.krea.ai/pricing.md">Krea</TextLink> and{' '}
+                    From the <TextLink href="https://www.krea.ai/pricing">Krea</TextLink> and{' '}
                     <TextLink href="https://higgsfield.ai/pricing.md">Higgsfield</TextLink> price
-                    lists on {longDate(PLANS_CHECKED)}. Krea&apos;s include a sale that ends on{' '}
-                    {longDate(KREA_SALE_ENDS)}.
+                    lists on {longDate(PLANS_CHECKED)}. Krea&apos;s December sale is left out.
                 </p>
             </PageSection>
 

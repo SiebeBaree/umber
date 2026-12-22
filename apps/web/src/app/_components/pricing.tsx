@@ -1,4 +1,4 @@
-import { KREA_SALE_ENDS, PLANS_CHECKED } from '../../lib/plans'
+import { PLANS_CHECKED } from '../../lib/plans'
 import { priceOf } from '../../lib/prices'
 import { longDate, PAGES } from '../../lib/site'
 import { TextLink } from './page-frame'
@@ -36,8 +36,7 @@ export function Pricing() {
                     Images are Nano Banana at 1K. Krea lists version 2.1 and Higgsfield version 3,
                     and Google asks the same for both. Videos are 5 second {second.name} clips at
                     720p. In the US that model runs through OpenRouter, which adds 5.5%. Plan prices
-                    checked on {longDate(PLANS_CHECKED)}, with Krea&apos;s sale that ends on{' '}
-                    {longDate(KREA_SALE_ENDS)}.
+                    checked on {longDate(PLANS_CHECKED)}. Krea&apos;s December sale is left out.
                 </p>
             </div>
         </section>
