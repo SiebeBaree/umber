@@ -9,7 +9,9 @@ import {
     type ReactNode,
 } from 'react'
 
+import { useHost } from '../host/host-context'
 import { useKeys } from '../keys/keys-context'
+import { useFolderCopies } from '../library/use-folder-copies'
 import { useNotifications } from '../notifications/notifications-context'
 import { newJob, pruned, type GenerationJob, type StartInput } from './job'
 import { listPendingRuns } from './pending-runs'
@@ -146,6 +148,7 @@ function accepted(jobs: readonly GenerationJob[], id: string) {
 function useLaunch({ adopt, commit, jobsRef }: Omit<ReturnType<typeof useJobs>, 'jobs'>) {
     const keys = useKeys()
     const { notify } = useNotifications()
+    const copyToFolder = useFolderCopies()
     const [completions, setCompletions] = useState(0)
 
     const launch = useCallback(
@@ -175,13 +178,14 @@ function useLaunch({ adopt, commit, jobsRef }: Omit<ReturnType<typeof useJobs>, 
                     commit(jobsRef.current.filter((current) => current.id !== job.id))
                     notify(failureTitle(job), reason)
                 },
-                onPersisted: () => {
+                onPersisted: (records) => {
                     setCompletions((current) => current + 1)
+                    copyToFolder(records)
                 },
                 wanted: () => jobsRef.current.some((current) => current.id === job.id),
             })
         },
-        [adopt, commit, jobsRef, keys, notify],
+        [adopt, commit, copyToFolder, jobsRef, keys, notify],
     )
 
     return { launch, completions }
@@ -210,10 +214,21 @@ function useResume(launch: (input: RunInput) => unknown) {
     }, [launch, ready])
 }
 
+/** Keeps the shell informed of the runs that quitting would lose. */
+function useReportRunsAtRisk(jobs: readonly GenerationJob[]) {
+    const { onRunsAtRisk } = useHost()
+    const atRisk = jobs.filter((job) => job.status === 'running' && job.resumable !== true).length
+
+    useEffect(() => {
+        onRunsAtRisk?.(atRisk)
+    }, [atRisk, onRunsAtRisk])
+}
+
 export function GenerationProvider({ children }: { readonly children: ReactNode }) {
     const { adopt, commit, jobs, jobsRef } = useJobs()
     const { completions, launch } = useLaunch({ adopt, commit, jobsRef })
     useResume(launch)
+    useReportRunsAtRisk(jobs)
 
     const start = useCallback(
         (input: StartInput) => launch({ job: newJob(input), files: input }),

@@ -184,7 +184,7 @@ async function performRun(
 }
 
 export interface RunEffects {
-    /** The provider took the job and it can be picked up again after a restart. */
+    /** The provider took the job and its ticket is stored, so a restart can pick it up. */
     readonly accepted: (ticket: string) => void
     /** Hands the run's object URLs to the store, which owns them from there. */
     readonly adopt: (jobId: string, urls: readonly string[]) => void
@@ -192,7 +192,8 @@ export interface RunEffects {
     readonly settle: (outcome: GenerationJob, failures: readonly string[]) => void
     /** The run made nothing at all, for this reason. */
     readonly fail: (reason: string) => void
-    readonly onPersisted: () => void
+    /** The results are in the gallery, exactly as given here. */
+    readonly onPersisted: (records: readonly CreationRecord[]) => void
     /** Whether the run still has somewhere to land. Checked right before its files are saved. */
     readonly wanted: () => boolean
 }
@@ -200,6 +201,16 @@ export interface RunEffects {
 /** Bookkeeping that must never turn a finished render into a failed one. */
 function quietly(work: Promise<unknown>): void {
     void work.catch(() => null)
+}
+
+/** Quitting is only safe once the ticket is really written down, so that is when it counts. */
+async function keepTicket(
+    job: RunningJob,
+    ticket: string,
+    accepted: RunEffects['accepted'],
+): Promise<void> {
+    await savePendingRun({ id: job.id, job, ticket })
+    accepted(ticket)
 }
 
 /**
@@ -244,14 +255,13 @@ export async function launchRun(
             wanted: effects.wanted,
             accepted: (ticket) => {
                 taken = true
-                quietly(savePendingRun({ id: job.id, job, ticket }))
-                effects.accepted(ticket)
+                quietly(keepTicket(job, ticket, effects.accepted))
             },
         })
-        const { failures, outcome, persisted } = result
+        const { failures, outcome, persisted, records } = result
 
         if (persisted) {
-            effects.onPersisted()
+            effects.onPersisted(records)
         }
 
         // Last, so a crash in between finds the clip again rather than losing it.
