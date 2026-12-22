@@ -1,7 +1,14 @@
 import { httpFetch } from '../../lib/http'
 import { AccessError, GenerationError, nothingToFollowError, offlineError } from './errors'
 import type { EngineRequest } from './request'
-import { awaitJob, encodeBase64, fetchBinary, readJson, submitOrResume } from './shared'
+import {
+    awaitJob,
+    downloadAll,
+    encodeBase64,
+    fetchBinary,
+    readJson,
+    submitOrResume,
+} from './shared'
 
 /**
  * The Kling open platform (international endpoint), spanning two API
@@ -232,7 +239,7 @@ export async function generateKlingLegacyImages(request: EngineRequest): Promise
         throw new GenerationError('Kling finished the run but returned no images.')
     }
 
-    return Promise.all(urls.map((url) => fetchBinary('Kling', url, 'image/png')))
+    return downloadAll(request, 'Kling', urls, 'image/png')
 }
 
 /** Shared with the Kling 3.0-and-newer module, which speaks API 2.0 with the same key. */

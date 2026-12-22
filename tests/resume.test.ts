@@ -137,10 +137,12 @@ test('running out of patience and a failed download both keep the ticket', async
     vi.mocked(httpFetch)
         .mockReset()
         .mockResolvedValueOnce(Response.json({ status: 'done', video: { url: CLIP } }))
-        .mockResolvedValueOnce(new Response(null, { status: 502 }))
-    await expect(
+        .mockResolvedValue(new Response(null, { status: 502 }))
+    const downloading = expect(
         runGeneration(modelRequest('grok-imagine-video-1-5', { ticket: 'a' })),
     ).rejects.toBeInstanceOf(LostTouchError)
+    await vi.advanceTimersByTimeAsync(10_000)
+    await downloading
 })
 
 /** How each maker refuses a key, or the account behind it, when it is asked about a job. */

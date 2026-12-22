@@ -8,7 +8,7 @@ import {
     unwrapKling,
 } from './kling'
 import type { EngineRequest } from './request'
-import { awaitJob, encodeBase64, fetchBinary, submitOrResume } from './shared'
+import { awaitJob, downloadAll, encodeBase64, fetchBinary, submitOrResume } from './shared'
 
 /**
  * Kling 3.0, 4.0 and 4.5 Preview on the API 2.0 surface, split from the legacy module
@@ -246,7 +246,7 @@ async function generateKlingFourImages(request: EngineRequest): Promise<Blob[]> 
         throw new GenerationError('Kling finished the run but returned no images.')
     }
 
-    return Promise.all(urls.map((url) => fetchBinary('Kling', url, 'image/png')))
+    return downloadAll(request, 'Kling', urls, 'image/png')
 }
 
 async function generateKlingThreeVideo(request: EngineRequest): Promise<Blob[]> {

@@ -96,19 +96,19 @@ export async function submitOrResume(
 }
 
 /**
- * Runs one independent attempt per requested output and keeps whatever lands.
+ * Waits for every image of a run and keeps whatever lands.
  *
  * A run of four where one call fails is still three pictures the user asked
  * for, so a lone failure is reported back through the request instead of
- * throwing the other three away with it. Every attempt failing is an ordinary
+ * throwing the other three away with it. Every one failing is an ordinary
  * failure, told in the first reason, unless one got lost halfway: that one may
  * have been made and charged for all the same.
  */
-export async function fanOut(
+async function keepLanded(
     request: EngineRequest,
-    attempt: () => Promise<Blob>,
+    images: readonly Promise<Blob>[],
 ): Promise<Blob[]> {
-    const settled = await Promise.allSettled(Array.from({ length: request.count }, () => attempt()))
+    const settled = await Promise.allSettled(images)
 
     const blobs = settled
         .filter((result) => result.status === 'fulfilled')
@@ -133,6 +133,27 @@ export async function fanOut(
     return blobs
 }
 
+/** Runs one independent attempt per requested image, for makers that make one per call. */
+export function fanOut(request: EngineRequest, attempt: () => Promise<Blob>): Promise<Blob[]> {
+    return keepLanded(
+        request,
+        Array.from({ length: request.count }, () => attempt()),
+    )
+}
+
+/** Downloads every image of a run that a maker made in one call. */
+export function downloadAll(
+    request: EngineRequest,
+    providerName: string,
+    urls: readonly string[],
+    fallbackType: string,
+): Promise<Blob[]> {
+    return keepLanded(
+        request,
+        urls.map((url) => fetchBinary(providerName, url, fallbackType)),
+    )
+}
+
 export function decodeBase64Blob(b64: string, mimeType: string): Blob {
     const bytes = Uint8Array.from(atob(b64), (character) => character.codePointAt(0) ?? 0)
 
@@ -154,10 +175,13 @@ export async function encodeBase64(file: File): Promise<string> {
     return btoa(binary)
 }
 
+const DOWNLOAD_TRIES = 3
+
 /**
  * Downloads a finished asset. Providers hand results back as short-lived URLs
- * more often than as bytes. `fallbackType` names the blob's type when the
- * server does not.
+ * more often than as bytes. The file is paid for and stays there for a while, so
+ * a moment without an answer is worth another try. `fallbackType` names the
+ * blob's type when the server does not.
  */
 export async function fetchBinary(
     providerName: string,
@@ -165,23 +189,30 @@ export async function fetchBinary(
     fallbackType: string,
     headers?: Readonly<Record<string, string>>,
 ): Promise<Blob> {
-    const response = await httpFetch(url, headers === undefined ? {} : { headers }).catch(
-        () => null,
-    )
     const reason = `Umber could not download the finished result from ${providerName}.`
 
+    for (let tried = 0; tried < DOWNLOAD_TRIES; tried += 1) {
+        if (tried > 0) {
+            await wait(2000)
+        }
+
+        const response = await httpFetch(url, headers === undefined ? {} : { headers }).catch(
+            () => null,
+        )
+
+        if (response?.ok === true) {
+            const blob = await response.blob()
+
+            return blob.type === '' ? new Blob([blob], { type: fallbackType }) : blob
+        }
+
+        if (response !== null && !isPassing(response.status)) {
+            throw new GenerationError(reason)
+        }
+    }
+
     // The file is still over there, so this counts as losing touch.
-    if (response === null || isPassing(response.status)) {
-        throw new LostTouchError(reason)
-    }
-
-    if (!response.ok) {
-        throw new GenerationError(reason)
-    }
-
-    const blob = await response.blob()
-
-    return blob.type === '' ? new Blob([blob], { type: fallbackType }) : blob
+    throw new LostTouchError(reason)
 }
 
 /** Reads a JSON body without trusting it to be one. */
