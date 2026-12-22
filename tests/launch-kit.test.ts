@@ -23,6 +23,7 @@ import { sceneOffer, sceneSettings } from '../packages/ui/src/features/launch-ki
 const PHONE = { width: 1320, height: 2868 }
 const TABLET = { width: 2064, height: 2752 }
 const DESKTOP = { width: 2880, height: 1800 }
+const DUO = { width: 1398, height: 2034 }
 
 const image: ImageBitmap = { width: 1, height: 1, close: vi.fn<() => void>() }
 
@@ -43,10 +44,6 @@ describe('the export', () => {
         expect(sizesOf([PHONE, PHONE])).toEqual({
             'app-store/iphone-6.9/01': '1320x2868',
             'app-store/iphone-6.9/02': '1320x2868',
-            'app-store/iphone-duo-outside/01': '1398x2034',
-            'app-store/iphone-duo-outside/02': '1398x2034',
-            'app-store/iphone-duo-inside/01': '2007x2853',
-            'app-store/iphone-duo-inside/02': '2007x2853',
             'google-play/feature-graphic': '1024x500',
             'google-play/phone/01': '1080x1920',
             'google-play/phone/02': '1080x1920',
@@ -58,12 +55,15 @@ describe('the export', () => {
         })
     })
 
-    test('makes iPad and Mac pictures only of screenshots that came from one', () => {
-        const paths = Object.keys(sizesOf([TABLET, DESKTOP]))
+    test('sends a screenshot only to the App Store folders of what it was taken on', () => {
+        const paths = Object.keys(sizesOf([TABLET, DESKTOP, DUO]))
 
-        expect(paths).toContain('app-store/ipad-13/01')
-        expect(paths).toContain('app-store/mac/01')
-        expect(paths.some((path) => path.includes('iphone'))).toBe(false)
+        expect(paths.filter((path) => path.startsWith('app-store/'))).toEqual([
+            'app-store/ipad-13/01',
+            'app-store/mac/01',
+            'app-store/iphone-duo-outside/01',
+            'app-store/iphone-duo-inside/01',
+        ])
     })
 
     test('turns with a phone that lies on its side', () => {
