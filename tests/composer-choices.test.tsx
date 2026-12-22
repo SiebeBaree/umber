@@ -148,6 +148,8 @@ test("an edit starts on the picture's shape, or on the nearest its model makes",
     // A clip is 16:9 or 9:16 on this one.
     act(() => odd.now().setMode('video'))
     expect(shape(odd)).toBe('9:16')
+    use(odd, 'grok-imagine-video-1-5')
+    expect(shape(odd)).toBe('3:4')
 
     // Whoever asks for the picture's own shape keeps it, and hears why when it cannot be sent.
     act(() => gone.now().choices.update({ aspectRatio: 'first-image' }))
