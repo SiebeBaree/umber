@@ -9,15 +9,8 @@ import type { Creations } from './use-creations'
 
 /** Everything the masonry can hold: a stored creation, or a run in flight. */
 export type GalleryEntry =
-    | (MasonryItem & { readonly kind: 'creation'; readonly image: Creation })
+    | Creation
     | (MasonryItem & { readonly kind: 'pending'; readonly providerId: string })
-
-export type CreationEntry = Extract<GalleryEntry, { kind: 'creation' }>
-
-/** The narrowing the page's helpers all need: is this a stored creation? */
-export function isCreation(entry: GalleryEntry): entry is CreationEntry {
-    return entry.kind === 'creation'
-}
 
 /** One skeleton per expected file, exactly where the results will land. */
 function pendingEntries(jobs: readonly GenerationJob[]): readonly GalleryEntry[] {
@@ -35,15 +28,6 @@ function pendingEntries(jobs: readonly GenerationJob[]): readonly GalleryEntry[]
                 })),
             )
     )
-}
-
-function creationEntries(creations: readonly Creation[]): readonly GalleryEntry[] {
-    return creations.map((image) => ({
-        kind: 'creation',
-        id: image.id,
-        ratio: image.ratio,
-        image,
-    }))
 }
 
 const NO_CREATIONS: Creations = { kept: [], deleted: [] }
@@ -86,12 +70,8 @@ export function useGalleryEntries(): GalleryEntries {
     const entries = useMemo(
         () =>
             searching
-                ? creationEntries(
-                      (inTrash ? deleted : kept).filter((creation) =>
-                          matchesSearch(creation, query),
-                      ),
-                  )
-                : [...pendingEntries(jobs), ...creationEntries(kept)],
+                ? (inTrash ? deleted : kept).filter((creation) => matchesSearch(creation, query))
+                : [...pendingEntries(jobs), ...kept],
         [deleted, inTrash, jobs, kept, query, searching],
     )
 

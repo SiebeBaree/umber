@@ -1,6 +1,9 @@
 import { costLabel } from './cost-label'
 import type { Creation } from './records'
 
+/** One for the whole wall: making a formatter takes longer than using it a hundred times. */
+const DAY = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' })
+
 /** What it cost, how long it took and when it was made. */
 function facts(image: Creation): string {
     const { createdAt, generationMs } = image
@@ -8,7 +11,7 @@ function facts(image: Creation): string {
     return [
         costLabel(image),
         generationMs === undefined ? null : `${(generationMs / 1000).toFixed(1)}s`,
-        new Date(createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+        DAY.format(createdAt),
     ]
         .filter((fact) => fact !== null)
         .join('  ·  ')

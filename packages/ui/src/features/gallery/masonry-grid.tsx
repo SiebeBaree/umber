@@ -35,17 +35,18 @@ interface StaggeredTileProps {
     readonly seenIds: Set<string>
     readonly reducedMotion: boolean
     readonly actions: TileActions
-    readonly selectedIds: ReadonlySet<string>
+    readonly selected: boolean
     readonly selectionActive: boolean
 }
 
-function StaggeredTile({
+/** Memoised, so a change to one picture is a change to one tile. */
+const StaggeredTile = memo(function StaggeredTile({
     actions,
     entry,
     index,
     reducedMotion,
     seenIds,
-    selectedIds,
+    selected,
     selectionActive,
 }: StaggeredTileProps) {
     // Decided once, at mount, via the lazy initialiser (the sanctioned way to
@@ -70,19 +71,19 @@ function StaggeredTile({
     // which is also the clearest confirmation that the click landed.
     return (
         <motion.div animate={SETTLED} initial={initial} transition={transition}>
-            {entry.kind === 'creation' ? (
+            {entry.kind === 'pending' ? (
+                <RenderingTile providerId={entry.providerId} ratio={entry.ratio} />
+            ) : (
                 <GalleryTile
                     actions={actions}
-                    image={entry.image}
-                    selected={selectedIds.has(entry.id)}
+                    image={entry}
+                    selected={selected}
                     selectionActive={selectionActive}
                 />
-            ) : (
-                <RenderingTile providerId={entry.providerId} ratio={entry.ratio} />
             )}
         </motion.div>
     )
-}
+})
 
 export interface MasonryProps {
     readonly entries: readonly GalleryEntry[]
@@ -130,7 +131,7 @@ export const Masonry = memo(function Masonry({
                             key={item.id}
                             reducedMotion={reducedMotion}
                             seenIds={seenIds}
-                            selectedIds={selectedIds}
+                            selected={selectedIds.has(item.id)}
                             selectionActive={selectionActive}
                         />
                     ))}

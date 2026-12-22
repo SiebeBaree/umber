@@ -3,7 +3,7 @@ import { useCallback, useMemo } from 'react'
 import { useMarquee, type Marquee } from './marquee'
 import type { Creation } from './records'
 import type { SelectRequest } from './tile-controls'
-import { isCreation, type GalleryEntry } from './use-gallery-entries'
+import type { GalleryEntry } from './use-gallery-entries'
 import { useSelection, type Selection } from './use-selection'
 
 export interface GallerySelection {
@@ -20,10 +20,7 @@ export interface GallerySelection {
  * bound to the creations hanging on the wall. */
 export function useGallerySelection(entries: readonly GalleryEntry[]): GallerySelection {
     // The wall in display order, which is what a Shift sweep runs along.
-    const creations = useMemo(
-        () => entries.filter((entry) => isCreation(entry)).map(({ image }) => image),
-        [entries],
-    )
+    const creations = useMemo(() => entries.filter((entry) => entry.kind !== 'pending'), [entries])
     const selection = useSelection(useMemo(() => creations.map(({ id }) => id), [creations]))
     const marquee = useMarquee(selection.selectedIds, selection.replace)
     const { extend, selectedIds, toggle } = selection

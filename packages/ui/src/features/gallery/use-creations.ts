@@ -21,25 +21,31 @@ function withFirstVersions(records: readonly CreationRecord[]): readonly Creatio
 }
 
 /**
- * One object URL per file for as long as it is stored. A picture that was already
- * on screen keeps its pixels through a reload, and a wall of a thousand costs its
- * URLs once.
+ * The creations on show, each with one object URL for as long as it is stored. One
+ * that did not change comes out of a reload as the very same object, so a heart on
+ * one picture never redraws the thousand around it.
  */
-function heldUrls() {
-    const urls = new Map<string, string>()
+function heldCreations() {
+    const held = new Map<string, Creation>()
 
     const releaseExcept = (stored: ReadonlySet<string>) => {
-        for (const [id, url] of urls) {
+        for (const [id, { url }] of held) {
             if (!stored.has(id)) {
                 URL.revokeObjectURL(url)
-                urls.delete(id)
+                held.delete(id)
             }
         }
     }
 
     const show = (record: CreationRecord): Creation => {
-        const creation = toCreation(record, urls.get(record.id))
-        urls.set(record.id, creation.url)
+        const before = held.get(record.id)
+        const creation = toCreation(record, before?.url)
+
+        if (before !== undefined && JSON.stringify(before) === JSON.stringify(creation)) {
+            return before
+        }
+
+        held.set(record.id, creation)
 
         return creation
     }
@@ -55,7 +61,7 @@ export function useCreations(): Creations | null {
     const [creations, setCreations] = useState<Creations | null>(null)
 
     useEffect(() => {
-        const urls = heldUrls()
+        const held = heldCreations()
         let latest = 0
 
         const load = async () => {
@@ -65,10 +71,10 @@ export function useCreations(): Creations | null {
 
             // A newer read is on its way, or nobody is listening any more.
             if (turn === latest) {
-                urls.releaseExcept(new Set([...kept, ...deleted].map(({ id }) => id)))
+                held.releaseExcept(new Set([...kept, ...deleted].map(({ id }) => id)))
                 setCreations({
-                    kept: withFirstVersions(kept).map((record) => urls.show(record)),
-                    deleted: deleted.map((record) => urls.show(record)),
+                    kept: withFirstVersions(kept).map((record) => held.show(record)),
+                    deleted: deleted.map((record) => held.show(record)),
                 })
             }
         }
@@ -86,7 +92,7 @@ export function useCreations(): Creations | null {
         return () => {
             stop()
             latest = 0
-            urls.releaseExcept(new Set())
+            held.releaseExcept(new Set())
         }
     }, [])
 
