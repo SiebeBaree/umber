@@ -28,6 +28,7 @@ class Updates {
 
     private fail = (error: unknown): void => {
         console.warn('Umber update failed', error)
+        if (this.status.state === 'installing') quitGuard.stayed()
         const message =
             this.status.state === 'installing'
                 ? 'The update could not be installed. Try again.'

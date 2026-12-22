@@ -62,7 +62,7 @@ test('a run started after a yes is asked about again', async () => {
     await vi.waitFor(() => {
         expect(leave).toHaveBeenCalledOnce()
     })
-    // An update that failed to install, say, and then more work.
+    // An agent can start one while Umber is still leaving.
     quitGuard.report(2)
     expect(quitGuard.holds).toBe(true)
 })
