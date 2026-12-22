@@ -141,6 +141,16 @@ describe('a device that hangs over the edge', () => {
             expect(devices.map(({ board }) => board)).toEqual([1])
         }
     })
+
+    test('stands only with upright ones on a wide board', () => {
+        const upright = { width: 1320, height: 2868, headline: 'Tideline' }
+        const lying = { width: 2868, height: 1320, headline: '' }
+        const boards = [upright, lying, upright, upright, upright]
+        const size = { width: 1200, height: 630 }
+        const { devices } = layoutBoard('bold', { boards, index: 0, size, measure })
+
+        expect(devices.map(({ board }) => board)).toEqual([0, 2, 3])
+    })
 })
 
 test('a screenshot gets the frame of what it was taken on', () => {

@@ -109,7 +109,12 @@ function beside({ boards, index, measure, size }: LayoutInput, shot: BoardConten
     const { height, width } = size
     const outer = Math.min(width * 0.32, (height * 1.2) / outerRatio(shot))
     const first = shot.headline === '' ? 0.36 : 0.7
-    const following = [...boards.slice(index), ...boards.slice(0, index)].slice(0, IN_A_ROW)
+    // One that lies would be tiny at this width.
+    const upright = boards.flatMap((next, board) => (isLandscape(next) ? [] : [{ board, next }]))
+    const following = [
+        ...upright.filter(({ board }) => board >= index),
+        ...upright.filter(({ board }) => board < index),
+    ].slice(0, IN_A_ROW)
 
     return {
         size,
@@ -125,9 +130,9 @@ function beside({ boards, index, measure, size }: LayoutInput, shot: BoardConten
             },
             measure,
         ),
-        devices: following.map((next, step) =>
+        devices: following.map(({ board, next }, step) =>
             leaning(
-                (index + step) % boards.length,
+                board,
                 next,
                 {
                     centre: width * first + step * outer * 1.14,
