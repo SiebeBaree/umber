@@ -6,6 +6,7 @@ import { GenerationProvider } from './features/generate/generation-context'
 import { HostProvider, type Host } from './features/host/host-context'
 import { KeysProvider } from './features/keys/keys-context'
 import type { KeyVault } from './features/keys/vault'
+import { LaunchKitProvider } from './features/launch-kit/kit-context'
 import type { McpBridge } from './features/mcp/contract'
 import { McpProvider } from './features/mcp/mcp-context'
 import { NotificationsProvider } from './features/notifications/notifications-context'
@@ -21,9 +22,9 @@ const NO_HOST: Host = {}
  *
  * Nesting is the point of this file, so it is worth stating: the host comes first
  * because anything may ask it for something, keys come next because a run needs one, notifications wrap generation because a run that
- * fails has nowhere else to say so, Templates sits inside generation because
- * its photos render there, and updates sit innermost because nothing else
- * depends on them.
+ * fails has nowhere else to say so, Templates and the launch kit sit inside
+ * generation because their pictures render there, and updates sit innermost
+ * because nothing else depends on them.
  */
 export function AppProviders({
     children,
@@ -46,11 +47,13 @@ export function AppProviders({
                         <GenerationProvider>
                             <DraftProvider>
                                 <TemplatesProvider>
-                                    <McpProvider bridge={mcp}>
-                                        <UpdatesProvider checker={updates}>
-                                            {children}
-                                        </UpdatesProvider>
-                                    </McpProvider>
+                                    <LaunchKitProvider>
+                                        <McpProvider bridge={mcp}>
+                                            <UpdatesProvider checker={updates}>
+                                                {children}
+                                            </UpdatesProvider>
+                                        </McpProvider>
+                                    </LaunchKitProvider>
                                 </TemplatesProvider>
                             </DraftProvider>
                         </GenerationProvider>
