@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useMemo, type MouseEvent } from 'react'
 
 import { cn } from '../../lib/cn'
 import { BoardCanvas } from './board-canvas'
@@ -55,9 +55,15 @@ function DirectionButton({ direction }: { readonly direction: Direction }) {
         return { sheets: shown.slice(0, isWide ? 1 : 2), wide: isWide }
     }, [preview])
 
-    const pick = useCallback(() => {
-        change((current) => chosen(current, direction))
-    }, [change, direction])
+    const pick = useCallback(
+        (event: MouseEvent) => {
+            // The second click of a double click on Make lands here, before the looks are seen.
+            if (event.detail <= 1) {
+                change((current) => chosen(current, direction))
+            }
+        },
+        [change, direction],
+    )
 
     return (
         <button

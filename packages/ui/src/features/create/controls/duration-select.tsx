@@ -92,7 +92,7 @@ function DurationPopover(props: DurationSliderProps & { readonly value: number }
     )
 }
 
-export interface DurationSelectProps {
+interface DurationSelectProps {
     readonly rule: DurationRule
     readonly value: number
     readonly onValueChange: (seconds: number) => void

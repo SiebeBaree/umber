@@ -16,7 +16,7 @@ Packaged copies check for stable releases ten seconds after launch and every six
 
 `electron-updater` downloads updates in the background using the release manifests. On macOS, Squirrel verifies and stages the signed ZIP before Umber offers to restart. Windows uses NSIS and Linux uses AppImage. The native prompt offers **Restart now** or **Later**. Later keeps the app running and the update installs on normal quit. Settings shows download progress, a retry action after errors and a restart action once ready.
 
-The first release containing this updater still needs to be installed manually by users on older versions. Subsequent releases can update in place. Keep the macOS signing identity consistent across releases.
+Umber 0.2.0 and older have no updater, so people on those versions install the next one by hand. Keep the macOS signing identity consistent across releases.
 
 Two things the release job depends on and that are easy to break:
 

@@ -39,7 +39,7 @@ function CountBubble({ value }: { readonly value: number }) {
     )
 }
 
-export interface OutputCountStepperProps {
+interface OutputCountStepperProps {
     readonly value: number
     readonly max: number
     readonly min?: number | undefined

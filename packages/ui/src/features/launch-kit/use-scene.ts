@@ -1,5 +1,14 @@
-import { useCallback, useMemo, useState, type Dispatch, type SetStateAction } from 'react'
+import {
+    useCallback,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+    useState,
+    type Dispatch,
+    type SetStateAction,
+} from 'react'
 
+import type { ImageModel } from '../create/catalog'
 import { estimateCost } from '../create/pricing'
 import { useGeneration } from '../generate/generation-context'
 import { useKeys } from '../keys/keys-context'
@@ -10,8 +19,9 @@ import { readPicture } from './read-picture'
 import { sceneOffer, scenePrompt, sceneSettings } from './scene'
 
 export interface SceneApi {
-    /** Undefined while no connected key sells a model for it. Null when its price is unknown. */
-    readonly price: number | null | undefined
+    readonly model: ImageModel
+    /** Null when it is unknown. */
+    readonly price: number | null
     readonly making: boolean
     readonly make: (idea: string) => Promise<void>
 }
@@ -41,15 +51,22 @@ export function useScene(kit: Kit, setKit: Dispatch<SetStateAction<Kit>>): Scene
     const [making, setMaking] = useState(false)
 
     const offer = useMemo(() => sceneOffer(connectedProviders), [connectedProviders])
-    const settings = useMemo(
-        () => (offer === undefined ? undefined : sceneSettings(offer.model)),
-        [offer],
-    )
+    const { model } = offer
+    const latest = useRef({ kit, offer })
+
+    // Before any ordinary effect, because connecting a key makes the scene that
+    // was waiting for it from one, and that run has to see the new key.
+    useLayoutEffect(() => {
+        latest.current = { kit, offer }
+    }, [kit, offer])
 
     const show = useShowScene(setKit)
     const make = useCallback(
         async (idea: string) => {
-            if (offer === undefined || settings === undefined || making) {
+            const { kit: shown, offer: seller } = latest.current
+
+            // The key that was added sells another model, at another price.
+            if (seller.model.id !== model.id) {
                 return
             }
 
@@ -57,10 +74,10 @@ export function useScene(kit: Kit, setKit: Dispatch<SetStateAction<Kit>>): Scene
 
             // A run that fails has already said so by the time it answers here.
             const result = await start({
-                ...offer,
+                ...seller,
                 origin: 'templates',
-                prompt: scenePrompt(idea, lookOf(kit), kit.direction),
-                settings,
+                prompt: scenePrompt(idea, lookOf(shown), shown.direction),
+                settings: sceneSettings(seller.model),
                 references: [],
             })
             const [record] = 'error' in result ? [] : result.records
@@ -71,13 +88,10 @@ export function useScene(kit: Kit, setKit: Dispatch<SetStateAction<Kit>>): Scene
 
             setMaking(false)
         },
-        [kit, making, offer, settings, show, start],
+        [model.id, show, start],
     )
 
-    const price =
-        offer === undefined || settings === undefined
-            ? undefined
-            : estimateCost(offer.model, settings)
+    const price = useMemo(() => estimateCost(model, sceneSettings(model)), [model])
 
-    return useMemo(() => ({ price, making, make }), [price, making, make])
+    return useMemo(() => ({ model, price, making, make }), [model, price, making, make])
 }

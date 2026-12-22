@@ -5,7 +5,7 @@ import { cn } from '../../../lib/cn'
 import type { AspectRatio } from '../catalog'
 import { AspectRatioIcon } from './aspect-ratio-icon'
 
-export interface LockedPillProps {
+interface LockedPillProps {
     readonly icon?: LucideIcon | undefined
     /** Draws the ratio to scale instead of an icon, matching the live picker. */
     readonly ratio?: AspectRatio | undefined

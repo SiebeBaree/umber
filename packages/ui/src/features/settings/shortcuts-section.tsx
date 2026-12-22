@@ -26,7 +26,7 @@ const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
             ['Choose a model', '⌘P'],
             ['Compare models', '⌘ click'],
             ['Switch image and video', '⇧⌘M'],
-            ['Clear finished runs', '⇧⌘⌫'],
+            ['Clear finished', '⇧⌘⌫'],
         ],
     },
     {

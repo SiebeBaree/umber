@@ -19,7 +19,7 @@ import { useScene, type SceneApi } from './use-scene'
  * The launch kit of this session, held above the router so it is still there
  * after a look at the gallery. It is never written to disk.
  */
-export interface LaunchKitApi {
+interface LaunchKitApi {
     readonly kit: Kit
     /** Applies one of the changes in `kit.ts`. */
     readonly change: Dispatch<SetStateAction<Kit>>

@@ -11,7 +11,7 @@ const PATIENCE = 5 * 60_000
 export type Verdict = 'yes' | 'no' | 'silence'
 
 /** One job as the question describes it. */
-export interface Ask {
+interface Ask {
     readonly id: string
     readonly agent: string
     readonly cost: number | null
@@ -24,7 +24,7 @@ interface Waiting extends Ask {
     readonly decide: (verdict: Verdict) => void
 }
 
-export interface ApprovalsOptions {
+interface ApprovalsOptions {
     readonly ledger: SpendLedger
     readonly settings: () => McpSettings
     /** Called whenever the question on screen should be a different one. */

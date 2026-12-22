@@ -34,7 +34,9 @@ function isTypingTarget(target: EventTarget | null): boolean {
 /**
  * Whether this key press is the shortcut. Every modifier is checked in both
  * directions, so ⌘1 does not also answer to ⌥⌘1, and a held key repeats
- * nothing — a shortcut is one action per press.
+ * nothing: a shortcut is one action per press. Only `/` answers with Shift as
+ * well, because that is how most European keyboards type it. A digit also
+ * answers by its place on the keyboard: on a French one that key types `&`.
  */
 export function matchesShortcut(event: KeyboardEvent, shortcut: Shortcut): boolean {
     if (event.repeat || event.altKey) {
@@ -45,11 +47,14 @@ export function matchesShortcut(event: KeyboardEvent, shortcut: Shortcut): boole
         return false
     }
 
-    if (event.shiftKey !== (shortcut.shift === true)) {
+    if (shortcut.key !== '/' && event.shiftKey !== (shortcut.shift === true)) {
         return false
     }
 
-    if (event.key.toLowerCase() !== shortcut.key.toLowerCase()) {
+    if (
+        event.key.toLowerCase() !== shortcut.key.toLowerCase() &&
+        event.code !== `Digit${shortcut.key}`
+    ) {
         return false
     }
 

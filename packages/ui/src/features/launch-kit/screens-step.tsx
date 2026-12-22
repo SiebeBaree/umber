@@ -114,7 +114,8 @@ export function ScreensStep({ onPick }: { readonly onPick: () => void }) {
                 </h1>
             </div>
             <KitForm onPick={onPick} />
-            <div aria-hidden className="flex-1 pb-22" />
+            {/* Puts the bar where the other templates have theirs. */}
+            <div aria-hidden className="flex-1 pb-33" />
         </div>
     )
 }

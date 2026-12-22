@@ -24,7 +24,7 @@ import type { AssetSlot } from './use-composer-assets'
  * takes no files listens for neither, and a composer behind a dialog leaves
  * them to the one in front.
  */
-export interface AssetDropzone {
+interface AssetDropzone {
     /** True while files are being dragged over the window. */
     readonly dragging: boolean
     readonly slot: AssetSlot | null
@@ -198,7 +198,7 @@ const DROP_LABELS: Readonly<Record<AssetSlot, string>> = {
     end: 'Drop an image for the end frame',
 }
 
-export interface AssetDropOverlayProps {
+interface AssetDropOverlayProps {
     readonly dropzone: AssetDropzone
 }
 

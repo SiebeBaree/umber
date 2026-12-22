@@ -1,6 +1,6 @@
 import { mediaExtension } from '../../lib/media'
 import type { PixelSize } from '../create/catalog'
-import { zipStored, type ZipFile } from '../gallery/zip'
+import type { ZipFile } from '../gallery/zip'
 import type { Shot } from './template-set'
 
 /**
@@ -85,21 +85,4 @@ export function originalFiles(shots: readonly Shot[]): readonly ZipFile[] {
                   },
               ],
     )
-}
-
-/** Long enough for the shell to have taken the archive off the URL. */
-const REVOKE_AFTER_MS = 60_000
-
-export async function saveZip(name: string, files: readonly ZipFile[]): Promise<void> {
-    const url = URL.createObjectURL(await zipStored(files, new Date()))
-    const anchor = document.createElement('a')
-
-    anchor.href = url
-    anchor.download = name
-    document.body.append(anchor)
-    anchor.click()
-    anchor.remove()
-    setTimeout(() => {
-        URL.revokeObjectURL(url)
-    }, REVOKE_AFTER_MS)
 }

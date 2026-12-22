@@ -60,7 +60,7 @@ function toGenerationError(response: Response): GenerationError {
 }
 
 /** A run Black Forest Labs has taken: where to ask about it, and its price in credits. */
-export interface BflJob {
+interface BflJob {
     /** Tied to the region that took the run, so it is used as it came. */
     readonly pollingUrl: string
     readonly credits?: number | null | undefined

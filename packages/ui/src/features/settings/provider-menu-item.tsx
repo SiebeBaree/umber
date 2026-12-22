@@ -4,7 +4,7 @@ import { DropdownMenuItem } from '../../components/ui/dropdown-menu'
 import { ProviderMark } from '../create/catalog/provider-mark'
 import type { KeyProvider } from './key-providers'
 
-export interface ProviderMenuItemProps {
+interface ProviderMenuItemProps {
     readonly provider: KeyProvider
     readonly onSelect: (provider: KeyProvider) => void
 }

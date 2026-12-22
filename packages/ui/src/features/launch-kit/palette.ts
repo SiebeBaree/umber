@@ -118,7 +118,7 @@ const WHITE: Colour = { l: 1, c: 0, h: 0 }
 const BRIGHT = 0.7
 
 /** White where white reads at headline size, otherwise a dark shade of the same hue. */
-export function withInk(background: Colour): Look {
+function withInk(background: Colour): Look {
     const dark: Colour = { l: 0.26, c: Math.min(background.c * 2, 0.06), h: background.h }
 
     return { background, ink: background.l < BRIGHT ? WHITE : dark }

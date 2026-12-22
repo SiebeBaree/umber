@@ -13,7 +13,7 @@ export type Platform = (typeof PLATFORMS)[number]
 /** What a photo is for within a set, which is what recipes count. */
 export type Slot = 'face' | 'full-body' | 'hobby' | 'social' | 'travel' | 'everyday'
 
-export interface PlatformRecipe {
+interface PlatformRecipe {
     readonly id: Platform
     readonly name: string
     readonly ratio: AspectRatio

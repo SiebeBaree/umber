@@ -200,7 +200,7 @@ function ControlBar({ player }: { readonly player: PlayerState }) {
     )
 }
 
-export interface VideoPlayerProps {
+interface VideoPlayerProps {
     /** An object URL over the stored clip; owned by whoever opened this. */
     readonly src: string
     /** The clip's accessible name — in Umber, its prompt. */

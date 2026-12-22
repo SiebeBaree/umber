@@ -3,7 +3,8 @@ import { useCallback, useEffect, useId, useState, type ChangeEvent } from 'react
 import { Button } from '../../components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../../components/ui/dialog'
 import { TextInput } from '../../components/ui/text-input'
-import { countCreations } from '../gallery/creations-db'
+import { useCreationCount } from '../gallery/gallery-context'
+import { useHost } from '../host/host-context'
 import { useKeys } from '../keys/keys-context'
 import { useEraseEverything } from './erase-everything'
 
@@ -20,7 +21,7 @@ import { useEraseEverything } from './erase-everything'
 const CONFIRM_WORD = 'ERASE'
 
 interface CountsProps {
-    /** Null while the store is still being counted. */
+    /** Null until the gallery is read. */
     readonly creations: number | null
     readonly keys: number
 }
@@ -34,50 +35,21 @@ function CountRow({ children, label }: { readonly label: string; readonly childr
     )
 }
 
-/** What goes, itemised. */
+/** What goes, itemised. Only the desktop app has copies in a folder. */
 function Counts({ creations, keys }: CountsProps) {
+    const { library } = useHost()
+
     return (
         <ul className="mt-4 divide-y divide-ink/[0.06] rounded-2xl bg-ink/[0.03] px-4 text-[13px]">
             <CountRow label="Creations">{creations === null ? '…' : String(creations)}</CountRow>
+            {library === undefined ? null : (
+                <CountRow label="Copies in your folder">To the system trash</CountRow>
+            )}
             <CountRow label="Keys">{String(keys)}</CountRow>
             <CountRow label="Composer settings">Reset</CountRow>
             <CountRow label="Your name">Cleared</CountRow>
         </ul>
     )
-}
-
-/** The stored count, recounted each time the question is asked. */
-function useCreationCount(open: boolean): number | null {
-    const [count, setCount] = useState<number | null>(null)
-
-    useEffect(() => {
-        if (!open) {
-            return
-        }
-
-        let cancelled = false
-
-        const load = async () => {
-            try {
-                const counted = await countCreations()
-
-                if (!cancelled) {
-                    setCount(counted)
-                }
-            } catch {
-                // An unreadable store has nothing to promise about; the row
-                // keeps waiting rather than claiming a number it does not have.
-            }
-        }
-
-        void load()
-
-        return () => {
-            cancelled = true
-        }
-    }, [open])
-
-    return count
 }
 
 /** The typed word and the erase itself, reset each time the dialog opens. */
@@ -180,14 +152,14 @@ function EraseActions({
     )
 }
 
-export interface EraseDataDialogProps {
+interface EraseDataDialogProps {
     readonly open: boolean
     readonly onOpenChange: (open: boolean) => void
 }
 
 export function EraseDataDialog({ onOpenChange, open }: EraseDataDialogProps) {
     const keys = useKeys()
-    const creations = useCreationCount(open)
+    const creations = useCreationCount()
 
     const close = useCallback(() => {
         onOpenChange(false)
@@ -200,8 +172,7 @@ export function EraseDataDialog({ onOpenChange, open }: EraseDataDialogProps) {
             <DialogContent className="max-w-sm" showClose={false}>
                 <DialogTitle className="pe-0">Erase everything?</DialogTitle>
                 <DialogDescription>
-                    All of it lives on this device and nowhere else, so there is nothing to restore
-                    it from.
+                    Umber keeps no backup, so this cannot be undone.
                 </DialogDescription>
 
                 <Counts creations={creations} keys={keys.connections.length} />

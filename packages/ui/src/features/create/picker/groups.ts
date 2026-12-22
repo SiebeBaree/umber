@@ -27,7 +27,7 @@ export interface PickerRow {
     readonly job?: string | undefined
 }
 
-export interface PickerGroup {
+interface PickerGroup {
     /** Absent for search results, which are one list. */
     readonly title?: string
     readonly rows: readonly PickerRow[]

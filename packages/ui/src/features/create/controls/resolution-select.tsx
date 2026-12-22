@@ -11,7 +11,7 @@ import {
 } from '../../../components/ui/dropdown-menu'
 import { LockedPill } from './locked-pill'
 
-export interface ResolutionSelectProps {
+interface ResolutionSelectProps {
     readonly options: readonly string[]
     readonly value: string
     readonly onValueChange: (value: string) => void

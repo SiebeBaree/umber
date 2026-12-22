@@ -18,7 +18,7 @@ export interface ComposerAsset {
     readonly slot: AssetSlot
 }
 
-export interface AssetFit {
+interface AssetFit {
     readonly kept: readonly ComposerAsset[]
     readonly notice: string | null
 }
@@ -172,7 +172,7 @@ export function toAsset(file: File, slot: AssetSlot): ComposerAsset {
     }
 }
 
-export interface Placement {
+interface Placement {
     readonly next: readonly ComposerAsset[] | null
     readonly notice: string | null
 }

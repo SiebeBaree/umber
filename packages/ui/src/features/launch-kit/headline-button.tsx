@@ -4,7 +4,7 @@ import { Button } from '../../components/ui/button'
 import { headlineBox } from './headline-box'
 import type { PlacedText } from './layout-parts'
 
-export interface HeadlineButtonProps {
+interface HeadlineButtonProps {
     /** Null when the board has no headline yet. */
     readonly placed: PlacedText | null
     /** Pixels of the page per pixel of the finished picture. */

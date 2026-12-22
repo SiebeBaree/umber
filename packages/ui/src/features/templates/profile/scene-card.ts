@@ -30,7 +30,7 @@ export interface SceneCard {
     readonly prompt: string
 }
 
-export type Place =
+type Place =
     | 'balcony'
     | 'bar'
     | 'beach'
@@ -70,7 +70,7 @@ export type Place =
     | 'waterside'
     | 'workshop'
 
-export type Outfit =
+type Outfit =
     | 'apron'
     | 'blazer'
     | 'cardigan'
@@ -98,7 +98,7 @@ export type Outfit =
     | 'tshirt'
 
 /** What the body and the hands are doing, whichever of the two you notice first. */
-export type Pose =
+type Pose =
     | 'arm-out'
     | 'arms-folded'
     | 'at-a-table'
@@ -121,7 +121,7 @@ export type Pose =
     | 'standing'
     | 'walking'
 
-export type Light =
+type Light =
     | 'dusk'
     | 'flash'
     | 'indoor'
@@ -135,10 +135,10 @@ export type Light =
     | 'window'
 
 /** Head and shoulders, waist or knees up, head to toe, or small in the place. */
-export type Framing = 'close' | 'half' | 'full' | 'wide'
+type Framing = 'close' | 'half' | 'full' | 'wide'
 
 /** Who holds the camera, which decides the angle and how posed it looks. */
 export type ShotBy = 'friend' | 'self-timer' | 'selfie' | 'mirror'
 
 /** Where they look. Hidden is seen from behind, which a dating profile can't use. */
-export type Gaze = 'camera' | 'away' | 'hidden'
+type Gaze = 'camera' | 'away' | 'hidden'

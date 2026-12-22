@@ -3,7 +3,7 @@ import { useCallback, useRef, type ReactNode } from 'react'
 import { AssetDropOverlay, useAssetDropzone } from '../create/asset-dropzone'
 import { useAssetFilePicker } from '../create/asset-picker'
 import type { AssetCapabilities } from '../create/catalog'
-import { BackArrow } from './back-arrow'
+import { TopRow } from '../templates/top-row'
 import { BoardsStep } from './boards-step'
 import { DirectionsStep } from './directions-step'
 import { MAX_BOARDS, type Step } from './kit'
@@ -23,11 +23,27 @@ const SCREENSHOTS: AssetCapabilities = {
     types: ['image/png', 'image/jpeg', 'image/webp'],
 }
 
+/** One step back: from the boards to the looks, to the screenshots. The first step leads to Templates. */
+function useStepBack() {
+    const { change, kit } = useLaunchKit()
+
+    const back = useCallback(() => {
+        change((current) => ({
+            ...current,
+            step: current.step === 'boards' ? 'directions' : 'screens',
+        }))
+    }, [change])
+
+    return kit.step === 'screens' ? undefined : back
+}
+
 export function LaunchKitPage() {
     const { addPictures, kit } = useLaunchKit()
     const pageRef = useRef<HTMLDivElement>(null)
     const { input, open } = useAssetFilePicker(SCREENSHOTS, addPictures)
     const dropzone = useAssetDropzone(SCREENSHOTS, addPictures, pageRef)
+
+    const back = useStepBack()
 
     const pick = useCallback(() => {
         open('reference')
@@ -41,9 +57,7 @@ export function LaunchKitPage() {
 
     return (
         <div className="flex min-h-0 flex-1 flex-col" ref={pageRef}>
-            <div className="flex shrink-0 px-6 pb-2">
-                <BackArrow />
-            </div>
+            <TopRow onBack={back} />
             {steps[kit.step]}
             {input}
             <AssetDropOverlay dropzone={dropzone} />

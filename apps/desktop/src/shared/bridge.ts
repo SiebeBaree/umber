@@ -13,7 +13,7 @@ import type { UpdateChecker } from '@umber/ui/updates'
 /** The global the preload script exposes the bridge under. */
 export const BRIDGE_KEY = 'umber'
 
-export interface UmberVersions {
+interface UmberVersions {
     /** Umber's own version, as `apps/desktop/package.json` declares it. */
     readonly app: string
     readonly electron: string
@@ -38,7 +38,7 @@ export function readAppVersionArgument(argv: readonly string[]): string | null {
  * The host operating system, reduced to what the UI actually reacts to. macOS is
  * the only one that paints its window controls *over* the app's own chrome.
  */
-export type UmberOperatingSystem = 'macos' | 'windows' | 'linux'
+type UmberOperatingSystem = 'macos' | 'windows' | 'linux'
 
 /** A connected provider, as the vault reports it. Mirrors `@umber/ui`'s shape. */
 export interface VaultConnectionDto {
@@ -60,7 +60,7 @@ export interface VaultSaveDto {
  * renderer only ever sees credentials it explicitly asks for, right before a
  * generation call needs them.
  */
-export interface UmberVaultBridge {
+interface UmberVaultBridge {
     list(): Promise<readonly VaultConnectionDto[]>
     save(entry: VaultSaveDto): Promise<VaultConnectionDto>
     remove(providerId: string): Promise<void>
@@ -80,7 +80,7 @@ export const VAULT_CHANNELS = {
  * `@umber/ui`'s transport shapes — the renderer builds these, the main process
  * performs them with its own network stack, which is not subject to CORS.
  */
-export type NetFormPartDto =
+type NetFormPartDto =
     | { readonly kind: 'field'; readonly name: string; readonly value: string }
     | {
           readonly kind: 'file'
@@ -109,7 +109,7 @@ export interface NetResponseDto {
 
 export const NET_CHANNEL = 'umber:net:fetch'
 
-export interface UmberNetBridge {
+interface UmberNetBridge {
     fetch(request: NetRequestDto): Promise<NetResponseDto>
 }
 

@@ -11,7 +11,7 @@ export interface Colour {
     readonly h: number
 }
 
-export type Rgb = readonly [red: number, green: number, blue: number]
+type Rgb = readonly [red: number, green: number, blue: number]
 
 const DEGREES = 180 / Math.PI
 

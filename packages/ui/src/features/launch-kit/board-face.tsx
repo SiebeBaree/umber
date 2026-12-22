@@ -36,7 +36,7 @@ function useDraft({ headline, id }: Board) {
     return { draft, setDraft, open, close, closedByKey }
 }
 
-export interface BoardFaceProps {
+interface BoardFaceProps {
     readonly board: Board
     readonly sheet: Sheet
     /** Pixels of the page per pixel of the finished picture. */

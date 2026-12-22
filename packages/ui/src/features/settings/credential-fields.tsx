@@ -77,7 +77,7 @@ function TextControl({ field, onChange, value }: EnteredFieldProps) {
     )
 }
 
-export interface CredentialFieldControlProps {
+interface CredentialFieldControlProps {
     readonly field: CredentialField
     readonly value: string
     readonly onValueChange: (id: string, value: string) => void

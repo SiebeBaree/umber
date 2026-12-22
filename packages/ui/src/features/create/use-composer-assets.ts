@@ -11,7 +11,7 @@ import { roomFor, type AssetRoom, type ComposerSource } from './source'
  * what the API will be told it is. The fitting rules live in `asset-fit`.
  */
 
-export { fitAssets, type AssetFit, type AssetSlot, type ComposerAsset } from './asset-fit'
+export type { AssetSlot, ComposerAsset } from './asset-fit'
 
 export interface ComposerAssets {
     readonly assets: readonly ComposerAsset[]

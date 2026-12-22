@@ -20,7 +20,7 @@ export const PLACEHOLDER = 'Headline'
 /** Enough for one benefit, and short of what shrinks to small print. */
 const MAX_LENGTH = 90
 
-export interface HeadlineFieldProps {
+interface HeadlineFieldProps {
     readonly placed: PlacedText
     /** Pixels of the page per pixel of the finished picture. */
     readonly scale: number

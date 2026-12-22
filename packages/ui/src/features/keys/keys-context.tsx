@@ -30,7 +30,7 @@ export interface KeysApi {
 
 const KeysContext = createContext<KeysApi | null>(null)
 
-export interface KeysProviderProps {
+interface KeysProviderProps {
     readonly vault?: KeyVault | undefined
     readonly children: ReactNode
 }

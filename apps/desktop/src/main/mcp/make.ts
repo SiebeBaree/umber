@@ -31,7 +31,7 @@ export interface PricedRequest {
     readonly cost: number | null
 }
 
-export interface MakeOptions {
+interface MakeOptions {
     readonly dispatch: Dispatch
     readonly files: CreationFiles
     readonly saveTo: string | undefined

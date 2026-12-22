@@ -12,7 +12,7 @@ import { DECKS } from './scenes'
  * least noticeable things first, rather than fail.
  */
 
-export interface PickOptions {
+interface PickOptions {
     readonly platform: Platform
     /** How many new cards to pick. */
     readonly count: number

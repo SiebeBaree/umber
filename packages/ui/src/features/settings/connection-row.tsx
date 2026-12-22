@@ -6,7 +6,7 @@ import { Tooltip } from '../../components/ui/tooltip'
 import { ProviderMark } from '../create/catalog/provider-mark'
 import type { RemoveKeyTarget } from './remove-key-dialog'
 
-export interface ConnectionRowProps extends RemoveKeyTarget {
+interface ConnectionRowProps extends RemoveKeyTarget {
     /** Asks for this key to go; the section puts the question up first. */
     readonly onRemove: (target: RemoveKeyTarget) => void
 }

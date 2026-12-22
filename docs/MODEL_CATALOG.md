@@ -15,7 +15,9 @@ The maker's key wins, then OpenRouter, then Runway. Runway lists only what OpenR
 
 ## Models that end
 
-When a maker names an end date, add `retirement` with the last day and the model to use instead. The day after, the model leaves the app without a release. Creations made with it keep its name. Delete the entry after that, along with the tests that name it.
+When a maker names an end date, add `retirement` with the last day and the model to use instead. The day after, the model leaves the app without a release. Delete the entry after that, along with the tests that name it.
+
+When a maker has already switched a model off, delete its entry right away, with its rows in `listings.ts` and its tests. Creations made with it do not change: the model's name and the prompt are saved with each one, not read from the catalog.
 
 | Model       | Last day   | Use instead            | Source                                                        |
 | ----------- | ---------- | ---------------------- | ------------------------------------------------------------- |

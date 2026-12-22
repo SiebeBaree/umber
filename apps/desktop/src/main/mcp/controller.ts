@@ -13,10 +13,7 @@ import {
 import { McpListener, type McpListenerOptions } from './server'
 import { SpendLedger } from './spend'
 
-export interface McpControllerOptions extends Omit<
-    McpListenerOptions,
-    'port' | 'settings' | 'updated'
-> {
+interface McpControllerOptions extends Omit<McpListenerOptions, 'port' | 'settings' | 'updated'> {
     readonly changed: (status: McpStatus) => void
 }
 

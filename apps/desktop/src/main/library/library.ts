@@ -76,7 +76,7 @@ const indexSchema = z.object({
     files: z.record(z.string(), z.string()),
 })
 
-export interface LibraryOptions {
+interface LibraryOptions {
     /** Where the choice of folder and the list of files are remembered. */
     readonly indexPath: string
     readonly defaultFolder: string

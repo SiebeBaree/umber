@@ -8,7 +8,7 @@ import { useComposer } from './use-composer'
 import { useDraftIntake } from './use-draft-intake'
 import { useSend } from './use-send'
 
-export interface PromptComposerProps {
+interface PromptComposerProps {
     /**
      * A picture to start from, which makes this an editor of that picture. Its
      * choices are then its own, and Create's stay as they were. Give the

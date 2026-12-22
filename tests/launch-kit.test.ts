@@ -140,13 +140,13 @@ describe('a kit', () => {
 })
 
 test('a scene runs on whatever image model the connected keys sell', () => {
-    expect(sceneOffer(new Set())).toBeUndefined()
+    // Something to show the price of before there is a key.
+    expect(sceneOffer(new Set()).model.name).toBe('Nano Banana 3')
 
     for (const key of new Set(
         IMAGE_MODELS.flatMap((model) => offersOf(model).map(({ via }) => via)),
     )) {
         const offer = sceneOffer(new Set([key]))
-        if (offer === undefined) throw new Error(`${key} sells no image model`)
 
         expect(offer.via).toBe(key)
         expect(sceneSettings(offer.model)).toMatchObject({

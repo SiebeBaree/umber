@@ -16,7 +16,7 @@ export interface VaultConnection {
     readonly addedAt: string
 }
 
-export interface VaultEntry {
+interface VaultEntry {
     readonly providerId: string
     readonly keyTail: string
     /** Field id → value, exactly as the provider's credential form declares. */

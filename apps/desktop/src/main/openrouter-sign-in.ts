@@ -119,7 +119,7 @@ async function exchange(
     throw new SignInError(REFUSED)
 }
 
-export interface SignInOptions {
+interface SignInOptions {
     readonly openBrowser: (url: string) => Promise<void>
     readonly fetch: (url: string, init: RequestInit) => Promise<Response>
 }

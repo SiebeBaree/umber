@@ -7,7 +7,7 @@ import type { Look } from './palette'
 
 /** Draws a laid out board. The preview calls this at a small scale and the export at 1. */
 
-export interface PaintInput {
+interface PaintInput {
     readonly layout: BoardLayout
     /** Every screenshot of the row, by board. */
     readonly shots: readonly Shot[]

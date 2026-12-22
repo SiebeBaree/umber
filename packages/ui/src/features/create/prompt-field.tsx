@@ -21,7 +21,7 @@ const FOCUS_PROMPT: Shortcut = { key: '/' }
 
 const NOTHING_TYPED: PromptSuggestions = { prefix: '', endings: [''] }
 
-export interface PromptFieldProps {
+interface PromptFieldProps {
     readonly value: string
     readonly onChange: (value: string) => void
     readonly onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void

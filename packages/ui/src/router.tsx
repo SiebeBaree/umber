@@ -23,7 +23,7 @@ import { UsagePage } from './features/usage/usage-page'
  * Values the host shell provides once at startup; every route can read them
  * via `useRouteContext`.
  */
-export interface UmberRouterContext {
+interface UmberRouterContext {
     /** The running build's own version, shown at the foot of settings. */
     readonly version: string | undefined
     readonly runtime: string | undefined

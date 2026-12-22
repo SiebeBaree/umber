@@ -6,13 +6,13 @@ export interface MasonryItem {
     readonly ratio: AspectRatio
 }
 
-export interface PlacedItem<Item extends MasonryItem> {
+interface PlacedItem<Item extends MasonryItem> {
     readonly item: Item
     /** Position in the original newest-first list, driving the entrance stagger. */
     readonly index: number
 }
 
-export interface MasonryColumn<Item extends MasonryItem> {
+interface MasonryColumn<Item extends MasonryItem> {
     /** A stable React key — columns have no data identity of their own. */
     readonly key: string
     readonly items: readonly PlacedItem<Item>[]

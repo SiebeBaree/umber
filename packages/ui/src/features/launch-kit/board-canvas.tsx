@@ -5,7 +5,7 @@ import type { Kit } from './kit'
 import type { BoardLayout } from './layout-parts'
 import { paintSheet } from './render'
 
-export interface BoardCanvasProps {
+interface BoardCanvasProps {
     readonly kit: Kit
     readonly sheet: Sheet
     readonly layout: BoardLayout

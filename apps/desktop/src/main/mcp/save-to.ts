@@ -28,7 +28,7 @@ const UNSAFE_NAME = /[<>:"|?*\u0000-\u001F]/u
 
 const INSTEAD = 'Leave saveTo out and copy the file from the path in the result.'
 
-export interface SaveTarget {
+interface SaveTarget {
     /** The real folder, with every link in the path followed. */
     readonly folder: string
     /** What to call the files, without an ending. Null keeps the name Umber gives them. */

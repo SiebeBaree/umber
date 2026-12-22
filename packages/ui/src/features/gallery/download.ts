@@ -1,4 +1,5 @@
 import { mediaExtension } from '../../lib/media'
+import { saveFile } from '../../lib/save-file'
 import type { Creation } from './records'
 import { zipStored, type ZipFile } from './zip'
 
@@ -27,15 +28,6 @@ function downloadName(image: Creation): string {
 /** What the archive itself is called on the way down. */
 const ARCHIVE_NAME = 'umber-creations.zip'
 
-function save(url: string, name: string) {
-    const anchor = document.createElement('a')
-    anchor.href = url
-    anchor.download = name
-    document.body.append(anchor)
-    anchor.click()
-    anchor.remove()
-}
-
 /**
  * A breath between files: fired back to back, the shell can coalesce or drop
  * downloads, and a beat apart they land as the separate saves they are.
@@ -46,7 +38,7 @@ const SPACING_MS = 250
 function saveSeparately(images: readonly Creation[]): void {
     for (const [index, image] of images.entries()) {
         setTimeout(() => {
-            save(image.url, downloadName(image))
+            saveFile(image.url, downloadName(image))
         }, index * SPACING_MS)
     }
 }
@@ -81,12 +73,6 @@ async function archiveFiles(images: readonly Creation[]): Promise<readonly ZipFi
     )
 }
 
-/**
- * Long enough for the shell to have taken the archive off the URL. Revoking
- * any sooner risks pulling it out from under a download still starting up.
- */
-const REVOKE_AFTER_MS = 60_000
-
 export async function downloadImages(images: readonly Creation[]): Promise<void> {
     const [only] = images
 
@@ -95,19 +81,13 @@ export async function downloadImages(images: readonly Creation[]): Promise<void>
     }
 
     if (images.length === 1) {
-        save(only.url, downloadName(only))
+        saveFile(only.url, downloadName(only))
 
         return
     }
 
     try {
-        const archive = await zipStored(await archiveFiles(images), new Date())
-        const url = URL.createObjectURL(archive)
-
-        save(url, ARCHIVE_NAME)
-        setTimeout(() => {
-            URL.revokeObjectURL(url)
-        }, REVOKE_AFTER_MS)
+        saveFile(await zipStored(await archiveFiles(images), new Date()), ARCHIVE_NAME)
     } catch {
         // Whatever went wrong reading or packing them, the creations
         // themselves are still there to be saved one by one.

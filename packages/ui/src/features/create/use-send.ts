@@ -20,7 +20,7 @@ interface Wanted {
     readonly next: 'send' | 'choose'
 }
 
-export interface KeyRequest {
+interface KeyRequest {
     readonly title: string
     /** The last model asked for. It stays while the dialog closes, so its text does not jump. */
     readonly model: Model | undefined

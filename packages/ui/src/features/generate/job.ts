@@ -13,7 +13,7 @@ import type { Creation } from '../gallery/records'
  * Which page started a run and shows its results. Create's stage shows its own
  * runs; Templates shows its photos itself, so its runs never reach the stage.
  */
-export type JobOrigin = 'create' | 'templates'
+type JobOrigin = 'create' | 'templates'
 
 interface JobBase {
     readonly origin: JobOrigin

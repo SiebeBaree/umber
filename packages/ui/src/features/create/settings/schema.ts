@@ -8,7 +8,7 @@ import { z } from 'zod'
  * it, and `reconcile` is what turns it back into something the current model
  * actually supports.
  */
-export const modeSettingsSchema = z.object({
+const modeSettingsSchema = z.object({
     modelId: z.string(),
     aspectRatio: z.string(),
     resolution: z.string(),

@@ -16,6 +16,9 @@ const PANEL_CLASSES = cn(
     'data-[state=open]:overlay-enter data-[state=closed]:overlay-exit',
 )
 
+/** Room the panel leaves at the edges of the window, and at the top for the header. */
+const KEEP_CLEAR = { top: 68, right: 12, bottom: 12, left: 12 }
+
 export interface ModelPickerProps extends OpeningProps {
     readonly composer: Composer
 }
@@ -53,7 +56,7 @@ export function ModelPicker({ composer, focusPrompt, onLocked }: ModelPickerProp
                     align="start"
                     aria-label="Choose a model"
                     className={PANEL_CLASSES}
-                    collisionPadding={12}
+                    collisionPadding={KEEP_CLEAR}
                     onCloseAutoFocus={opening.returnFocus}
                     onKeyDown={opening.leave}
                     sideOffset={8}

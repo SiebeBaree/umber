@@ -10,7 +10,7 @@ const PIN_CLASSES = cn(
     'opacity-0 group-data-active:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-accent',
 )
 
-export interface PinButtonProps {
+interface PinButtonProps {
     readonly model: Model
     readonly pinned: boolean
     /** On the row the arrows or the pointer are on. */

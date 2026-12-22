@@ -2,12 +2,12 @@ import { AnimatePresence, motion, type Transition } from 'motion/react'
 import { useCallback, useMemo, useState } from 'react'
 
 import { cn } from '../../lib/cn'
+import { useCreationCount } from '../gallery/gallery-context'
 import { useGeneration, type GenerationJob, type StartInput } from '../generate/generation-context'
 import { Examples } from './example-row'
 import { PromptComposer } from './prompt-composer'
 import { RotatingTitle } from './rotating-title'
 import { RunStack, type RunStackProps } from './run-stack'
-import { useCreationCount } from './use-creation-count'
 
 /** The same spring the composer panel uses, so the dock reads as one motion. */
 const DOCK_MOTION: Transition = { type: 'spring', stiffness: 420, damping: 40, mass: 0.8 }

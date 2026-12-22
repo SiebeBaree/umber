@@ -71,7 +71,7 @@ export const CONTENT_SECURITY_POLICY = [
  * bodies and credential headers included. One entry per provider integration;
  * an integration that forgets its host fails loudly on the first call.
  */
-export const PROVIDER_API_HOSTS: ReadonlySet<string> = new Set([
+const PROVIDER_API_HOSTS: ReadonlySet<string> = new Set([
     'openrouter.ai',
     'eu.openrouter.ai',
     'us.openrouter.ai',
@@ -95,7 +95,7 @@ export const PROVIDER_API_HOSTS: ReadonlySet<string> = new Set([
  * back on short-lived CDN URLs whose hosts cannot be enumerated, and a bare
  * GET there is no more capable than an `<img src>`. Anything else is refused.
  */
-export type ProxyVerdict = 'full' | 'bare-get' | 'refuse'
+type ProxyVerdict = 'full' | 'bare-get' | 'refuse'
 
 export function proxyVerdictFor(url: string, method: string): ProxyVerdict {
     let parsed: URL

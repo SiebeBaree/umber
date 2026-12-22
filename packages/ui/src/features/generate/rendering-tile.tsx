@@ -4,7 +4,7 @@ import { cn } from '../../lib/cn'
 import { ratioToCss, type AspectRatio, type ProviderId } from '../create/catalog'
 import { ProviderMark } from '../create/catalog/provider-mark'
 
-export interface RenderingTileProps {
+interface RenderingTileProps {
     readonly ratio: AspectRatio
     readonly providerId: string
     readonly className?: string

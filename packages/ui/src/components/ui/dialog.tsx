@@ -41,7 +41,7 @@ const CLOSE_CLASSES = cn(
     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
 )
 
-export interface DialogContentProps extends ComponentProps<typeof DialogPrimitive.Content> {
+interface DialogContentProps extends ComponentProps<typeof DialogPrimitive.Content> {
     /**
      * Set false when the panel's own top-right corner is not glass — over a
      * picture the ✕ has nothing to sit on. Such a dialog owes the user a close

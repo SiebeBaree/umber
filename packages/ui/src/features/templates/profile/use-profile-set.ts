@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 
 import { isBusy } from '../template-set'
 import type { PickedPhoto } from '../use-photo-list'
@@ -19,6 +19,8 @@ export interface ProfileSetApi {
     readonly set: ProfileSet | null
     readonly busy: boolean
     readonly plan: () => void
+    /** Counts the plans asked for, so the page can tell a new one from a set it comes back to. */
+    readonly plans: number
     readonly choosePlatform: (platform: Platform) => void
     readonly resize: (count: number) => void
     readonly shuffle: () => void
@@ -33,47 +35,61 @@ export interface ProfileSetApi {
 
 type Prefs = ReturnType<typeof useProfilePrefs>
 type State = SetState<ProfileSet>
+type Sets = Readonly<Record<Platform, State>>
 
-/** Starting a set, and reshaping it by platform or size. */
-function usePlanning(
-    { change, commit, setRef }: State,
-    { prefsRef, updatePrefs }: Prefs,
-    drop: () => void,
-) {
-    const replan = useCallback(
-        (platform: Platform, count: number) => {
-            drop()
-            commit(planned(platform, count, prefsRef.current.recent))
-        },
-        [commit, drop, prefsRef],
-    )
+/** A set per platform, so a look at another one never costs the edits and photos of this one. */
+function useSets(): Sets {
+    const linkedin = useSetState<ProfileSet>()
+    const instagram = useSetState<ProfileSet>()
+    const tinder = useSetState<ProfileSet>()
+
+    return useMemo(() => ({ linkedin, instagram, tinder }), [linkedin, instagram, tinder])
+}
+
+/** Starting a set, and choosing whose it is and how big. */
+function usePlanning(sets: Sets, { prefsRef, updatePrefs }: Prefs) {
+    const [plans, setPlans] = useState(0)
+
+    const start = useCallback(() => {
+        const { count, platform, recent } = prefsRef.current
+
+        sets[platform].commit(planned(platform, count, recent))
+    }, [prefsRef, sets])
 
     const plan = useCallback(() => {
-        replan(prefsRef.current.platform, prefsRef.current.count)
-    }, [prefsRef, replan])
+        start()
+        setPlans((current) => current + 1)
+    }, [start])
 
     const choosePlatform = useCallback(
         (platform: Platform) => {
-            const count = RECIPES[platform].defaultCount
+            const planning = sets[prefsRef.current.platform].setRef.current !== null
+            const kept = sets[platform].setRef.current
+            const count = kept?.shots.length ?? RECIPES[platform].defaultCount
 
             updatePrefs((current) => ({ ...current, platform, count }))
 
-            if (setRef.current !== null) {
-                replan(platform, count)
+            if (planning && kept === null) {
+                start()
             }
         },
-        [replan, setRef, updatePrefs],
+        [prefsRef, sets, start, updatePrefs],
     )
 
     const resize = useCallback(
         (count: number) => {
+            const { platform, recent } = prefsRef.current
+
             updatePrefs((current) => ({ ...current, count }))
-            change((current) => resized(current, count, prefsRef.current.recent))
+            sets[platform].change((current) => resized(current, count, recent))
         },
-        [change, prefsRef, updatePrefs],
+        [prefsRef, sets, updatePrefs],
     )
 
-    return useMemo(() => ({ plan, choosePlatform, resize }), [plan, choosePlatform, resize])
+    return useMemo(
+        () => ({ plan, plans, choosePlatform, resize }),
+        [plan, plans, choosePlatform, resize],
+    )
 }
 
 /** Changing which scenes the set holds, card by card or all at once. */
@@ -119,33 +135,35 @@ function useProfileActions(
 
 export function useProfileSet(photos: readonly PickedPhoto[]): ProfileSetApi {
     const prefs = useProfilePrefs()
-    const state = useSetState<ProfileSet>()
     const { updatePrefs } = prefs
-    const { commit, set } = state
+    const { allowed, count, platform } = prefs.prefs
+    const sets = useSets()
+    const state = sets[platform]
+    const { set } = state
 
     const { drop, enqueue } = useProfileRenders(photos, state, updatePrefs)
-    const planning = usePlanning(state, prefs, drop)
+    const planning = usePlanning(sets, prefs)
     const { shuffle, swap } = useSceneChanges(state, prefs)
     const actions = useProfileActions(state, prefs, enqueue, swap)
 
     const allow = useCallback(
-        (allowed: boolean) => {
-            updatePrefs((current) => ({ ...current, allowed }))
+        (answer: boolean) => {
+            updatePrefs((current) => ({ ...current, allowed: answer }))
         },
         [updatePrefs],
     )
 
     const reset = useCallback(() => {
         drop()
-        commit(null)
+        for (const { commit } of Object.values(sets)) {
+            commit(null)
+        }
         updatePrefs(() => DEFAULT_PREFS)
-    }, [commit, drop, updatePrefs])
-
-    const { allowed, count, platform } = prefs.prefs
+    }, [drop, sets, updatePrefs])
 
     return useMemo(
         () => ({
-            platform: set?.platform ?? platform,
+            platform,
             count: set?.shots.length ?? count,
             set,
             busy: isBusy(set),
