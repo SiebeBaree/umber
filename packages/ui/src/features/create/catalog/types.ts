@@ -192,6 +192,8 @@ interface ModelBase {
     }
     /** One sentence for a restriction the maker sets, like a place it may not be used. */
     readonly restriction?: string
+    /** What it does best, in 2 to 5 words. Only on models worth recommending. */
+    readonly bestFor?: string
     /**
      * Ordering key within a provider, newest first. Uses the public release date
      * when known, otherwise the date first verified in the catalog. An ISO date rather than a

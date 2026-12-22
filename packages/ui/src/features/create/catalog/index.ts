@@ -42,6 +42,25 @@ export type GenerationMode = keyof typeof MODELS_BY_MODE
 
 export const GENERATION_MODES = ['image', 'video'] as const satisfies readonly GenerationMode[]
 
+/** The few models worth trying first in each mode, best first, and when that was last checked. */
+export const PICKS: Readonly<
+    Record<GenerationMode, { readonly checkedOn: string; readonly ids: readonly string[] }>
+> = {
+    image: {
+        checkedOn: '2026-12-22',
+        ids: [
+            'nano-banana-3',
+            'gpt-image-2.6-flare',
+            'flux-3-1-image-fast',
+            'recraft-v4-1-flash-v2',
+        ],
+    },
+    video: {
+        checkedOn: '2026-12-22',
+        ids: ['minimax-h3', 'happywan', 'seedance-2-6', 'kling-4-5-preview'],
+    },
+}
+
 /** Narrowing helpers, so callers never cast between the two model shapes. */
 export function isImageModel(model: Model): model is ImageModel {
     return model.kind === 'image'
