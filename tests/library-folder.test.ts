@@ -6,7 +6,7 @@ import { join } from 'node:path'
 
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-import { fileStem } from '../apps/desktop/src/main/library/file-name'
+import { extensionOf, fileStem } from '../apps/desktop/src/main/library/file-name'
 import { Library } from '../apps/desktop/src/main/library/library'
 
 const PNG = Buffer.from('\u0089PNG\r\n\u001A\n not a whole picture', 'latin1')
@@ -77,6 +77,16 @@ test.each([
 
 test('a prompt without a usable character leaves the date', () => {
     expect(fileStem('???', CREATED_AT)).toBe('2026-12-22')
+})
+
+// All of these are the same kind of box, and only the brand says what is in it.
+test.each([
+    ['isom', 'mp4'],
+    ['qt  ', 'mov'],
+    ['avif', 'avif'],
+    ['heic', 'heic'],
+])('a file of brand %j is saved as .%s', (brand, extension) => {
+    expect(extensionOf(Buffer.from(`\0\0\0\u0018ftyp${brand}`))).toBe(extension)
 })
 
 test('a creation lands as a readable file with its details in the hidden folder', async () => {

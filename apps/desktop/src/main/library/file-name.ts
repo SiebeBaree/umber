@@ -31,6 +31,16 @@ export function fileStem(prompt: string, createdAt: number): string {
     return `${date} ${words}`.replace(/[. ]+$/u, '')
 }
 
+/** The box that MP4 clips come in also holds these. Its brand says which one it is. */
+const BRANDS: Readonly<Record<string, string>> = {
+    'qt  ': 'mov',
+    avif: 'avif',
+    avis: 'avif',
+    heic: 'heic',
+    heix: 'heic',
+    mif1: 'heif',
+}
+
 /** Goes by the file's own bytes, so the app cannot have anything but a picture or a clip written. */
 export function extensionOf(file: Buffer): string | null {
     const text = (start: number, end: number) => file.toString('latin1', start, end)
@@ -39,7 +49,7 @@ export function extensionOf(file: Buffer): string | null {
     if (text(0, 3) === '\u00FF\u00D8\u00FF') return 'jpg'
     if (text(0, 4) === 'RIFF' && text(8, 12) === 'WEBP') return 'webp'
     if (text(0, 4) === 'GIF8') return 'gif'
-    if (text(4, 8) === 'ftyp') return text(8, 12) === 'qt  ' ? 'mov' : 'mp4'
+    if (text(4, 8) === 'ftyp') return BRANDS[text(8, 12)] ?? 'mp4'
     if (text(0, 4) === '\u001A\u0045\u00DF\u00A3') return 'webm'
     return null
 }
