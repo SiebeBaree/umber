@@ -10,6 +10,7 @@ import { briefStage } from '../packages/ui/src/features/templates/brief-set'
 import { useTemplates } from '../packages/ui/src/features/templates/templates-context'
 import {
     directionsOf,
+    followUpsOf,
     websiteStage,
 } from '../packages/ui/src/features/templates/website/website-set'
 
@@ -177,6 +178,74 @@ test('a finished website set can be exported without its main picture', async ()
     await deletePicture(templates.website.set, 1)
     await deletePicture(templates.website.set, 0)
     expect(templates.website.set).toBeNull()
+})
+
+test('a direction deleted before the rest was made comes back with its own rest', async () => {
+    const website = () => {
+        const { set } = templates.website
+
+        return {
+            directions: set === null ? [] : directionsOf(set).map(({ id }) => id),
+            rest: set === null ? [] : followUpsOf(set).map(({ id }) => id),
+        }
+    }
+    const follow = async (direction: string) => {
+        await run(() => {
+            templates.website.pick(direction)
+        })
+        await run(() => {
+            templates.website.follow()
+        })
+    }
+
+    await run(() => {
+        templates.website.start()
+    })
+    const all = website().directions
+    const [first = '', second = ''] = all
+    await follow(first)
+    const { rest } = website()
+    await deletePicture(templates.website.set, 0)
+    await follow(second)
+    expect(website().directions).toEqual(all.slice(1))
+
+    await run(() => {
+        gallery.undo()
+    })
+    expect(website().directions).toEqual(all)
+    await run(() => {
+        templates.website.pick(first)
+    })
+    expect(website().rest).toEqual(rest)
+})
+
+test('making the rest again after deleting it asks for each picture once', async () => {
+    await run(() => {
+        templates.website.start()
+    })
+    await run(() => {
+        templates.website.pick(templates.website.set?.shots[0]?.id ?? '')
+    })
+    await run(() => {
+        templates.website.follow()
+    })
+    const rest = templates.website.set === null ? [] : followUpsOf(templates.website.set)
+    await run(() => {
+        gallery.remove(rest.map(({ photo }) => photo?.image.id ?? ''))
+    })
+    expect(stageOfWebsite()).toBe('follow')
+
+    await run(() => {
+        templates.website.follow()
+    })
+    expect(gallery.creations?.kept).toHaveLength(3 + rest.length)
+    expect(stageOfWebsite()).toBe('done')
+
+    // The new ones took the place of the old, which go back to the gallery only.
+    await run(() => {
+        gallery.undo()
+    })
+    expect(templates.website.set && followUpsOf(templates.website.set)).toHaveLength(rest.length)
 })
 
 test('the size of a profile set counts the photos that are still there', async () => {
