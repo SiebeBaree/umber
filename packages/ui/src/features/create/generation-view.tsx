@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 
 import type { GenerationJob } from '../generate/generation-context'
 import { RenderingTile } from '../generate/rendering-tile'
@@ -74,6 +74,8 @@ function StatusLine({ job }: { readonly job: GenerationJob }) {
 /** The run's own tiles: its finished outputs, or one skeleton per expected one. */
 function RunTiles({ job }: { readonly job: GenerationJob }) {
     const { open } = useViewer()
+    // A clip plays by itself when it lands here, and not again each time the page is opened.
+    const [landing] = useState(job.status === 'running')
 
     const show = useCallback(
         (index: number) => {
@@ -96,6 +98,7 @@ function RunTiles({ job }: { readonly job: GenerationJob }) {
     if (job.kind === 'video') {
         return job.outputs.map((output, index) => (
             <VideoResultTile
+                autoPlay={landing}
                 index={index}
                 job={job}
                 key={output.id}

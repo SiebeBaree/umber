@@ -46,7 +46,7 @@ export function useViewing(opened: Opened, stage: RefObject<HTMLElement | null>)
     const { undo } = useGallery()
     const [begun, setBegun] = useState<ComposerSource | null>(null)
     const [detailsOpen, setDetailsOpen] = useState(false)
-    const place = usePlace(opened, begun !== null)
+    const place = usePlace(opened, begun !== null, stage)
     const { current, go, remove, row, turn, walk } = place
     // A composer is about one picture. Going to another one puts it away.
     const source = begun?.parentId === current.id ? begun : null

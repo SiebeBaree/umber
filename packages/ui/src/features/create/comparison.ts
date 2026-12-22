@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 
 import { useKeys } from '../keys/keys-context'
-import { findModel, isImageModel, type GenerationMode, type Model } from './catalog'
+import { findModel, type GenerationMode, type Model } from './catalog'
 import { modelFor } from './settings/reconcile'
 
 /** One row on the stage holds four pictures. */
@@ -19,6 +19,10 @@ export function toggled(ids: readonly string[], id: string): readonly string[] {
 export interface Comparison {
     /** The models beside the selected one, in the order they were added. */
     readonly others: readonly Model[]
+    /** Added too, but they cannot take all the pictures. They are back once they can. */
+    readonly leftOut: readonly Model[]
+    /** Whether a model can take part with the pictures that go along now. */
+    readonly fits: (model: Model) => boolean
     readonly toggle: (modelId: string) => void
     readonly clear: () => void
 }
@@ -39,19 +43,17 @@ export function useComparison(
     const { connectedProviders } = useKeys()
     const [ids, setIds] = useState<readonly string[]>([])
 
-    const others = useMemo(
-        () =>
+    const { leftOut, others } = useMemo(() => {
+        const added =
             mode === 'video'
                 ? []
-                : ids.flatMap((id) => {
-                      const model = id === selected ? undefined : findModel('image', id)
+                : ids.flatMap((id) => (id === selected ? [] : (findModel('image', id) ?? [])))
 
-                      return model !== undefined && isImageModel(model) && fits(model)
-                          ? [model]
-                          : []
-                  }),
-        [fits, ids, mode, selected],
-    )
+        return {
+            others: added.filter((model) => fits(model)),
+            leftOut: added.filter((model) => !fits(model)),
+        }
+    }, [fits, ids, mode, selected])
 
     const toggle = useCallback(
         (modelId: string) => {
@@ -74,5 +76,5 @@ export function useComparison(
         setIds([])
     }, [])
 
-    return { others, toggle, clear }
+    return { others, leftOut, fits, toggle, clear }
 }

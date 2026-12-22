@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, test, vi } from 'vitest'
 
@@ -6,24 +7,35 @@ import { AspectRatioSelect } from '../packages/ui/src/features/create/controls/a
 
 const ratios = ['1:1'] as const
 
+/** The control's button, as it is on the page before anyone presses it. */
+function buttonOf(control: Partial<ComponentProps<typeof AspectRatioSelect>>) {
+    const container = document.createElement('div')
+    container.innerHTML = renderToStaticMarkup(
+        <TooltipProvider>
+            <AspectRatioSelect
+                modelName="Test model"
+                onValueChange={vi.fn()}
+                options={ratios}
+                value="1:1"
+                {...control}
+            />
+        </TooltipProvider>,
+    )
+
+    return container.querySelector('button')
+}
+
 test.each([true, false])(
     'single-ratio selector respects first-image availability: %s',
     (allowFirst) => {
-        const change = vi.fn()
-        const container = document.createElement('div')
-        container.innerHTML = renderToStaticMarkup(
-            <TooltipProvider>
-                <AspectRatioSelect
-                    allowFirst={allowFirst}
-                    options={ratios}
-                    value="1:1"
-                    modelName="Test model"
-                    onValueChange={change}
-                />
-            </TooltipProvider>,
-        )
-        const button = container.querySelector('button')
+        const button = buttonOf({ allowFirst })
         expect(button?.disabled).toBe(!allowFirst)
         expect(button?.getAttribute('aria-haspopup')).toBe(allowFirst ? 'menu' : null)
     },
 )
+
+test('the control is called what it shows', () => {
+    expect(buttonOf({ allowFirst: true, value: 'first-image' })?.ariaLabel).toBe(
+        'Aspect ratio: First image',
+    )
+})

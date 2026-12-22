@@ -77,6 +77,7 @@ function composer(source?: ComposerSource) {
 type Shown = ReturnType<typeof composer>
 
 const shape = ({ now }: Shown) => now().choices.settings.aspectRatio
+const use = ({ now }: Shown, modelId: string) => act(() => now().choices.update({ modelId }))
 
 /** A vault that holds a key of each of these makers. */
 const vaultWith = (providers: readonly string[]): KeyVault => ({
@@ -119,28 +120,38 @@ test('a composer in the viewer and the one on Create share pins, recent models a
     expect(create.now().choices.model.id).toBe('nano-banana-2')
 })
 
-test('an edit follows the picture when the model does not list its shape', async () => {
+test("an edit starts on the picture's shape, or on the nearest its model makes", async () => {
     const edit = (rest: Partial<Creation>) =>
         composer({ ...SOURCE, settings: editSettingsOf({ ...PICTURE, ...rest }) })
     const known = edit({ ratio: '21:9' })
     const gone = edit({ modelId: 'a-model-that-is-gone', ratio: '1004:1000' })
-    const upscaled = edit({ modelId: 'recraft-crisp-upscale', ratio: '4:5' })
+    const odd = edit({ modelId: 'gpt-image-2.6-flare', ratio: '880:1184' })
     await show(
-        vaultWith(['google', 'xai']),
+        vaultWith(['google', 'openai', 'xai']),
         <>
             <known.Probe />
             <gone.Probe />
-            <upscaled.Probe />
+            <odd.Probe />
         </>,
     )
     expect(shape(known)).toBe('21:9')
     expect(gone.now().choices.model.id).toBe('nano-banana-3')
-    expect(shape(gone)).toBe('first-image')
-    expect(shape(upscaled)).toBe('first-image')
+    expect(shape(gone)).toBe('1:1')
 
-    // Grok stops at 16:9.
-    act(() => known.now().choices.update({ modelId: 'grok-imagine-image-2' }))
-    expect(shape(known)).toBe('first-image')
+    // GPT Image makes any shape, so it takes the exact one from the picture.
+    expect(shape(odd)).toBe('first-image')
+    use(odd, 'nano-banana-3')
+    expect(shape(odd)).toBe('3:4')
+    use(odd, 'gpt-image-2.6-flare')
+    expect(shape(odd)).toBe('first-image')
+
+    // A clip is 16:9 or 9:16 on this one.
+    act(() => odd.now().setMode('video'))
+    expect(shape(odd)).toBe('9:16')
+
+    // Whoever asks for the picture's own shape keeps it, and hears why when it cannot be sent.
+    act(() => gone.now().choices.update({ aspectRatio: 'first-image' }))
+    expect(shape(gone)).toBe('first-image')
 })
 
 test('taking the selected model out of a comparison never selects one nobody chose', async () => {

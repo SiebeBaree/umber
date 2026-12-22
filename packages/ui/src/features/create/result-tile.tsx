@@ -55,12 +55,16 @@ const VIDEO_ENTER = { opacity: 0, scale: 0.985 }
 const VIDEO_SETTLED = { opacity: 1, scale: 1 }
 const VIDEO_TRANSITION = { duration: 0.55, ease: [0.22, 1, 0.36, 1] as const }
 
+interface VideoResultTileProps extends Omit<ResultTileProps, 'onOpen'> {
+    readonly autoPlay: boolean
+}
+
 /**
  * A finished clip, playing in place. The player owns the surface, its controls
  * are the interaction, so unlike an image there is no button to the viewer.
  * Only the download control floats above it.
  */
-export function VideoResultTile({ index, job, mediaType, url }: Omit<ResultTileProps, 'onOpen'>) {
+export function VideoResultTile({ autoPlay, index, job, mediaType, url }: VideoResultTileProps) {
     const style = useMemo(() => ({ aspectRatio: ratioToCss(job.ratio) }), [job.ratio])
 
     return (
@@ -71,7 +75,7 @@ export function VideoResultTile({ index, job, mediaType, url }: Omit<ResultTileP
             transition={VIDEO_TRANSITION}
         >
             <VideoPlayer
-                autoPlay
+                autoPlay={autoPlay}
                 className="w-full shadow-[0_16px_40px_-18px_var(--umber-glass-shadow)] inset-ring inset-ring-ink/10"
                 label={job.prompt}
                 src={url}
