@@ -16,6 +16,7 @@ import { CONTENT_SECURITY_POLICY, isAllowedExternalUrl, isRendererUrl } from './
 import { registerUpdatesIpc } from './updates'
 import { registerVaultIpc } from './vault'
 import { createWindowOptions } from './window'
+import { keepWindowAlive } from './window-life'
 
 const APP_USER_MODEL_ID = 'com.umber.app'
 
@@ -90,23 +91,7 @@ function createMainWindow(): BrowserWindow {
         return { action: 'deny' }
     })
 
-    window.on('close', (event) => {
-        if (quitGuard.leaving) return
-        if (process.platform !== 'darwin' && quitGuard.holds) {
-            // Closing the window is quitting here, so it asks the same question.
-            event.preventDefault()
-            app.quit()
-        } else if (process.platform === 'darwin' && (quitGuard.holds || mcp?.keepWindow())) {
-            // Runs carry on and agents can still reach the app.
-            event.preventDefault()
-            window.hide()
-        }
-    })
-
-    // Its runs died with it, so there is nothing left to ask about.
-    window.webContents.on('render-process-gone', () => {
-        quitGuard.report(0)
-    })
+    keepWindowAlive(window, () => mcp?.keepWindow() ?? false)
 
     const appUrl = rendererUrl()
     pinToRenderer(window, appUrl)
