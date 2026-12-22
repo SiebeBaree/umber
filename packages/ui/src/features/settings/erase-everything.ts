@@ -5,13 +5,29 @@ import { useCallback } from 'react'
 import { clearPersistedState } from '../../lib/persisted-state'
 import { COMPOSER_SETTINGS_KEY } from '../create/settings/schema'
 import { clearCreations } from '../gallery/creations-db'
+import { useGallery } from '../gallery/gallery-context'
 import { useGeneration } from '../generate/generation-context'
 import { useHost } from '../host/host-context'
 import { useKeys } from '../keys/keys-context'
 import { useLaunchKit } from '../launch-kit/kit-context'
 import { useMcp } from '../mcp/mcp-context'
+import { useNotifications } from '../notifications/notifications-context'
 import { useProfile } from '../profile/profile-context'
 import { useTemplates } from '../templates/templates-context'
+
+/** Takes down what is about things that are gone: the gallery's search, and notices with an Undo. */
+function useClearScreen(): () => void {
+    const { setSearch } = useGallery()
+    const { dismiss, notifications } = useNotifications()
+
+    return useCallback(() => {
+        setSearch(null)
+
+        for (const { id } of notifications) {
+            dismiss(id)
+        }
+    }, [dismiss, notifications, setSearch])
+}
 
 /**
  * Everything Umber keeps on this device, erased in one go: the gallery, the
@@ -34,6 +50,7 @@ export function useEraseEverything(): () => Promise<void> {
     const launchKit = useLaunchKit()
     const profile = useProfile()
     const templates = useTemplates()
+    const clearScreen = useClearScreen()
     const navigate = useNavigate()
 
     return useCallback(async () => {
@@ -42,6 +59,7 @@ export function useEraseEverything(): () => Promise<void> {
         launchKit.reset()
         profile.clear()
         clearPersistedState(COMPOSER_SETTINGS_KEY)
+        clearScreen()
         await clearCreations()
         await templates.erase()
 
@@ -57,5 +75,5 @@ export function useEraseEverything(): () => Promise<void> {
         // that refuses must not keep the rest from being erased.
         await library?.trashAll()
         await navigate({ to: '/' })
-    }, [keys, generation, launchKit, library, profile, mcp, navigate, templates])
+    }, [clearScreen, keys, generation, launchKit, library, profile, mcp, navigate, templates])
 }

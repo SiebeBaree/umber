@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { listCreations, saveCreations } from '../packages/ui/src/features/gallery/creations-db'
 import { PROFILE_KEY } from '../packages/ui/src/features/profile/profile-context'
 
-/** Erasing with a folder whose drive has no trash: everything else goes, and the copies are not forgotten. */
+/** Erasing everything: what is on screen goes along, and copies on a drive without a trash are not forgotten. */
 
 declare global {
     var IS_REACT_ACT_ENVIRONMENT: boolean
@@ -72,10 +72,32 @@ async function press(label: string) {
     })
 }
 
+function type(field: HTMLInputElement | null | undefined, text: string) {
+    act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(field, text)
+        field?.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+}
+
+async function strike(key: string, metaKey = false) {
+    await act(async () => {
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key, metaKey }))
+        await settled()
+    })
+}
+
+async function visit(hash: string) {
+    await act(async () => {
+        window.location.hash = hash
+        await settled()
+    })
+}
+
 beforeEach(async () => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true
     URL.createObjectURL = () => 'blob:umber'
     URL.revokeObjectURL = () => null
+    Element.prototype.scrollIntoView = () => {}
     drive.files = new Set(['fox', 'deleted from the gallery long ago'])
     drive.hasTrash = false
     keys.add('openai')
@@ -111,14 +133,7 @@ afterEach(() => {
 
 test('copies that would not go hold nothing else up and are tried again', async () => {
     await press('Erase')
-    const field = dialog()?.querySelector('input')
-    act(() => {
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
-            field,
-            'ERASE',
-        )
-        field?.dispatchEvent(new Event('input', { bubbles: true }))
-    })
+    type(dialog()?.querySelector('input'), 'ERASE')
 
     await press('Erase everything')
     expect(await listCreations()).toEqual([])
@@ -135,4 +150,24 @@ test('copies that would not go hold nothing else up and are tried again', async 
     expect(drive.files.size).toBe(0)
     expect(dialog()).toBeNull()
     expect(window.location.hash).toBe('#/')
+})
+
+test('the gallery starts over, without the last search or an Undo that does nothing', async () => {
+    drive.hasTrash = true
+    await visit('#/gallery')
+    await vi.waitFor(() => expect(document.querySelector('[data-creation-id="fox"]')).toBeTruthy())
+    await strike('a', true)
+    await strike('Backspace', true)
+    await strike('/')
+    type(document.querySelector<HTMLInputElement>('[aria-label="Search the gallery"]'), 'fox')
+    expect(document.body.textContent).toContain('Undo')
+
+    await visit('#/settings')
+    await press('Erase')
+    type(dialog()?.querySelector('input'), 'ERASE')
+    await press('Erase everything')
+    await vi.waitFor(() => expect(document.body.textContent).not.toContain('Undo'))
+
+    await visit('#/gallery')
+    expect(document.querySelector('h2')?.textContent).toBe('Nothing here yet')
 })
