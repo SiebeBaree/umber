@@ -32,6 +32,13 @@ export function offlineError(providerName: string): LostTouchError {
     )
 }
 
+/** For a maker that takes a run and gives Umber nothing to ask about it with. It may be made and billed. */
+export function nothingToFollowError(providerName: string): LostTouchError {
+    return new LostTouchError(
+        `${providerName} took this run but did not say how to follow it. Look at your ${providerName} account before you try again.`,
+    )
+}
+
 /**
  * The catch-all for a response nobody planned for.
  *

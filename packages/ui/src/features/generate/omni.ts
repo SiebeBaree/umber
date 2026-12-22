@@ -1,4 +1,4 @@
-import { GenerationError, moderationError } from './errors'
+import { GenerationError, moderationError, nothingToFollowError } from './errors'
 import {
     googleHeaders,
     googleKeyOf,
@@ -114,7 +114,7 @@ async function startOmni(request: EngineRequest): Promise<string> {
     })) as InteractionResponse | null
 
     if (typeof body?.id !== 'string' || body.id === '') {
-        throw new GenerationError('Google accepted the run but returned nothing to follow.')
+        throw nothingToFollowError('Google')
     }
 
     return body.id

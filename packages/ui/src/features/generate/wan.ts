@@ -1,6 +1,6 @@
 import { httpFetch } from '../../lib/http'
 import { alibabaApiRoot, alibabaHeadersOf, toAlibabaError } from './alibaba'
-import { GenerationError, offlineError } from './errors'
+import { GenerationError, nothingToFollowError, offlineError } from './errors'
 import type { EngineRequest } from './request'
 import { awaitJob, encodeDataUri, fetchBinary, readJson, submitOrResume } from './shared'
 
@@ -96,7 +96,7 @@ async function createWanTask(request: EngineRequest): Promise<string> {
     const taskId = task?.output?.task_id
 
     if (typeof taskId !== 'string' || taskId === '') {
-        throw new GenerationError('Alibaba accepted the run but returned no task to follow.')
+        throw nothingToFollowError('Alibaba')
     }
 
     return taskId

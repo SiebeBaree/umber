@@ -1,5 +1,5 @@
 import { httpFetch } from '../../lib/http'
-import { GenerationError, offlineError, unexpectedError } from './errors'
+import { GenerationError, nothingToFollowError, offlineError, unexpectedError } from './errors'
 import type { KeyVerification } from './openai'
 import type { EngineRequest } from './request'
 import { awaitJob, fanOut, fetchBinary, readJson } from './shared'
@@ -76,7 +76,7 @@ async function submitJob(request: EngineRequest): Promise<string> {
     const id = submitted?.data?.id
 
     if (typeof id !== 'string' || id === '') {
-        throw new GenerationError('ImagineArt returned no job for this prompt. Try again.')
+        throw nothingToFollowError('ImagineArt')
     }
 
     return id

@@ -1,5 +1,11 @@
 import { httpFetch } from '../../lib/http'
-import { GenerationError, moderationError, offlineError, unexpectedError } from './errors'
+import {
+    GenerationError,
+    moderationError,
+    nothingToFollowError,
+    offlineError,
+    unexpectedError,
+} from './errors'
 import type { KeyVerification } from './openai'
 import type { EngineRequest } from './request'
 import { awaitJob, encodeDataUri, fetchBinary, readJson } from './shared'
@@ -120,7 +126,7 @@ export async function createRunwayTask(
     const task = (await readJson(response)) as RunwayTask | null
 
     if (typeof task?.id !== 'string' || task.id === '') {
-        throw new GenerationError('Runway accepted the run but returned no task to follow.')
+        throw nothingToFollowError('Runway')
     }
 
     return task.id

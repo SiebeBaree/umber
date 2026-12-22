@@ -1,5 +1,5 @@
 import { httpFetch } from '../../lib/http'
-import { AccessError, GenerationError, offlineError } from './errors'
+import { AccessError, GenerationError, nothingToFollowError, offlineError } from './errors'
 import type { EngineRequest } from './request'
 import { awaitJob, encodeBase64, fetchBinary, readJson, submitOrResume } from './shared'
 
@@ -75,7 +75,7 @@ async function headersOf(request: EngineRequest): Promise<Readonly<Record<string
 interface KlingEnvelope<T> {
     readonly code?: number
     readonly message?: string
-    readonly data?: T
+    readonly data?: T | null
 }
 
 interface KlingTask {
@@ -95,11 +95,17 @@ async function unwrap<T>(response: Response, providerAction: string): Promise<T>
 
     const body = (await readJson(response)) as KlingEnvelope<T> | null
 
-    if (!response.ok || body === null || body.code !== 0 || body.data === undefined) {
+    if (!response.ok || (body !== null && body.code !== 0)) {
         throw new GenerationError(`Kling could not ${providerAction}. Try again.`)
     }
 
-    return body.data
+    const data = body?.data ?? null
+
+    if (data === null) {
+        throw nothingToFollowError('Kling')
+    }
+
+    return data
 }
 
 /** One answer about a task: the finished one, or null while it renders. */
@@ -149,7 +155,7 @@ async function createTask(
     const job = await unwrap<KlingTask>(created, 'start the run')
 
     if (typeof job.task_id !== 'string' || job.task_id === '') {
-        throw new GenerationError('Kling accepted the run but returned no task to follow.')
+        throw nothingToFollowError('Kling')
     }
 
     return `${endpoint}/${job.task_id}`

@@ -1,5 +1,5 @@
 import { httpFetch } from '../../lib/http'
-import { AccessError, GenerationError, offlineError } from './errors'
+import { AccessError, GenerationError, nothingToFollowError, offlineError } from './errors'
 import {
     generateKlingLegacyImages,
     generateKlingLegacyVideo,
@@ -126,7 +126,7 @@ async function createKlingThreeTask(request: EngineRequest): Promise<string> {
     const job = await unwrapKling<KlingV2Task>(created, 'start the run')
 
     if (typeof job.id !== 'string' || job.id === '') {
-        throw new GenerationError('Kling accepted the run but returned no task to follow.')
+        throw nothingToFollowError('Kling')
     }
 
     return job.id
@@ -232,7 +232,7 @@ async function generateKlingFourImages(request: EngineRequest): Promise<Blob[]> 
     const job = await unwrapKling<KlingV2Task>(created, 'start the run')
 
     if (typeof job.id !== 'string' || job.id === '') {
-        throw new GenerationError('Kling accepted the run but returned no task to follow.')
+        throw nothingToFollowError('Kling')
     }
 
     request.onAccepted?.()
