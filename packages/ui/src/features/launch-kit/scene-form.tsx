@@ -41,7 +41,8 @@ export function SceneForm() {
                     <span className="text-[13px] font-medium text-muted tabular-nums">
                         {formatCost(price)}
                     </span>
-                    <Button disabled={making} type="submit" variant="glass">
+                    {/* As wide as the longer label, so the price stays put. */}
+                    <Button className="min-w-38" disabled={making} type="submit" variant="glass">
                         {making ? 'Making the scene' : 'Make a scene'}
                     </Button>
                 </div>

@@ -37,7 +37,8 @@ function KitBar() {
                 value={kit.format}
             />
             <BackgroundPicker />
-            <Button disabled={exporting} onClick={run}>
+            {/* As wide as the longer word, so the centred bar stays put. */}
+            <Button className="min-w-24" disabled={exporting} onClick={run}>
                 {exporting ? 'Exporting' : 'Export'}
             </Button>
         </div>
