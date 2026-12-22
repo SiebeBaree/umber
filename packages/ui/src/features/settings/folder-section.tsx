@@ -4,23 +4,39 @@ import { useCallback, useEffect, useState } from 'react'
 import { Button } from '../../components/ui/button'
 import { useHost } from '../host/host-context'
 import type { LibraryBridge } from '../library/contract'
+import { useNotifications } from '../notifications/notifications-context'
 
 /** Where the files go, read once and again after a change. Null until the shell has answered. */
 function useFolder(library: LibraryBridge) {
+    const { notify } = useNotifications()
     const [folder, setFolder] = useState<string | null>(null)
 
     useEffect(() => {
-        void library.folder().then(setFolder)
-    }, [library])
+        library
+            .folder()
+            .then(setFolder)
+            .catch(() => {
+                notify('Umber could not find your folder', 'Press Change to pick it again.')
+            })
+    }, [library, notify])
 
     const change = useCallback(() => {
-        void library.chooseFolder().then(setFolder)
-    }, [library])
+        library
+            .chooseFolder()
+            .then(setFolder)
+            .catch(() => {
+                notify('Umber could not change your folder', 'Try again.')
+            })
+    }, [library, notify])
 
     const open = useCallback(() => {
-        // A folder that is gone and cannot be made again has nothing to open.
-        void library.openFolder().catch(() => null)
-    }, [library])
+        library.openFolder().catch(() => {
+            notify(
+                'Umber could not open your folder',
+                'Check that it still exists or pick another one.',
+            )
+        })
+    }, [library, notify])
 
     return { folder, change, open }
 }

@@ -137,8 +137,8 @@ export class Library {
     /** Later files go here. The ones already written stay where they are. */
     useFolder(folder: string): Promise<void> {
         return this.serialize(async () => {
+            await this.persist(folder)
             this.chosenFolder = folder
-            await this.persist()
         })
     }
 
@@ -204,9 +204,9 @@ export class Library {
         }
     }
 
-    private persist(): Promise<void> {
+    private persist(folder = this.chosenFolder): Promise<void> {
         return writeJson(this.options.indexPath, {
-            folder: this.chosenFolder,
+            folder,
             files: Object.fromEntries(this.files),
         })
     }

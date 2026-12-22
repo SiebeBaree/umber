@@ -29,11 +29,12 @@ const vault: KeyVault = {
 }
 
 const save = vi.fn<NonNullable<Host['library']>['save']>()
+const folder = vi.fn<NonNullable<Host['library']>['folder']>()
 const onRunsAtRisk = vi.fn<(count: number) => void>()
 const host: Host = {
     onRunsAtRisk,
     library: {
-        folder: () => Promise.resolve('~/Pictures/Umber'),
+        folder,
         chooseFolder: () => Promise.resolve('~/Pictures/Umber'),
         openFolder: () => Promise.resolve(),
         save,
@@ -92,6 +93,7 @@ beforeEach(async () => {
     URL.createObjectURL = vi.fn(() => 'blob:umber')
     URL.revokeObjectURL = vi.fn()
     save.mockReset().mockResolvedValue()
+    folder.mockReset().mockResolvedValue('~/Pictures/Umber')
     onRunsAtRisk.mockReset()
     engine.run.mockReset().mockResolvedValue([new Blob(['one']), new Blob(['two'])])
 
@@ -133,6 +135,16 @@ test('a folder that cannot be written is reported once and never fails a run', a
     save.mockRejectedValue(new Error('EACCES'))
     await run('a pier')
     expect(stores.notices?.notifications).toHaveLength(2)
+})
+
+test('a folder that does not even say where it is still gets its report', async () => {
+    save.mockRejectedValue(new Error('EACCES'))
+    folder.mockRejectedValue(new Error('no answer'))
+    await run('a lighthouse')
+
+    expect(stores.notices?.notifications.map(({ body }) => body)).toEqual([
+        'Umber could not save to your folder.',
+    ])
 })
 
 test('a run still rendering when Erase all data clears the stage is never saved', async () => {

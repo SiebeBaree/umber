@@ -187,6 +187,13 @@ test('the folder and the files are remembered, and older files stay where they w
     expect(await reopened.pathOf(owl.id)).toBe(join(root, 'Elsewhere', '2026-12-22 an owl.png'))
 })
 
+test('a choice that cannot be written down is not made', async () => {
+    const library = await open()
+    await mkdir(join(root, 'library.json'))
+    await expect(library.useFolder(join(root, 'Elsewhere'))).rejects.toThrow()
+    expect(library.folder).toBe(pictures())
+})
+
 test('trash takes the file and its details, and skips what is not there', async () => {
     const library = await open()
     const [fox, owl] = [creation('a fox'), creation('an owl')]

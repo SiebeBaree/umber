@@ -30,10 +30,8 @@ export function useFolderCopies(): (records: readonly CreationRecord[]) => void 
                 } catch {
                     if (!reported.current) {
                         reported.current = true
-                        notify(
-                            'Not saved to your folder',
-                            `Umber could not save to ${await library.folder()}.`,
-                        )
+                        const folder = await library.folder().catch(() => 'your folder')
+                        notify('Not saved to your folder', `Umber could not save to ${folder}.`)
                     }
                 }
             }
