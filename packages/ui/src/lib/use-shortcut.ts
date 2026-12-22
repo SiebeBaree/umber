@@ -57,6 +57,14 @@ export function matchesShortcut(event: KeyboardEvent, shortcut: Shortcut): boole
 }
 
 /**
+ * For whatever opens over the page, as its `onEscapeKeyDown`: the Escape that
+ * closes a menu or a dialog must not also back out of something behind it.
+ */
+export function keepFromShortcuts(event: KeyboardEvent): void {
+    event.stopPropagation()
+}
+
+/**
  * Runs `handler` when the shortcut is pressed anywhere in the app.
  *
  * `shortcut` is expected to be a module-level constant: the listener is bound

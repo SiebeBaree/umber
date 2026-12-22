@@ -3,6 +3,7 @@ import { Dialog as DialogPrimitive } from 'radix-ui'
 import type { ComponentProps } from 'react'
 
 import { cn } from '../../lib/cn'
+import { keepFromShortcuts } from '../../lib/use-shortcut'
 
 /**
  * A modal glass panel over a dimmed canvas. Like the dropdown menu, Radix keeps
@@ -63,7 +64,11 @@ export function DialogContent({
     return (
         <DialogPrimitive.Portal>
             <DialogPrimitive.Overlay className={OVERLAY_CLASSES} />
-            <DialogPrimitive.Content className={cn(CONTENT_CLASSES, className)} {...rest}>
+            <DialogPrimitive.Content
+                className={cn(CONTENT_CLASSES, className)}
+                onEscapeKeyDown={keepFromShortcuts}
+                {...rest}
+            >
                 {children}
                 {showClose ? (
                     <DialogPrimitive.Close asChild>

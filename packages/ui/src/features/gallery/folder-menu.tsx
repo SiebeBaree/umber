@@ -1,0 +1,118 @@
+import { Folder } from 'lucide-react'
+import { useCallback, useMemo, useState } from 'react'
+
+import { Button } from '../../components/ui/button'
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuRadioGroup,
+    DropdownMenuRadioItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '../../components/ui/dropdown-menu'
+import { Tooltip } from '../../components/ui/tooltip'
+import { patchCreations } from './creations-db'
+import { useGallery } from './gallery-context'
+import { NewFolderDialog } from './new-folder-dialog'
+import type { Creation } from './records'
+import { folderNames } from './search-query'
+
+/** The folders in use, with a check at the one the whole selection is in. */
+function FolderList({
+    folders,
+    onPick,
+    selected,
+}: {
+    readonly folders: readonly string[]
+    readonly selected: readonly Creation[]
+    readonly onPick: (folder: string) => void
+}) {
+    const shared = folders.find((name) => selected.every(({ folder }) => folder === name))
+
+    if (folders.length === 0) {
+        return null
+    }
+
+    return (
+        <>
+            <DropdownMenuRadioGroup onValueChange={onPick} value={shared ?? ''}>
+                {folders.map((folder) => (
+                    <DropdownMenuRadioItem key={folder} value={folder}>
+                        <span className="truncate">{folder}</span>
+                    </DropdownMenuRadioItem>
+                ))}
+            </DropdownMenuRadioGroup>
+            <DropdownMenuSeparator />
+        </>
+    )
+}
+
+interface FolderMenuProps {
+    readonly selected: readonly Creation[]
+    readonly onFiled: () => void
+}
+
+/**
+ * Files the selected creations. A folder is only a name on a creation, so making
+ * one is filing something under a new name, and a folder nobody uses is gone.
+ */
+function useFiling({ onFiled, selected }: FolderMenuProps) {
+    const { creations } = useGallery()
+    const folders = useMemo(() => folderNames(creations?.kept ?? []), [creations])
+
+    const file = useCallback(
+        (folder: string | null) => {
+            const ids = selected.map(({ id }) => id)
+
+            void patchCreations(ids, { folder: folder ?? undefined })
+            onFiled()
+        },
+        [onFiled, selected],
+    )
+
+    // "launch" is the "Launch" that is already there.
+    const create = useCallback(
+        (name: string) => {
+            file(folders.find((folder) => folder.toLowerCase() === name.toLowerCase()) ?? name)
+        },
+        [file, folders],
+    )
+
+    const takeOut = useCallback(() => {
+        file(null)
+    }, [file])
+
+    return { create, file, folders, takeOut }
+}
+
+export function FolderMenu(props: FolderMenuProps) {
+    const { create, file, folders, takeOut } = useFiling(props)
+    const [naming, setNaming] = useState(false)
+
+    const startNaming = useCallback(() => {
+        setNaming(true)
+    }, [])
+
+    return (
+        <>
+            <DropdownMenu>
+                <Tooltip label="Folder">
+                    <DropdownMenuTrigger asChild>
+                        <Button aria-label="Folder" size="icon-sm" variant="ghost">
+                            <Folder aria-hidden />
+                        </Button>
+                    </DropdownMenuTrigger>
+                </Tooltip>
+                <DropdownMenuContent className="max-w-72" side="top" sideOffset={14}>
+                    <FolderList folders={folders} onPick={file} selected={props.selected} />
+                    <DropdownMenuItem onSelect={startNaming}>New folder</DropdownMenuItem>
+                    {props.selected.some(({ folder }) => folder !== undefined) ? (
+                        <DropdownMenuItem onSelect={takeOut}>Remove from folder</DropdownMenuItem>
+                    ) : null}
+                </DropdownMenuContent>
+            </DropdownMenu>
+            <NewFolderDialog onCreate={create} onOpenChange={setNaming} open={naming} />
+        </>
+    )
+}

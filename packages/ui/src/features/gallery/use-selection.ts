@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import {
     EMPTY_SELECTION,
@@ -33,10 +33,13 @@ export interface Selection {
  */
 export function useSelection(orderedIds: readonly string[]): Selection {
     const [state, setState] = useState(EMPTY_SELECTION)
+    // Read as a sweep happens, so the tiles keep one `extend` as the wall changes.
+    const orderRef = useRef(orderedIds)
 
     // Prune returns the same state when nothing changed, so this settles
     // without a second render on the reloads that touched nothing selected.
     useEffect(() => {
+        orderRef.current = orderedIds
         setState((current) => pruneSelection(current, orderedIds))
     }, [orderedIds])
 
@@ -44,12 +47,9 @@ export function useSelection(orderedIds: readonly string[]): Selection {
         setState((current) => toggleSelection(current, id))
     }, [])
 
-    const extend = useCallback(
-        (id: string) => {
-            setState((current) => extendSelection(current, orderedIds, id))
-        },
-        [orderedIds],
-    )
+    const extend = useCallback((id: string) => {
+        setState((current) => extendSelection(current, orderRef.current, id))
+    }, [])
 
     // No anchor after a sweep: a marquee has no single "last touched" tile.
     const replace = useCallback((ids: ReadonlySet<string>) => {

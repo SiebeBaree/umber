@@ -1,7 +1,8 @@
 import { act, StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
+import { NotificationStack } from '../packages/ui/src/features/notifications/notification-stack'
 import {
     NotificationsProvider,
     useNotifications,
@@ -9,8 +10,8 @@ import {
 } from '../packages/ui/src/features/notifications/notifications-context'
 
 /**
- * The notice store: nothing expires on its own, and the column never outgrows
- * the corner it lives in.
+ * The notices: bad news waits to be dismissed, a confirmation leaves when its
+ * time is up, and the column never outgrows the corner it lives in.
  */
 
 const store: { api: NotificationsApi | null } = { api: null }
@@ -38,6 +39,7 @@ function mount() {
             <StrictMode>
                 <NotificationsProvider>
                     <Probe />
+                    <NotificationStack />
                 </NotificationsProvider>
             </StrictMode>,
         )
@@ -50,6 +52,12 @@ function notify(title: string) {
     })
 }
 
+function wait(ms: number) {
+    act(() => {
+        vi.advanceTimersByTime(ms)
+    })
+}
+
 declare global {
     var IS_REACT_ACT_ENVIRONMENT: boolean
 }
@@ -57,6 +65,11 @@ declare global {
 beforeEach(() => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true
     store.api = null
+    document.body.replaceChildren()
+})
+
+afterEach(() => {
+    vi.useRealTimers()
 })
 
 test('a notice stays until it is dismissed', () => {
@@ -90,4 +103,42 @@ test('the column never grows past what fits in the corner', () => {
         'fourth',
         'fifth',
     ])
+})
+
+test('a confirmation leaves by itself, but not from under the pointer', () => {
+    vi.useFakeTimers()
+    mount()
+
+    act(() => {
+        api().notify('Deleted', null, { lifetime: 8000 })
+    })
+
+    const card = document.querySelector('li')
+    wait(7000)
+    act(() => {
+        card?.dispatchEvent(new MouseEvent('pointerover', { bubbles: true }))
+    })
+    wait(20_000)
+    expect(api().notifications).toHaveLength(1)
+
+    act(() => {
+        card?.dispatchEvent(new MouseEvent('pointerout', { bubbles: true }))
+    })
+    wait(8000)
+    expect(api().notifications).toEqual([])
+})
+
+test('the action of a notice runs once and takes the notice down', () => {
+    const undo = vi.fn<() => void>()
+    mount()
+
+    act(() => {
+        api().notify('Deleted', null, { action: { label: 'Undo', run: undo } })
+    })
+    act(() => {
+        document.querySelector<HTMLButtonElement>('li button')?.click()
+    })
+
+    expect(undo).toHaveBeenCalledTimes(1)
+    expect(api().notifications).toEqual([])
 })

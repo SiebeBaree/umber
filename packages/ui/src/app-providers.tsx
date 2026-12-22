@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react'
 
 import { DraftProvider } from './features/create/draft-context'
+import { GalleryProvider } from './features/gallery/gallery-context'
 import { GenerationProvider } from './features/generate/generation-context'
 import { HostProvider, type Host } from './features/host/host-context'
 import { KeysProvider } from './features/keys/keys-context'
@@ -48,7 +49,7 @@ export function AppProviders({
                                 <TemplatesProvider>
                                     <McpProvider bridge={mcp}>
                                         <UpdatesProvider checker={updates}>
-                                            {children}
+                                            <GalleryProvider>{children}</GalleryProvider>
                                         </UpdatesProvider>
                                     </McpProvider>
                                 </TemplatesProvider>

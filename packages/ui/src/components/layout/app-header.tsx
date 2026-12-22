@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 
 import { ClearStageButton } from '../../features/create/clear-stage'
+import { GallerySearchButton } from '../../features/gallery/gallery-search-button'
 import { useUpdates } from '../../features/updates/updates-context'
 import { cn } from '../../lib/cn'
 import { SlidingIndicator } from '../ui/sliding-indicator'
@@ -136,9 +137,10 @@ export function AppHeader() {
 
             <PrimaryNav />
 
-            {/* Usage and Settings stay anchored; Clear appears to their left. */}
+            {/* Usage and Settings stay anchored; a page's own button appears to their left. */}
             <div className="flex items-center gap-2 justify-self-end">
                 <ClearStageButton />
+                <GallerySearchButton />
                 <UsageButton />
                 <SettingsButton updateWaiting={updates.status.latestVersion !== null} />
             </div>

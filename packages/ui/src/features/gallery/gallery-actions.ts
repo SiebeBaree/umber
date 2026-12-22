@@ -1,149 +1,78 @@
 import { useCallback, useMemo, useState } from 'react'
 
 import { useShortcut, type Shortcut } from '../../lib/use-shortcut'
-import type { DeleteSubject } from './delete-confirm-dialog'
-import type { DeleteRequest } from './gallery-tile'
+import { deleteCreations, patchCreations } from './creations-db'
+import { useGallery } from './gallery-context'
 import type { Creation } from './records'
-import { isCreation, type GalleryEntry } from './use-gallery-entries'
+import type { SelectRequest, TileActions } from './tile-controls'
+import type { GalleryEntries } from './use-gallery-entries'
 import type { Selection } from './use-selection'
 
 /**
- * What the gallery page *does* — opening a creation, deleting with a question
- * in front of it, and the keyboard that drives both — kept here so the page
- * itself is just the wall and the surfaces floating over it.
+ * What the gallery page *does* — opening a creation, deleting and undoing it,
+ * and the keyboard that drives both — kept here so the page itself is just the
+ * wall and the surfaces floating over it.
  */
 
 export interface OpenImage {
     readonly image: Creation | null
-    readonly openId: string | null
     readonly open: (id: string) => void
     readonly close: () => void
-    readonly deleteImages: (ids: readonly string[]) => void
+    /** Deleting the open creation takes its view down with it. */
+    readonly remove: (ids: readonly string[]) => void
 }
 
 /**
  * Which creation the detail view is showing, held by id rather than by value
  * so a reload behind the dialog cannot leave it pointing at a dead URL.
  */
-export function useOpenImage(
-    entries: readonly GalleryEntry[],
-    remove: (ids: readonly string[]) => void,
-): OpenImage {
-    const [openId, setOpenId] = useState<string | null>(null)
-
-    const image = useMemo(() => {
-        const found = entries.find((entry) => isCreation(entry) && entry.id === openId)
-
-        return found?.kind === 'creation' ? found.image : null
-    }, [entries, openId])
+export function useOpenImage(kept: readonly Creation[]): OpenImage {
+    const { remove: moveToTrash } = useGallery()
+    const [openId, open] = useState<string | null>(null)
+    const image = useMemo(() => kept.find(({ id }) => id === openId) ?? null, [kept, openId])
 
     const close = useCallback(() => {
-        setOpenId(null)
+        open(null)
     }, [])
 
-    // Deleting the open creation takes its view down with it.
-    const deleteImages = useCallback(
+    const remove = useCallback(
         (ids: readonly string[]) => {
-            setOpenId((current) => (current !== null && ids.includes(current) ? null : current))
-            remove(ids)
+            close()
+            moveToTrash(ids)
         },
-        [remove],
+        [close, moveToTrash],
     )
 
-    return { image, openId, open: setOpenId, close, deleteImages }
+    return { image, open, close, remove }
 }
 
-/**
- * What the confirmation is about. Pending ids with no entries behind them —
- * the run they belonged to reloaded the list underneath — ask about nothing,
- * so the question closes itself.
- */
-function deleteSubject(
-    entries: readonly GalleryEntry[],
-    pendingIds: readonly string[] | null,
-): DeleteSubject | null {
-    if (pendingIds === null) {
-        return null
-    }
+function setFavorite(id: string, favorite: boolean): void {
+    void patchCreations([id], { favorite: favorite || undefined })
+}
 
-    const pending = new Set(pendingIds)
-    const doomed = entries.filter(
-        (entry): entry is Extract<GalleryEntry, { kind: 'creation' }> =>
-            isCreation(entry) && pending.has(entry.id),
+function deleteForGood(ids: readonly string[]): void {
+    void deleteCreations(ids)
+}
+
+export function useTileActions(open: (id: string) => void, select: SelectRequest): TileActions {
+    const { putBack, remove } = useGallery()
+
+    return useMemo(
+        () => ({ open, select, setFavorite, remove, putBack, deleteForGood }),
+        [open, putBack, remove, select],
     )
-    const [first] = doomed
-
-    if (first === undefined) {
-        return null
-    }
-
-    return doomed.length === 1
-        ? { kind: 'one', prompt: first.image.prompt }
-        : { kind: 'many', count: doomed.length }
-}
-
-export interface DeleteFlow {
-    readonly request: DeleteRequest
-    readonly confirm: () => void
-    readonly cancel: () => void
-    readonly subject: DeleteSubject | null
-}
-
-/**
- * Deleting, with the question in front of it: a request parks the creations
- * until the dialog comes back with an answer. Shift on the click skips
- * straight to the deletion, which is the whole point of the modifier — the
- * confirmation is there for the accidental click, not for the person clearing
- * out a dozen pictures on purpose.
- */
-export function useDeleteFlow(
-    entries: readonly GalleryEntry[],
-    remove: (ids: readonly string[]) => void,
-): DeleteFlow {
-    const [pendingIds, setPendingIds] = useState<readonly string[] | null>(null)
-
-    const request = useCallback<DeleteRequest>(
-        (ids, immediate) => {
-            if (ids.length === 0) {
-                return
-            }
-
-            if (immediate) {
-                remove(ids)
-
-                return
-            }
-
-            setPendingIds(ids)
-        },
-        [remove],
-    )
-
-    const cancel = useCallback(() => {
-        setPendingIds(null)
-    }, [])
-
-    const confirm = useCallback(() => {
-        if (pendingIds !== null) {
-            remove(pendingIds)
-        }
-
-        setPendingIds(null)
-    }, [pendingIds, remove])
-
-    const subject = useMemo(() => deleteSubject(entries, pendingIds), [entries, pendingIds])
-
-    return { request, confirm, cancel, subject }
 }
 
 /** ⌘⌫, the system gesture for "throw this away". */
 const DELETE_CREATION: Shortcut = { key: 'Backspace', meta: true }
 
+const UNDO_DELETE: Shortcut = { key: 'z', meta: true }
+
 /** ⌘A sweeps the whole wall into the selection. */
 const SELECT_ALL: Shortcut = { key: 'a', meta: true }
 
-/** Escape puts a selection down, the way it backs out of everything else. */
-const CLEAR_SELECTION: Shortcut = { key: 'Escape' }
+/** Escape backs out of one thing at a time: the selection, then the search. */
+const BACK_OUT: Shortcut = { key: 'Escape' }
 
 /**
  * Which creation the keyboard is on: the tile holding focus, found by walking
@@ -163,33 +92,40 @@ function focusedCreationId(): string | null {
 /**
  * The gallery's keyboard. ⌘⌫ deletes the most deliberate thing on screen: the
  * creation open in the detail view, else the live selection — the biggest
- * thing "delete" could mean — else the tile holding focus. ⌘A and Escape only
- * answer while no dialog is up: an open dialog owns the keyboard, and Escape
- * is its way out.
+ * thing "delete" could mean — else the tile holding focus. It does nothing in
+ * the trash, where deleting has no undo. ⌘A and Escape only answer while no
+ * dialog is up: an open dialog owns the keyboard, and Escape is its way out.
  */
 export function useGalleryShortcuts(
-    entries: readonly GalleryEntry[],
-    detail: OpenImage,
-    deletion: DeleteFlow,
+    { entries, inTrash }: GalleryEntries,
+    { image, remove }: OpenImage,
     selection: Selection,
 ): void {
-    const dialogOpen = detail.image !== null || deletion.subject !== null
-    const hasCreations = entries.some((entry) => isCreation(entry))
+    const { search, setSearch, undo } = useGallery()
+    const atWall = image === null
 
-    useShortcut(DELETE_CREATION, () => {
-        if (detail.openId !== null) {
-            deletion.request([detail.openId], false)
+    const removeCurrent = useCallback(() => {
+        const focused = focusedCreationId()
+
+        if (image !== null) {
+            remove([image.id])
         } else if (selection.active) {
-            deletion.request(selection.ids, false)
-        } else {
-            const focused = focusedCreationId()
-
-            if (focused !== null) {
-                deletion.request([focused], false)
-            }
+            remove(selection.ids)
+        } else if (focused !== null) {
+            remove([focused])
         }
-    })
+    }, [image, remove, selection])
 
-    useShortcut(SELECT_ALL, selection.selectAll, hasCreations && !dialogOpen)
-    useShortcut(CLEAR_SELECTION, selection.clear, selection.active && !dialogOpen)
+    const backOut = useCallback(() => {
+        if (selection.active) {
+            selection.clear()
+        } else {
+            setSearch(null)
+        }
+    }, [selection, setSearch])
+
+    useShortcut(DELETE_CREATION, removeCurrent, !inTrash)
+    useShortcut(UNDO_DELETE, undo)
+    useShortcut(SELECT_ALL, selection.selectAll, atWall && entries.length > 0)
+    useShortcut(BACK_OUT, backOut, atWall && (selection.active || search !== null))
 }

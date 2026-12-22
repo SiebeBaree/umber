@@ -15,6 +15,26 @@ const usageMemory = new Map<string, UsageRecord>()
 /** How long a deleted creation can still be put back. */
 const TRASH_DAYS = 30
 
+const listeners = new Set<() => void>()
+
+/**
+ * Calls back after anything stored here has changed, whoever changed it, so a
+ * screen that shows it can read it again. Returns the way to stop listening.
+ */
+export function onCreationsChange(listener: () => void): () => void {
+    listeners.add(listener)
+
+    return () => {
+        listeners.delete(listener)
+    }
+}
+
+function announce(): void {
+    for (const listener of listeners) {
+        listener()
+    }
+}
+
 async function allCreations(): Promise<readonly CreationRecord[]> {
     if (!hasLocalDb()) return [...memory.values()]
 
@@ -64,6 +84,7 @@ export async function saveCreations(
             usageMemory.set(next.id, usageOf(next))
             saved.push(next)
         }
+        announce()
 
         return saved
     }
@@ -84,6 +105,8 @@ export async function saveCreations(
 
         return null
     })
+    announce()
+
     return saved
 }
 
@@ -97,6 +120,7 @@ export async function patchCreations(ids: readonly string[], patch: CreationPatc
             const record = memory.get(id)
             if (record !== undefined) memory.set(id, { ...record, ...patch })
         }
+        announce()
 
         return
     }
@@ -112,6 +136,7 @@ export async function patchCreations(ids: readonly string[], patch: CreationPatc
 
         return null
     })
+    announce()
 }
 
 /** Erases creations for good. The gallery's delete sets `deletedAt` instead. */
@@ -120,6 +145,7 @@ export async function deleteCreations(ids: readonly string[]): Promise<void> {
         for (const id of ids) {
             memory.delete(id)
         }
+        announce()
 
         return
     }
@@ -131,6 +157,7 @@ export async function deleteCreations(ids: readonly string[]): Promise<void> {
 
         return null
     })
+    announce()
 }
 
 /** Erases whatever has been in the trash for longer than thirty days. */
@@ -159,6 +186,7 @@ export async function clearCreations(): Promise<void> {
     if (!hasLocalDb()) {
         memory.clear()
         usageMemory.clear()
+        announce()
 
         return
     }
@@ -169,6 +197,7 @@ export async function clearCreations(): Promise<void> {
 
         return store('runs').clear()
     })
+    announce()
 }
 
 /** Usage survives gallery deletion and is cleared by Erase all data. */
@@ -185,11 +214,13 @@ export async function listUsage(): Promise<readonly UsageRecord[]> {
 export async function saveFailure(record: UsageRecord): Promise<void> {
     if (!hasLocalDb()) {
         usageMemory.set(record.id, record)
+        announce()
 
         return
     }
 
     await withStores(['usage'], 'readwrite', (store) => store('usage').put(record))
+    announce()
 }
 
 /** One creation, unless it was deleted. */

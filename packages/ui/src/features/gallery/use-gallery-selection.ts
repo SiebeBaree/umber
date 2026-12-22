@@ -1,74 +1,45 @@
 import { useCallback, useMemo } from 'react'
 
-import { downloadImages } from './download'
-import type { DeleteRequest, SelectRequest } from './gallery-tile'
 import { useMarquee, type Marquee } from './marquee'
 import type { Creation } from './records'
-import { isCreation, type CreationEntry, type GalleryEntry } from './use-gallery-entries'
+import type { SelectRequest } from './tile-controls'
+import type { GalleryEntry } from './use-gallery-entries'
 import { useSelection, type Selection } from './use-selection'
 
 export interface GallerySelection {
     readonly selection: Selection
+    /** The creations behind the selection, in wall order. */
+    readonly selected: readonly Creation[]
     /** A tile's ask: toggle this creation, or Shift-sweep a range onto it. */
     readonly select: SelectRequest
     /** The drag rectangle, wired to this selection. */
     readonly marquee: Marquee
-    /** The dock's two verbs, already bound to whatever is selected. */
-    readonly downloadSelection: () => void
-    readonly deleteSelection: (immediate: boolean) => void
 }
 
-/**
- * The selection as the gallery page uses it: the raw state from
- * `useSelection`, plus its verbs bound to the wall — which creations the ids
- * stand for, and what downloading or deleting them actually calls.
- */
-export function useGallerySelection(
-    entries: readonly GalleryEntry[],
-    requestDelete: DeleteRequest,
-): GallerySelection {
+/** The selection as the gallery page uses it: the raw state from `useSelection`,
+ * bound to the creations hanging on the wall. */
+export function useGallerySelection(entries: readonly GalleryEntry[]): GallerySelection {
     // The wall in display order, which is what a Shift sweep runs along.
-    const creationIds = useMemo(
-        () =>
-            entries
-                .filter((entry): entry is CreationEntry => isCreation(entry))
-                .map((entry) => entry.id),
-        [entries],
-    )
-    const selection = useSelection(creationIds)
+    const creations = useMemo(() => entries.filter((entry) => entry.kind !== 'pending'), [entries])
+    const selection = useSelection(useMemo(() => creations.map(({ id }) => id), [creations]))
     const marquee = useMarquee(selection.selectedIds, selection.replace)
+    const { extend, selectedIds, toggle } = selection
 
     const select = useCallback<SelectRequest>(
         (id, mode) => {
             if (mode === 'range') {
-                selection.extend(id)
+                extend(id)
             } else {
-                selection.toggle(id)
+                toggle(id)
             }
         },
-        [selection],
+        [extend, toggle],
     )
 
-    const selectedImages = useMemo<readonly Creation[]>(
-        () =>
-            entries
-                .filter((entry): entry is CreationEntry => isCreation(entry))
-                .filter((entry) => selection.selectedIds.has(entry.id))
-                .map((entry) => entry.image),
-        [entries, selection.selectedIds],
+    const selected = useMemo(
+        () => creations.filter(({ id }) => selectedIds.has(id)),
+        [creations, selectedIds],
     )
 
-    // Packing an archive takes a moment; the dock does not wait on it.
-    const downloadSelection = useCallback(() => {
-        void downloadImages(selectedImages)
-    }, [selectedImages])
-
-    const deleteSelection = useCallback(
-        (immediate: boolean) => {
-            requestDelete(selection.ids, immediate)
-        },
-        [requestDelete, selection.ids],
-    )
-
-    return { selection, select, marquee, downloadSelection, deleteSelection }
+    return { selection, selected, select, marquee }
 }
