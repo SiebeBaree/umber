@@ -105,7 +105,7 @@
                 "packages/ui/src/features/create/catalog/logos/index.ts",
                 "packages/ui/src/features/settings/key-providers.ts",
                 "packages/ui/src/features/generate/engine.ts",
-                "packages/ui/src/features/templates/scenes.ts"
+                "packages/ui/src/features/templates/profile/*-scenes.ts"
             ],
             "rules": {
                 // Catalog files are tables: one entry per model, provider,

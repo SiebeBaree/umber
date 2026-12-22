@@ -1,28 +1,31 @@
 import { describe, expect, test } from 'vitest'
 
-import { composePrompt, REALISM_RULES } from '../packages/ui/src/features/templates/compose-prompt'
-import { pickScenes } from '../packages/ui/src/features/templates/pick-scenes'
+import { composePrompt } from '../packages/ui/src/features/templates/profile/compose-prompt'
+import { pickScenes } from '../packages/ui/src/features/templates/profile/pick-scenes'
 import {
     MAX_SET_SIZE,
     PLATFORMS,
     RECIPES,
     type Platform,
-} from '../packages/ui/src/features/templates/platforms'
-import { SCENES, type SceneCard } from '../packages/ui/src/features/templates/scenes'
+} from '../packages/ui/src/features/templates/profile/platforms'
 import {
-    freshShot,
+    planned,
     resized,
     shuffled,
-    type TemplateSet,
-} from '../packages/ui/src/features/templates/template-set'
+    type ProfileSet,
+} from '../packages/ui/src/features/templates/profile/profile-set'
+import type { SceneCard } from '../packages/ui/src/features/templates/profile/scene-card'
+import { DECKS, sceneById } from '../packages/ui/src/features/templates/profile/scenes'
 
 /**
- * Templates stands or falls on photos that don't look generated, and most of
- * that is decided before a render: which scenes a set holds and what every
- * prompt says. These pin those decisions down.
+ * Profile photos stand or fall on not looking generated, and most of that is
+ * decided before a render: which scenes a set holds and what every prompt says.
+ * These pin those decisions down.
  */
 
 const SEEDS = Array.from({ length: 200 }, (_, seed) => seed)
+
+const ALL_SCENES = [...DECKS.linkedin, ...DECKS.instagram]
 
 /** Words that pull a model toward the glossy look the deck exists to avoid. */
 const GLOSSY = [
@@ -54,6 +57,10 @@ function count(cards: readonly SceneCard[], matches: (card: SceneCard) => boolea
     return cards.filter((card) => matches(card)).length
 }
 
+function looksAway(card: SceneCard): boolean {
+    return card.gaze !== 'camera'
+}
+
 function mostRepeated(cards: readonly SceneCard[], key: (card: SceneCard) => string): number {
     const tally = new Map<string, number>()
 
@@ -64,13 +71,13 @@ function mostRepeated(cards: readonly SceneCard[], key: (card: SceneCard) => str
     return Math.max(...tally.values())
 }
 
-describe('the scene deck', () => {
+describe('the scene decks', () => {
     test('ids are unique, since recent sets are remembered by them', () => {
-        expect(new Set(SCENES.map((card) => card.id)).size).toBe(SCENES.length)
+        expect(new Set(ALL_SCENES.map((card) => card.id)).size).toBe(ALL_SCENES.length)
     })
 
     test('no prompt asks for the glossy look', () => {
-        for (const card of SCENES) {
+        for (const card of ALL_SCENES) {
             const prompt = card.prompt.toLowerCase()
 
             for (const word of GLOSSY) {
@@ -79,12 +86,12 @@ describe('the scene deck', () => {
         }
     })
 
-    test('every platform can fill its largest set', () => {
-        for (const platform of PLATFORMS) {
-            expect(
-                count(SCENES, (card) => card.platforms.includes(platform)),
-            ).toBeGreaterThanOrEqual(MAX_SET_SIZE)
-        }
+    test('a dating profile opens with a clear face and never shows a back', () => {
+        const faces = DECKS.tinder.filter((card) => card.slot === 'face')
+
+        expect(faces.length).toBeGreaterThanOrEqual(10)
+        expect(faces.every((card) => card.gaze === 'camera' && card.shotBy === 'friend')).toBe(true)
+        expect(DECKS.tinder.some((card) => card.gaze === 'hidden')).toBe(false)
     })
 })
 
@@ -96,7 +103,7 @@ describe('picking a set', () => {
 
                 expect(set).toHaveLength(MAX_SET_SIZE)
                 expect(new Set(set.map((card) => card.id)).size).toBe(MAX_SET_SIZE)
-                expect(set.every((card) => card.platforms.includes(platform))).toBe(true)
+                expect(set.every((card) => DECKS[platform].includes(card))).toBe(true)
             }
         }
     })
@@ -126,40 +133,51 @@ describe('spreading a set', () => {
             expect(count(instagram, (card) => card.slot === 'face')).toBeLessThanOrEqual(2)
 
             for (const set of [tinder, instagram]) {
-                expect(count(set, (card) => card.shotBy === 'selfie')).toBeLessThanOrEqual(1)
+                expect(
+                    count(set, (card) => card.shotBy === 'selfie' || card.shotBy === 'mirror'),
+                ).toBeLessThanOrEqual(1)
             }
         }
     })
 
-    test('a default-sized set spreads its places and light', () => {
-        const platforms: readonly Platform[] = ['instagram', 'tinder']
-
-        for (const platform of platforms) {
+    test('a set of the usual size never repeats a place, an outfit or a pose', () => {
+        for (const platform of PLATFORMS) {
             for (const seed of SEEDS) {
                 const set = pickScenes({ platform, count: RECIPES[platform].defaultCount, seed })
 
-                expect(mostRepeated(set, (card) => card.place)).toBeLessThanOrEqual(2)
-                expect(mostRepeated(set, (card) => card.light)).toBeLessThanOrEqual(3)
+                expect(mostRepeated(set, (card) => card.place)).toBe(1)
+                expect(mostRepeated(set, (card) => card.outfit)).toBe(1)
+                expect(mostRepeated(set, (card) => card.pose)).toBe(1)
             }
         }
     })
 
-    test('recent scenes come back only once the fresh ones run out', () => {
-        const first = pickScenes({ platform: 'linkedin', count: 4, seed: 1 })
-        const recent = first.map((card) => card.id)
-        const second = pickScenes({ platform: 'linkedin', count: 4, seed: 2, recent })
+    test('the next set holds none of the last one', () => {
+        for (const platform of PLATFORMS) {
+            const size = RECIPES[platform].defaultCount
+            const recent = pickScenes({ platform, count: size, seed: 1 }).map((card) => card.id)
+            const next = pickScenes({ platform, count: size, seed: 2, recent })
 
-        expect(second.some((card) => recent.includes(card.id))).toBe(false)
+            expect(next.some((card) => recent.includes(card.id))).toBe(false)
+        }
+    })
+})
+
+describe('where they look', () => {
+    test('some photos look away, and a LinkedIn set at most one', () => {
+        for (const seed of SEEDS) {
+            const linkedin = pickScenes({ platform: 'linkedin', count: 4, seed })
+            const instagram = pickScenes({ platform: 'instagram', count: 8, seed })
+
+            expect(count(linkedin, looksAway)).toBeLessThanOrEqual(1)
+            expect(count(instagram, looksAway)).toBeGreaterThanOrEqual(2)
+            expect(count(instagram, looksAway)).toBeLessThanOrEqual(5)
+        }
     })
 })
 
 describe('changing a planned set', () => {
-    const set: TemplateSet = {
-        platform: 'instagram',
-        shots: pickScenes({ platform: 'instagram', count: 4, seed: 7 }).map((card) =>
-            freshShot(card),
-        ),
-    }
+    const set = planned('instagram', 4, [])
     const [first, second, third, fourth] = set.shots
 
     if (
@@ -171,7 +189,7 @@ describe('changing a planned set', () => {
         throw new Error('the fixture needs four shots')
     }
 
-    const touched: TemplateSet = {
+    const touched: ProfileSet = {
         ...set,
         shots: [
             { ...first, scene: 'Edited by hand.' },
@@ -198,20 +216,48 @@ describe('changing a planned set', () => {
     })
 })
 
-describe('prompts', () => {
-    test('every prompt carries the identity and realism rules around the scene', () => {
-        const prompt = composePrompt('  Sitting on a bench.  ', 3)
+/** The full prompt of a scene as it was written. */
+function promptFor(id: string, platform: Platform): string {
+    const scene = sceneById(id)
 
-        expect(prompt.split('\n\n')).toEqual([
-            expect.stringContaining(
-                'Images 1 to 3 are reference photos of the person in this photo.',
-            ),
-            'Sitting on a bench.',
-            REALISM_RULES,
-        ])
+    if (scene === undefined) {
+        throw new Error(`${id} is gone`)
+    }
+
+    return composePrompt({ card: { ...scene, ratio: '1:1' }, scene: scene.prompt }, platform, 2)
+}
+
+describe('prompts', () => {
+    const [scene] = DECKS.instagram
+
+    if (scene === undefined) {
+        throw new Error('the deck is empty')
+    }
+
+    const card = { ...scene, ratio: '3:4' as const }
+
+    test('the scene as edited sits between who it is and which camera it was', () => {
+        const parts = composePrompt(
+            { card, scene: '  Sitting on a bench.  ' },
+            'instagram',
+            3,
+        ).split('\n\n')
+
+        expect(parts).toHaveLength(4)
+        expect(parts[0]).toMatch(/^Images 1 to 3 are reference photos of one real adult\./u)
+        expect(parts[1]).toBe('Sitting on a bench.')
+        expect(parts[2]).toContain('ordinary phone')
     })
 
     test('one photo is described as one', () => {
-        expect(composePrompt('A scene.', 1)).toMatch(/^Image 1 is a reference photo of the person/u)
+        expect(composePrompt({ card, scene: 'A scene.' }, 'instagram', 1)).toMatch(
+            /^Image 1 is a reference photo of one real adult\./u,
+        )
+    })
+
+    test('the camera is the one the scene was taken with', () => {
+        expect(promptFor('about-to-leave', 'tinder')).toContain('on a timer')
+        expect(promptFor('arms-length', 'tinder')).toContain('front camera')
+        expect(promptFor('office-window', 'linkedin')).toContain('decent camera')
     })
 })
