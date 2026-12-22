@@ -2,7 +2,7 @@ import { saveCreations, saveFailure } from '../gallery/creations-db'
 import { toCreation, type CreationRecord } from '../gallery/records'
 import { runGeneration, type EngineRequest } from './engine'
 import { AccessError, GenerationError, LostTouchError, messageOf } from './errors'
-import type { FinishedJob, GenerationJob, RunFiles, RunningJob } from './job'
+import type { FinishedJob, RunFiles, RunningJob } from './job'
 import { removePendingRun, savePendingRun } from './pending-runs'
 
 /**
@@ -190,10 +190,8 @@ async function performRun(
 interface RunEffects {
     /** The provider took the job and its ticket is stored, so a restart can pick it up. */
     readonly accepted: (ticket: string) => void
-    /** Hands the run's object URLs to the store, which owns them from there. */
-    readonly adopt: (jobId: string, urls: readonly string[]) => void
-    /** The run landed. `failures` names whatever it was asked for and missed. */
-    readonly settle: (outcome: GenerationJob, failures: readonly string[]) => void
+    /** The run landed. Its object URLs belong to the store from here. */
+    readonly settle: (result: RunResult) => void
     /** The run made nothing at all, for this reason. */
     readonly fail: (reason: string) => void
     /** The results are in the gallery, exactly as given here. */
@@ -271,19 +269,19 @@ export async function launchRun(
                 }
             },
         })
-        const { failures, outcome, persisted, records } = result
+        const { persisted, records } = result
 
         if (persisted) {
             effects.onPersisted(records)
         }
 
-        // Last, so a crash in between finds the clip again rather than losing it.
-        quietly(removePendingRun(job.id))
-        effects.adopt(
-            job.id,
-            outcome.outputs.map((output) => output.url),
-        )
-        effects.settle(outcome, failures)
+        // Last, so a crash in between finds the clip again rather than losing it. One
+        // the gallery could not take keeps its ticket, to be asked for at the next start.
+        if (persisted || !effects.wanted()) {
+            quietly(removePendingRun(job.id))
+        }
+
+        effects.settle(result)
         return result
     } catch (error: unknown) {
         const lost = error instanceof LostTouchError

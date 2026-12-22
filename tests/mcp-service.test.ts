@@ -27,7 +27,6 @@ vi.mock('../packages/ui/src/features/generate/engine', () => ({ runGeneration: v
 
 const effects = {
     accepted: vi.fn(),
-    adopt: vi.fn(),
     settle: vi.fn(),
     fail: vi.fn(),
     onPersisted: vi.fn(),
