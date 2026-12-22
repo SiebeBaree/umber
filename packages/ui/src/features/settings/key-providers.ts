@@ -61,7 +61,7 @@ export interface KeyProvider {
     readonly setup?: readonly [SetupStep, ...SetupStep[]]
     /** Ordered as the form shows them; the first field is always the key itself. */
     readonly fields: readonly [CredentialField, ...CredentialField[]]
-    /** A provider quirk worth a sentence in the dialog, if there is one. */
+    /** What to know before pasting. The dialog says it instead of what the key unlocks. */
     readonly note?: string
     /**
      * How this provider's keys begin, where they begin in a way no other's do.
@@ -103,7 +103,6 @@ export const KEY_PROVIDERS: readonly KeyProvider[] = [
         ],
         fields: [apiKeyField('sk-or-v1-…')],
         keyStarts: ['sk-or-'],
-        note: 'Umber checks the key with OpenRouter when you connect.',
     },
     {
         id: 'google',
@@ -123,7 +122,6 @@ export const KEY_PROVIDERS: readonly KeyProvider[] = [
         ],
         fields: [apiKeyField('AQ.… or AIza…')],
         keyStarts: ['AQ.', 'AIza'],
-        note: 'Umber checks the key with Google when you connect.',
     },
     {
         id: 'openai',
@@ -149,7 +147,6 @@ export const KEY_PROVIDERS: readonly KeyProvider[] = [
         ],
         fields: [apiKeyField('sk-proj-…')],
         keyStarts: ['sk-proj-', 'sk-svcacct-'],
-        note: 'Umber checks the key with OpenAI when you connect.',
     },
     {
         id: 'blackForestLabs',
@@ -342,7 +339,6 @@ export const KEY_PROVIDERS: readonly KeyProvider[] = [
         ],
         fields: [apiKeyField('xai-…')],
         keyStarts: ['xai-'],
-        note: 'Umber checks the key with xAI when you connect.',
     },
     {
         id: 'imagineart',
@@ -362,7 +358,6 @@ export const KEY_PROVIDERS: readonly KeyProvider[] = [
             },
         ],
         fields: [apiKeyField('Your ImagineArt API key')],
-        note: 'Umber checks the key with ImagineArt when you connect.',
     },
 ]
 

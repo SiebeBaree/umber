@@ -10,7 +10,7 @@ import { verifyConnection } from './verify-connection'
  */
 export type CheckState =
     | { readonly phase: 'idle' }
-    | { readonly phase: 'checking'; readonly name: string }
+    | { readonly phase: 'checking'; readonly provider: KeyProvider }
     | { readonly phase: 'failed'; readonly message: string }
     | {
           readonly phase: 'unverified'
@@ -92,7 +92,7 @@ export function useConnectCheck(
             latest.current += 1
 
             const attempt = latest.current
-            setCheck({ phase: 'checking', name: provider.name })
+            setCheck({ phase: 'checking', provider })
             const verdict = await verifyConnection(provider, credentials)
 
             // Another key was entered meanwhile, or the dialog closed.
