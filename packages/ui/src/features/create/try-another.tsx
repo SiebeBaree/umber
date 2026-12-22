@@ -69,10 +69,15 @@ function TryAnother({ sent }: { readonly sent: StartInput }) {
     )
 }
 
+/** A run that landed and what it was sent with. The job itself does not keep the pictures. */
+export interface MadeRun {
+    readonly jobId: string
+    readonly input: StartInput
+}
+
 interface TryAnotherHintProps {
     readonly jobs: readonly GenerationJob[]
-    /** What the last send asked for. */
-    readonly sent: StartInput | null
+    readonly made: MadeRun | null
 }
 
 /**
@@ -80,7 +85,7 @@ interface TryAnotherHintProps {
  * yet that the same prompt can go to any model. It is the first picture as long
  * as the app holds nothing but what the run on the stage made.
  */
-export function TryAnotherHint({ jobs, sent }: TryAnotherHintProps) {
+export function TryAnotherHint({ jobs, made }: TryAnotherHintProps) {
     const count = useCreationCount()
     const [job, ...others] = jobs
     const first =
@@ -89,5 +94,5 @@ export function TryAnotherHint({ jobs, sent }: TryAnotherHintProps) {
         others.length === 0 &&
         job.outputs.length === count
 
-    return first && sent !== null ? <TryAnother sent={sent} /> : null
+    return first && made?.jobId === job.id ? <TryAnother sent={made.input} /> : null
 }

@@ -1,12 +1,11 @@
 import { useCallback, useRef } from 'react'
 
-import type { StartInput } from '../generate/generation-context'
 import { ConnectDialog } from '../settings/connect-dialog'
 import { ComposerPanel } from './composer-panel'
 import type { ComposerSource } from './source'
 import { useComposer } from './use-composer'
 import { useDraftIntake } from './use-draft-intake'
-import { useSend } from './use-send'
+import { useSend, type SentRun } from './use-send'
 
 interface PromptComposerProps {
     /**
@@ -16,7 +15,7 @@ interface PromptComposerProps {
      */
     readonly source?: ComposerSource | undefined
     /** Told what was sent, right after it started. */
-    readonly onSent?: ((runs: readonly StartInput[]) => void) | undefined
+    readonly onSent?: ((runs: readonly SentRun[]) => void) | undefined
 }
 
 /**

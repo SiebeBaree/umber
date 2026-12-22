@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { useGeneration, type StartInput } from '../generate/generation-context'
+import { useGeneration, type GenerationApi, type StartInput } from '../generate/generation-context'
 import { useKeys } from '../keys/keys-context'
 import { useNotifications } from '../notifications/notifications-context'
 import type { Model } from './catalog'
@@ -30,6 +30,12 @@ interface KeyRequest {
     readonly unlock: (model: Model) => void
     /** A key that runs the model has been saved. */
     readonly answered: () => void
+}
+
+/** A run that was sent, and what will have come of it. */
+export interface SentRun {
+    readonly input: StartInput
+    readonly result: ReturnType<GenerationApi['start']>
 }
 
 export interface Sending {
@@ -71,7 +77,7 @@ function useWanted() {
 }
 
 /** Starting what the composer holds, on every model it goes to. */
-function useStart(composer: Composer, onSent: ((runs: readonly StartInput[]) => void) | undefined) {
+function useStart(composer: Composer, onSent: ((runs: readonly SentRun[]) => void) | undefined) {
     const { assets, choices, offers, prompt, source } = composer
     const { start } = useGeneration()
     const { notify } = useNotifications()
@@ -93,15 +99,13 @@ function useStart(composer: Composer, onSent: ((runs: readonly StartInput[]) => 
                 source,
             })
 
-            for (const run of runs) {
-                void start(run)
-            }
+            const sent = runs.map((input) => ({ input, result: start(input) }))
 
             choices.remember(
                 prompt.trim(),
                 runs.map(({ model }) => model.id),
             )
-            onSent?.(runs)
+            onSent?.(sent)
         } catch (error: unknown) {
             notify(
                 'Nothing was sent',
@@ -113,10 +117,7 @@ function useStart(composer: Composer, onSent: ((runs: readonly StartInput[]) => 
     }, [assets.assets, choices, notify, offers, onSent, prompt, source, start])
 }
 
-export function useSend(
-    composer: Composer,
-    onSent?: (runs: readonly StartInput[]) => void,
-): Sending {
+export function useSend(composer: Composer, onSent?: (runs: readonly SentRun[]) => void): Sending {
     const { choices, offers, prompt } = composer
     const { connectedProviders, ready } = useKeys()
     const { running } = useGeneration()
