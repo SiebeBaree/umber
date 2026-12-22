@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from 'vitest'
 
-import { IMAGE_MODELS } from '../packages/ui/src/features/create/catalog'
+import { IMAGE_MODELS, offersOf } from '../packages/ui/src/features/create/catalog'
 import { archiveName } from '../packages/ui/src/features/launch-kit/export-kit'
 import { everySheet, shownSheets } from '../packages/ui/src/features/launch-kit/formats'
 import {
@@ -142,7 +142,9 @@ describe('a kit', () => {
 test('a scene runs on whatever image model the connected keys sell', () => {
     expect(sceneOffer(new Set())).toBeUndefined()
 
-    for (const key of new Set(IMAGE_MODELS.map(({ provider }) => provider))) {
+    for (const key of new Set(
+        IMAGE_MODELS.flatMap((model) => offersOf(model).map(({ via }) => via)),
+    )) {
         const offer = sceneOffer(new Set([key]))
         if (offer === undefined) throw new Error(`${key} sells no image model`)
 

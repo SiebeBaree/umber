@@ -11,7 +11,7 @@ import { ProviderMark } from './provider-mark'
  * generation, set inline with the type.
  */
 const NAMED_LABS = 3
-const TEXT = `Make images {koiAbove}, video {whaleTail} and photos of yourself {tplLinkedin} with models from {google}Google, {openai}OpenAI, {blackForestLabs}Black Forest Labs and ${LAB_IDS.length - NAMED_LABS} other labs. Bring your own API keys and pay the labs directly. Umber takes nothing.`
+const TEXT = `Make images {koiAbove}, video {whaleTail} and photos of yourself {tplLinkedin} with models from {google}Google, {openai}OpenAI, {blackForestLabs}Black Forest Labs and ${LAB_IDS.length - NAMED_LABS} other labs. Bring your own API key and pay the labs directly. Umber takes nothing.`
 
 const WORDS = TEXT.split(' ')
 

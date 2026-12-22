@@ -91,8 +91,8 @@ export function Templates() {
                     <div>
                         <h2 className="display text-[clamp(3.6rem,7.6vw,8.25rem)]">Templates</h2>
                         <p className="mt-4 max-w-md text-pretty text-dim max-lg:text-sm lg:mt-8 lg:text-lg">
-                            Add a few selfies and pick a template. You get a LinkedIn headshot,
-                            dating photos or Instagram posts that still look like you.
+                            A matching set of pictures for your profile, app, website or product.
+                            Add a few selfies and your profile photos still look like you.
                         </p>
 
                         {/* What went in. */}

@@ -2,24 +2,15 @@
 
 import { useRef } from 'react'
 
-import { GITHUB_URL, LICENSE_URL } from '../../lib/site'
 import { AppWindow } from './app-window'
 import { DownloadButton, GitHubButton } from './buttons'
-import { Wordmark } from './logo'
+import { Footer } from './footer'
 import { clamp01, setStyle, useScrollFrame } from './scroll'
 
 /*
  * The ending: the app window tilting upright as it scrolls in, the
- * last call to download, and the footer under a wordmark set as wide as
- * the page.
+ * last call to download, and the footer.
  */
-
-const LINKS = [
-    { href: GITHUB_URL, label: 'GitHub' },
-    { href: `${GITHUB_URL}/releases`, label: 'Releases' },
-    { href: `${GITHUB_URL}/issues`, label: 'Issues' },
-    { href: LICENSE_URL, label: 'MIT License' },
-]
 
 /** The app window leans back while it enters, then stands up straight. */
 function tilt(p: number) {
@@ -63,25 +54,7 @@ export function Finale({ releaseLine }: { releaseLine: React.ReactNode }) {
                 <div className="mt-7">{releaseLine}</div>
             </div>
 
-            <footer className="relative mt-28 sm:mt-40">
-                <div className="mx-auto flex max-w-[1400px] flex-col items-center justify-between gap-4 border-t border-hair px-5 pt-6 text-sm sm:flex-row sm:px-8">
-                    <p className="text-dim">Open source AI image and video studio</p>
-                    <nav className="flex gap-6">
-                        {LINKS.map((link) => (
-                            <a
-                                className="text-dim transition-colors hover:text-current"
-                                href={link.href}
-                                key={link.label}
-                                rel="noopener noreferrer"
-                                target="_blank"
-                            >
-                                {link.label}
-                            </a>
-                        ))}
-                    </nav>
-                </div>
-                <Wordmark className="mx-auto mt-10 -mb-[2.2vw] block w-full max-w-[1600px] px-3" />
-            </footer>
+            <Footer />
         </section>
     )
 }

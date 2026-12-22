@@ -2,64 +2,16 @@
 
 import { type ReactNode, useState } from 'react'
 
+import { type Month, planFor, SUBSCRIPTIONS } from '../../lib/plans'
 import { DownloadButton } from './buttons'
 import { Logo } from './logo'
 
 /*
  * A month of images and videos, priced on Umber and on the credit
- * subscriptions people weigh it against. Umber's figure is the labs' own
+ * subscriptions people weigh it against. Umber's figure is the makers' own
  * price. A subscription costs its cheapest plan that covers the month,
- * whatever is left unused. Plans and credit costs as published in
- * October 2026.
+ * whatever is left unused.
  */
-
-type Month = { images: number; videos: number }
-
-type Plan = {
-    name: string
-    price: number
-    allowance: number
-    /** False where the plan can't run the video model at all. */
-    video: boolean
-}
-
-type Subscription = {
-    name: string
-    unit: 'credits' | 'units'
-    /** What one image and one video take out of the allowance. */
-    cost: { image: number; video: number }
-    /** Cheapest first. */
-    plans: readonly [Plan, ...Plan[]]
-    privacy: string
-}
-
-const SUBSCRIPTIONS: readonly Subscription[] = [
-    {
-        // Krea only prices Veo 3.1 at 720p without sound, so its video cost is
-        // that clip's, which flatters Krea.
-        name: 'Krea',
-        unit: 'units',
-        cost: { image: 127, video: 1212 },
-        plans: [
-            { name: 'Basic', price: 9, allowance: 5_000, video: false },
-            { name: 'Pro', price: 35, allowance: 20_000, video: true },
-            { name: 'Max', price: 70, allowance: 40_000, video: true },
-            { name: 'Max', price: 105, allowance: 60_000, video: true },
-        ],
-        privacy: 'Images kept in their cloud',
-    },
-    {
-        name: 'Higgsfield',
-        unit: 'credits',
-        cost: { image: 5.5, video: 80 },
-        plans: [
-            { name: 'Starter', price: 19, allowance: 270, video: false },
-            { name: 'Plus', price: 59, allowance: 1_200, video: true },
-            { name: 'Ultra', price: 129, allowance: 3_000, video: true },
-        ],
-        privacy: 'May train on your work',
-    },
-]
 
 /** How far each stepper moves per click, and how far it goes. */
 const STEPPERS = [
@@ -74,10 +26,9 @@ const STEPPERS = [
 
 const UMBER_POINTS = [
     'No subscription',
-    'No markup on lab prices',
-    'No login',
-    'Keys and images stay on your computer',
-    'Desktop app for Mac, Windows and Linux',
+    'No markup',
+    'No account',
+    'Your own keys never touch our server',
     'Open source',
 ]
 
@@ -85,48 +36,44 @@ const usd = new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: 'USD',
 })
-const wholeUsd = new Intl.NumberFormat('en-US', {
+/** Plan prices, which are whole dollars more often than not. */
+const planUsd = new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: 'USD',
-    maximumFractionDigits: 0,
+    trailingZeroDisplay: 'stripIfInteger',
 })
 const count = new Intl.NumberFormat('en-US')
 
-/** The cheapest plan that covers `month`, or the biggest when none does. */
-function planFor(subscription: Subscription, month: Month) {
-    const { cost, plans } = subscription
-    const used = month.images * cost.image + month.videos * cost.video
-    const fit = plans.find((plan) => used <= plan.allowance && (plan.video || month.videos === 0))
-    return { plan: fit ?? plans.at(-1) ?? plans[0], used, fits: Boolean(fit) }
+/** How a plan's price a month compares with the same month on Umber. */
+function versus(price: number, umber: number) {
+    if (umber === 0) return 'Umber is $0'
+    const ratio = price / umber
+    if (ratio >= 1.05) return `${ratio.toFixed(1)}× Umber`
+    if (ratio > 0.95) return 'Same as Umber'
+    return `${Math.round((1 - ratio) * 100)}% cheaper`
 }
 
-/** How a subscription's month compares with Umber's. */
-function versus(price: number, umber: number) {
-    if (umber === 0) return 'Umber costs nothing here'
-    const ratio = price / umber
-    if (ratio >= 1.15) return `${ratio.toFixed(1)}× what Umber costs`
-    if (ratio > 0.87) return 'About what Umber costs'
-    return `${Math.round((1 - ratio) * 100)}% less than Umber`
-}
+/** One picture or clip at its maker's price. */
+type Piece = { name: string; lab: string; usd: number }
 
 /**
- * The steppers and the cards. `imagePrice` and `videoPrice` are the labs'
- * prices for one image and one video; `children` is the section's intro,
- * shown beside the steppers.
+ * The steppers and the cards. `image` and `video` are what one of each costs
+ * with your own key; `children` is the section's intro, shown beside the
+ * steppers.
  */
 export function PricingEstimate({
-    imagePrice,
-    videoPrice,
+    image,
+    video,
     children,
 }: {
-    imagePrice: number
-    videoPrice: number
+    image: Piece
+    video: Piece
     children: ReactNode
 }) {
-    const [month, setMonth] = useState<Month>({ images: 20, videos: 5 })
-    const openai = month.images * imagePrice
-    const google = month.videos * videoPrice
-    const umber = openai + google
+    const [month, setMonth] = useState<Month>({ images: 20, videos: 2 })
+    const forImages = month.images * image.usd
+    const forVideos = month.videos * video.usd
+    const umber = forImages + forVideos
 
     return (
         <div className="mx-auto max-w-[1400px] px-5 sm:px-8">
@@ -160,11 +107,11 @@ export function PricingEstimate({
                     tag="Free"
                     title={<Logo className="h-6 w-auto" id="pricing" />}
                 >
-                    <p className="text-sm text-muted">You pay the labs directly.</p>
+                    <p className="text-sm text-muted">Paid straight to the makers.</p>
                     <Price amount={usd.format(umber)} />
                     <p className="mt-2 text-[13px] text-muted">
-                        $0 to Umber. {usd.format(openai)} to OpenAI and {usd.format(google)} to
-                        Google.
+                        $0 to Umber. {usd.format(forImages)} to {image.lab} and{' '}
+                        {usd.format(forVideos)} to {video.lab}.
                     </p>
                     <div className="mt-auto grid pt-4">
                         <DownloadButton />
@@ -174,32 +121,40 @@ export function PricingEstimate({
                 {SUBSCRIPTIONS.map((subscription) => {
                     const { plan, used, fits } = planFor(subscription, month)
                     const { unit } = subscription
-                    const markup =
-                        ((plan.price / plan.allowance) * subscription.cost.image) / imagePrice
                     return (
                         <Card
                             key={subscription.name}
                             points={[
-                                `Monthly plan, ${unit} reset`,
-                                `${markup.toFixed(1)}× the lab price per image`,
+                                'A subscription',
+                                `Unused ${unit} are gone each month`,
                                 'Account required',
                                 subscription.privacy,
-                                'No desktop app',
                                 'Closed source',
                             ].map((text) => ({ ok: false, text }))}
                             tag={fits ? `${plan.name} plan` : `Over ${plan.name}`}
                             title={subscription.name}
                         >
-                            <p className="text-sm text-muted">A monthly plan with {unit}.</p>
-                            <Price amount={`${wholeUsd.format(plan.price)}${fits ? '' : '+'}`} />
+                            <p className="text-sm text-muted">Paid by the month.</p>
+                            <Price amount={`${planUsd.format(plan.monthly)}${fits ? '' : '+'}`} />
                             <p className="mt-2 text-[13px] text-muted">
                                 {fits
                                     ? `${count.format(Math.floor(plan.allowance - used))} of ${count.format(plan.allowance)} ${unit} go unused.`
                                     : `More than the ${plan.name} plan holds.`}
                             </p>
-                            <p className="mt-auto pt-4 text-sm font-medium">
-                                {versus(plan.price, umber)}
-                            </p>
+                            {fits && (
+                                <dl className="mt-auto grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 pt-5 text-sm">
+                                    <dt className="text-muted">By the month</dt>
+                                    <dd className="text-right font-medium">
+                                        {versus(plan.monthly, umber)}
+                                    </dd>
+                                    <dt className="text-muted">
+                                        By the year, {planUsd.format(plan.yearly)}
+                                    </dt>
+                                    <dd className="text-right font-medium">
+                                        {versus(plan.yearly, umber)}
+                                    </dd>
+                                </dl>
+                            )}
                         </Card>
                     )
                 })}
