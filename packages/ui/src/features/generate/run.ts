@@ -194,7 +194,7 @@ interface RunEffects {
     readonly fail: (reason: string) => void
     /** The results are in the gallery, exactly as given here. */
     readonly onPersisted: (records: readonly CreationRecord[]) => void
-    /** Whether the run still has somewhere to land. Checked right before its files are saved. */
+    /** Whether the run still has somewhere to land. Checked right before anything about it is stored. */
     readonly wanted: () => boolean
 }
 
@@ -207,10 +207,12 @@ function quietly(work: Promise<unknown>): void {
 async function keepTicket(
     job: RunningJob,
     ticket: string,
-    accepted: RunEffects['accepted'],
+    { accepted, wanted }: Pick<RunEffects, 'accepted' | 'wanted'>,
 ): Promise<void> {
-    await savePendingRun({ id: job.id, job, ticket })
-    accepted(ticket)
+    if (wanted()) {
+        await savePendingRun({ id: job.id, job, ticket })
+        accepted(ticket)
+    }
 }
 
 /**
@@ -261,7 +263,7 @@ export async function launchRun(
             wanted: effects.wanted,
             accepted: (ticket) => {
                 taken = true
-                quietly(keepTicket(job, ticket, effects.accepted))
+                quietly(keepTicket(job, ticket, effects))
             },
         })
         const { failures, outcome, persisted, records } = result
@@ -279,7 +281,7 @@ export async function launchRun(
         effects.settle(outcome, failures)
         return result
     } catch (error: unknown) {
-        const reason = recordFailure(job, error, taken)
+        const reason = effects.wanted() ? recordFailure(job, error, taken) : messageOf(error)
         effects.fail(reason)
         return { error: reason, charged: taken ? 'maybe' : 'no' }
     }
