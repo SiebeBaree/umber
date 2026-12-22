@@ -1,4 +1,4 @@
-import { bestOffer, findModel, isImageModel, type ImageModel } from '../create/catalog'
+import { bestOffer, findModel, type ImageModel } from '../create/catalog'
 import type { ModeSettings } from '../create/settings/schema'
 import { getCreation } from '../gallery/creations-db'
 import type { Creation } from '../gallery/records'
@@ -59,24 +59,9 @@ export function settingsOf({
     }
 }
 
-/**
- * Where an edit starts: one picture, on the settings the last one was made with.
- * A shape that is not on the model's list was taken from a picture, so it is
- * taken from this one again.
- */
+/** Where an edit starts: one picture, on the settings the last one was made with. */
 export function editSettingsOf(creation: Creation): Partial<ModeSettings> {
-    const model = findModel(creation.kind, creation.modelId)
-    const free =
-        model !== undefined &&
-        isImageModel(model) &&
-        model.references.max > 0 &&
-        !model.aspectRatios.includes(creation.ratio)
-
-    return {
-        ...settingsOf(creation),
-        ...(free ? { aspectRatio: 'first-image' } : {}),
-        outputCount: 1,
-    }
+    return { ...settingsOf(creation), outputCount: 1 }
 }
 
 /** A tool has nothing to choose. The picture brings its own shape. */

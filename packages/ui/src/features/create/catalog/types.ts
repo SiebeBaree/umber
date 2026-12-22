@@ -210,6 +210,12 @@ export interface ImageModel extends ModelBase {
     readonly resolutions: readonly [ImageResolution, ...ImageResolution[]]
     /** Most images this model will return in one request; the stepper caps at 4. */
     readonly maxOutputs: number
+    /**
+     * Set where a request can name any shape, not only a listed one: how many
+     * times its short side the long side may be. False for a reseller that has
+     * a list of sizes for a model its maker draws in any shape.
+     */
+    readonly freeShape?: number | false
     /** What the model accepts as reference images. */
     readonly references: ImageReferenceRule
     /** USD for one image, or null when no reliable estimate is available. */

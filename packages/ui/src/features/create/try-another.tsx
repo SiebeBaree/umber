@@ -4,37 +4,32 @@ import { Tooltip } from '../../components/ui/tooltip'
 import { useCreationCount } from '../gallery/gallery-context'
 import { useGeneration, type GenerationJob, type StartInput } from '../generate/generation-context'
 import { useKeys } from '../keys/keys-context'
-import { findModel, isImageModel, offerFor, PICKS } from './catalog'
+import { findModel, isImageModel, offerFor, PICKS, type ImageModel } from './catalog'
 import { estimateCost, formatCost } from './pricing'
 import { comparedSettings } from './run-inputs'
-import { takesPicture } from './source'
 
-/** The same request on the next pick these keys can run. */
+/** The same request on the next pick these keys can run and that reads the same pictures. */
 function useNextRun(sent: StartInput) {
     const { connectedProviders } = useKeys()
 
     return useMemo(() => {
-        const pictures = sent.references.length
+        const { references } = sent
+        const takesThem = ({ references: { max, types } }: ImageModel) =>
+            references.length <= max && references.every(({ type }) => types.includes(type))
 
         for (const id of PICKS.image.ids) {
             const pick = id === sent.model.id ? undefined : findModel('image', id)
             const offer = pick && offerFor(pick, connectedProviders)
 
-            if (offer === undefined || (pictures > 0 && !takesPicture(offer.model))) {
-                continue
-            }
-
-            const { model } = offer
-
-            if (isImageModel(model)) {
-                const settings = comparedSettings(sent.settings, model)
+            if (offer !== undefined && isImageModel(offer.model) && takesThem(offer.model)) {
+                const settings = comparedSettings(sent.settings, offer.model)
 
                 return {
-                    cost: estimateCost(model, settings, pictures),
+                    cost: estimateCost(offer.model, settings, references.length),
                     input: {
                         ...offer,
                         prompt: sent.prompt,
-                        references: sent.references,
+                        references,
                         settings,
                     } satisfies StartInput,
                 }
@@ -74,10 +69,15 @@ function TryAnother({ sent }: { readonly sent: StartInput }) {
     )
 }
 
+/** A run that landed and what it was sent with. The job itself does not keep the pictures. */
+export interface MadeRun {
+    readonly jobId: string
+    readonly input: StartInput
+}
+
 interface TryAnotherHintProps {
     readonly jobs: readonly GenerationJob[]
-    /** What the last send asked for. */
-    readonly sent: StartInput | null
+    readonly made: MadeRun | null
 }
 
 /**
@@ -85,7 +85,7 @@ interface TryAnotherHintProps {
  * yet that the same prompt can go to any model. It is the first picture as long
  * as the app holds nothing but what the run on the stage made.
  */
-export function TryAnotherHint({ jobs, sent }: TryAnotherHintProps) {
+export function TryAnotherHint({ jobs, made }: TryAnotherHintProps) {
     const count = useCreationCount()
     const [job, ...others] = jobs
     const first =
@@ -94,5 +94,5 @@ export function TryAnotherHint({ jobs, sent }: TryAnotherHintProps) {
         others.length === 0 &&
         job.outputs.length === count
 
-    return first && sent !== null ? <TryAnother sent={sent} /> : null
+    return first && made?.jobId === job.id ? <TryAnother sent={made.input} /> : null
 }

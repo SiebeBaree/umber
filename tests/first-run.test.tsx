@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { runGeneration } from '../packages/ui/src/features/generate/engine'
+import { localVault } from '../packages/ui/src/features/keys/vault'
 // Reached by path rather than through `@umber/ui`: the storage key is an
 // internal of the profile feature, and seeding it should not force it into
 // the package's public surface.
@@ -32,6 +33,9 @@ let root: Root | undefined
 
 beforeEach(() => {
     localStorage.clear()
+    // jsdom does not implement these.
+    URL.createObjectURL = () => 'blob:test'
+    URL.revokeObjectURL = () => null
     globalThis.IS_REACT_ACT_ENVIRONMENT = true
     vi.clearAllMocks()
 })
@@ -86,11 +90,21 @@ async function submit(form: string) {
     })
 }
 
-async function sendWithoutKey() {
-    await mount()
-    type(find<HTMLTextAreaElement>('textarea'), 'a lighthouse')
+async function send(prompt: string) {
+    type(find<HTMLTextAreaElement>('textarea'), prompt)
     await submit('form[aria-label="Create with AI"]')
 }
+
+async function sendWithoutKey() {
+    await mount()
+    await send('a lighthouse')
+}
+
+/** The offer under the very first picture, while it is there. */
+const hint = () =>
+    [...document.querySelectorAll('button')].find(({ textContent }) =>
+        textContent?.startsWith('Try it on another model'),
+    )
 
 test('a stored name is greeted', async () => {
     localStorage.setItem(PROFILE_KEY, JSON.stringify({ name: 'Robin' }))
@@ -130,4 +144,52 @@ test('a key that is refused says so under the field and starts nothing', async (
 
     expect(find('[role="dialog"]').textContent).toContain('Google did not accept this key.')
     expect(runGeneration).not.toHaveBeenCalled()
+})
+
+test('Enter that confirms a word in an input method sends nothing', async () => {
+    await mount()
+    const prompt = find<HTMLTextAreaElement>('textarea')
+    const enter = (isComposing: boolean) =>
+        act(() => {
+            prompt.dispatchEvent(
+                new KeyboardEvent('keydown', { bubbles: true, isComposing, key: 'Enter' }),
+            )
+        })
+    type(prompt, '灯台')
+
+    enter(true)
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+
+    enter(false)
+    expect(find('[role="dialog"]').textContent).toContain('Connect a key to make this')
+})
+
+test('the first picture is offered to another model with the prompt that made it', async () => {
+    vi.mocked(runGeneration)
+        .mockResolvedValueOnce([new Blob(['png'], { type: 'image/png' })])
+        .mockRejectedValueOnce(new Error('Not today.'))
+    await localVault.save({
+        providerId: 'openrouter',
+        keyTail: '1234',
+        credentials: { apiKey: 'test' },
+    })
+    await mount()
+
+    await send('a lighthouse')
+    await vi.waitFor(() => {
+        expect(hint()).toBeDefined()
+    })
+
+    // Another prompt that comes to nothing leaves the first picture alone again.
+    await send('a windmill')
+    await vi.waitFor(() => {
+        expect(document.body.textContent).toContain('Your image didn’t come out')
+        expect(hint()).toBeDefined()
+    })
+
+    act(() => hint()?.click())
+    await vi.waitFor(() => {
+        expect(runGeneration).toHaveBeenCalledTimes(3)
+    })
+    expect(vi.mocked(runGeneration).mock.calls[2]?.[0]).toMatchObject({ prompt: 'a lighthouse' })
 })

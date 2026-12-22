@@ -44,7 +44,7 @@ export function useProfilePrefs() {
     const updatePrefs = useCallback(
         (change: (current: ProfilePrefs) => ProfilePrefs) => {
             prefsRef.current = change(prefsRef.current)
-            storePrefs(prefsRef.current)
+            storePrefs(() => prefsRef.current)
         },
         [storePrefs],
     )

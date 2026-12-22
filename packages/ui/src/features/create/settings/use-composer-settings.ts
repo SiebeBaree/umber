@@ -63,46 +63,67 @@ function useChoices(source: ComposerSource | undefined) {
     const choose = useCallback(
         (mode: GenerationMode, next: ModeSettings) => {
             if (own === null) {
-                store({ ...stored, [mode]: next })
+                store((current) => ({ ...current, [mode]: next }))
             } else {
                 setOwn({ ...own, [mode]: next })
             }
         },
-        [own, store, stored],
+        [own, store],
     )
 
     return { stored, store, chosen: own ?? stored, choose }
 }
 
-/** The lists kept beside the choices: pinned models, recent ones and the last prompt. */
-function useMemory(stored: ComposerSettings, store: (next: ComposerSettings) => void) {
-    const starred = useMemo(() => new Set(stored.starredModelIds), [stored.starredModelIds])
+type Store = ReturnType<typeof useChoices>['store']
+
+/**
+ * The lists kept beside the choices: pinned models, recent ones and the last
+ * prompt. Every composer shares them.
+ */
+function useMemory({ starredModelIds }: ComposerSettings, store: Store) {
+    const starred = useMemo(() => new Set(starredModelIds), [starredModelIds])
 
     const toggleStar = useCallback(
         (modelId: string) => {
-            const next = stored.starredModelIds.includes(modelId)
-                ? stored.starredModelIds.filter((id) => id !== modelId)
-                : [...stored.starredModelIds, modelId]
-
-            store({ ...stored, starredModelIds: next })
+            store((current) => ({
+                ...current,
+                starredModelIds: current.starredModelIds.includes(modelId)
+                    ? current.starredModelIds.filter((id) => id !== modelId)
+                    : [...current.starredModelIds, modelId],
+            }))
         },
-        [store, stored],
+        [store],
     )
 
     const remember = useCallback(
         (prompt: string, modelIds: readonly string[]) => {
-            const recentModelIds = [...new Set([...modelIds, ...stored.recentModelIds])]
-
-            store({
-                ...stored,
+            store(({ recentModelIds, ...current }) => ({
+                ...current,
                 lastPrompt: prompt,
-                recentModelIds: recentModelIds.slice(0, RECENT_MODELS),
-            })
+                recentModelIds: [...new Set([...modelIds, ...recentModelIds])].slice(
+                    0,
+                    RECENT_MODELS,
+                ),
+            }))
         },
-        [store, stored],
+        [store],
     )
 
     return { starred, toggleStar, remember }
+}
+
+/**
+ * Settings as this model takes them. Beside a source, a shape the model does not
+ * list is taken from the picture itself, because the model's own first shape,
+ * which is what Create falls back on, would crop it.
+ */
+function settled(settings: ModeSettings, model: Model, source: ComposerSource | undefined) {
+    const listed = model.aspectRatios.some((ratio) => ratio === settings.aspectRatio)
+
+    return reconcileToModel(
+        source === undefined || listed ? settings : { ...settings, aspectRatio: 'first-image' },
+        model,
+    )
 }
 
 /**
@@ -123,16 +144,19 @@ export function useComposerSettings(
     const base = modelFor(mode, chosen[mode].modelId, connectedProviders, fits)
     const offer = useMemo(() => bestOffer(base, connectedProviders), [base, connectedProviders])
     const { model } = offer
-    const settings = useMemo(() => reconcileToModel(chosen[mode], model), [chosen, mode, model])
+    const settings = useMemo(
+        () => settled(chosen[mode], model, source),
+        [chosen, mode, model, source],
+    )
 
     const update = useCallback(
         (patch: Partial<ModeSettings>) => {
             const next = { ...settings, ...patch }
             const wanted = modelFor(mode, next.modelId, connectedProviders, fits)
 
-            choose(mode, reconcileToModel(next, bestOffer(wanted, connectedProviders).model))
+            choose(mode, settled(next, bestOffer(wanted, connectedProviders).model, source))
         },
-        [choose, connectedProviders, fits, mode, settings],
+        [choose, connectedProviders, fits, mode, settings, source],
     )
 
     return {

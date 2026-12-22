@@ -30,10 +30,9 @@ export function ProfileProvider({ children }: { readonly children: ReactNode }) 
         () => ({
             name: profile?.name ?? null,
             setName: (name: string) => {
-                setProfile({ name })
+                setProfile(() => ({ name }))
             },
             clear: () => {
-                setProfile(null)
                 clearPersistedState(PROFILE_KEY)
             },
         }),

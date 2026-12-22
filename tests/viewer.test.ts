@@ -137,8 +137,6 @@ test('an edit starts from the settings of its picture', () => {
         resolution: '2K',
         outputCount: 1,
     })
-    // A shape of its own was measured from a picture, so it is measured again.
-    expect(editSettingsOf({ ...first, ratio: '1004:1000' }).aspectRatio).toBe('first-image')
     // Upscaling is not a model to edit with, and neither is one that is gone.
     expect(editSettingsOf({ ...first, modelId: UPSCALE.id })).not.toHaveProperty('modelId')
 })

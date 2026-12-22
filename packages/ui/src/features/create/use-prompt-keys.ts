@@ -39,6 +39,11 @@ export function usePromptKeys(
     // every Chromium build. Cmd+Enter is left to the shortcut.
     return useCallback(
         (event: KeyboardEvent<HTMLTextAreaElement>) => {
+            // Enter also confirms a word in a Japanese, Chinese or Korean input method.
+            if (event.nativeEvent.isComposing) {
+                return
+            }
+
             const modified = event.shiftKey || event.metaKey || event.ctrlKey
 
             if (event.key === 'Enter' && !modified) {

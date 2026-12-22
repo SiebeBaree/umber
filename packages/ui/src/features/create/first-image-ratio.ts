@@ -6,16 +6,14 @@ export function exactRatio(
     height: number,
     model: ImageModel,
 ): AspectRatio | undefined {
-    const ratio = width / height
     const fixed = model.aspectRatios.find((option) => {
         const parts = ratioParts(option)
         return width * parts.height === height * parts.width
     })
     if (fixed !== undefined) return fixed
-    const ideogramV2 = model.id === 'ideogram-v4-5' || model.id === 'ideogram-v4-6'
-    if (ideogramV2 && ratio >= 1 / 6 && ratio <= 6) return `${width}:${height}`
-    const flexible = model.id.startsWith('gpt-image-2') || model.id.startsWith('flux-2-')
-    return flexible && ratio >= 1 / 3 && ratio <= 3 ? `${width}:${height}` : undefined
+    const { freeShape = false } = model
+    const stretch = Math.max(width, height) / Math.min(width, height)
+    return freeShape !== false && stretch <= freeShape ? `${width}:${height}` : undefined
 }
 
 /** Fixed-shape APIs must never silently substitute a crop for the uploaded shape. */

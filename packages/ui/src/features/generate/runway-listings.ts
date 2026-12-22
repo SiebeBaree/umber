@@ -225,27 +225,26 @@ const IDEOGRAM_2K = [
     '1664:2496',
 ]
 
+const IDEOGRAM_4_5_1K = [
+    '1024:1024',
+    '1152:864',
+    '864:1152',
+    '1248:832',
+    '832:1248',
+    '1120:896',
+    '896:1120',
+]
+const IDEOGRAM_4_5_2K = [...IDEOGRAM_2K, '2240:1792', '1792:2240', '2880:1440', '1440:2880']
+
 /** The exact sizes each listed image model draws. */
 const IMAGE_SIZES: Readonly<Record<string, Sizes>> = {
     ideogram_4_0: { '2K': [...IDEOGRAM_2K, '3072:1280', '1280:3072'] },
     ideogram_4_5: {
-        '1K': [
-            '1024:1024',
-            '1280:720',
-            '720:1280',
-            '1152:864',
-            '864:1152',
-            '1248:832',
-            '832:1248',
-            '1120:896',
-            '896:1120',
-            '1440:720',
-            '720:1440',
-        ],
-        '2K': [...IDEOGRAM_2K, '2240:1792', '1792:2240', '2880:1440', '1440:2880'],
+        '1K': [...IDEOGRAM_4_5_1K, '1280:720', '720:1280', '1440:720', '720:1440'],
+        '2K': IDEOGRAM_4_5_2K,
     },
     ideogram_4_6: {
-        '2K': [...IDEOGRAM_2K, '2240:1792', '1792:2240', '2880:1440', '1440:2880'],
+        '2K': IDEOGRAM_4_5_2K,
         '4K': [
             '4096:4096',
             '4096:2304',
@@ -262,11 +261,20 @@ const IMAGE_SIZES: Readonly<Record<string, Sizes>> = {
     },
 }
 
+/** The sizes of a run with reference images, where Runway has others for that. */
+const EDIT_SIZES: Readonly<Record<string, Sizes>> = {
+    ideogram_4_5: {
+        '1K': [...IDEOGRAM_4_5_1K, '1024:576', '576:1024', '1408:704', '704:1408'],
+        '2K': IDEOGRAM_4_5_2K,
+    },
+}
+
 export async function listedImageBody(
     request: EngineRequest,
     listingId: string,
 ): Promise<RunwayBody> {
-    const sizes = IMAGE_SIZES[listingId]
+    const edited = request.references.length > 0 ? EDIT_SIZES[listingId] : undefined
+    const sizes = edited ?? IMAGE_SIZES[listingId]
 
     if (sizes === undefined) {
         throw new GenerationError('This model does not run on a Runway key yet. Pick another one.')

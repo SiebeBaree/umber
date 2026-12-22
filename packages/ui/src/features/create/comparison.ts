@@ -1,6 +1,8 @@
 import { useCallback, useMemo, useState } from 'react'
 
+import { useKeys } from '../keys/keys-context'
 import { findModel, isImageModel, type GenerationMode, type Model } from './catalog'
+import { modelFor } from './settings/reconcile'
 
 /** One row on the stage holds four pictures. */
 export const MOST_COMPARED = 4
@@ -24,7 +26,9 @@ export interface Comparison {
 /**
  * The models a prompt goes to together with the selected one. Images only: a
  * clip costs too much to order four of. `selected` stays the model the settings
- * belong to, so taking that one out hands its place to the next.
+ * belong to, so taking that one out hands its place to the next one the keys
+ * run. While there is none it stays, because the settings would go to a model
+ * nobody chose.
  */
 export function useComparison(
     mode: GenerationMode,
@@ -32,6 +36,7 @@ export function useComparison(
     select: (modelId: string) => void,
     fits: (model: Model) => boolean,
 ): Comparison {
+    const { connectedProviders } = useKeys()
     const [ids, setIds] = useState<readonly string[]>([])
 
     const others = useMemo(
@@ -50,15 +55,19 @@ export function useComparison(
 
     const toggle = useCallback(
         (modelId: string) => {
-            const [first, ...rest] = toggled([selected, ...others.map(({ id }) => id)], modelId)
+            const next = toggled([selected, ...others.map(({ id }) => id)], modelId)
+            const first = next.includes(selected)
+                ? selected
+                : (next.find((id) => modelFor(mode, id, connectedProviders, fits).id === id) ??
+                  selected)
 
-            setIds(rest)
+            setIds(next.filter((id) => id !== first))
 
-            if (first !== undefined && first !== selected) {
+            if (first !== selected) {
                 select(first)
             }
         },
-        [others, select, selected],
+        [connectedProviders, fits, mode, others, select, selected],
     )
 
     const clear = useCallback(() => {

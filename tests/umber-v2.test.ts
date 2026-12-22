@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from 'vitest'
 
-import { IMAGE_MODELS } from '../packages/ui/src/features/create/catalog'
+import { bestOffer, IMAGE_MODELS } from '../packages/ui/src/features/create/catalog'
 import { matchImageRatio } from '../packages/ui/src/features/create/first-image-ratio'
 import {
     clearCreations,
@@ -45,6 +45,18 @@ test('first image preserves supported shapes and rejects incompatible fixed size
     expect(matchImageRatio(1200, 1000, model('gpt-image-2'))).toBe('1200:1000')
     expect(() => matchImageRatio(4000, 500, model('gpt-image-2'))).toThrow('cannot preserve')
     expect(() => matchImageRatio(0, 100, model('gpt-image-2'))).toThrow('dimensions')
+})
+
+test('a free shape is only kept where the seller draws it', () => {
+    const sold = (id: string, via: string) => bestOffer(model(id), new Set([via])).model
+    expect(matchImageRatio(1004, 1000, sold('gpt-image-2', 'openrouter'))).toBe('1004:1000')
+    expect(matchImageRatio(1004, 1000, sold('flux-2-pro', 'openrouter'))).toBe('1004:1000')
+    // Runway has a list of sizes for Ideogram, unlike Ideogram itself.
+    for (const id of ['ideogram-v4-5', 'ideogram-v4-6']) {
+        expect(() => matchImageRatio(1004, 1000, sold(id, 'runway'))).toThrow('cannot preserve')
+        expect(matchImageRatio(1080, 1350, sold(id, 'runway'))).toBe('4:5')
+        expect(matchImageRatio(1920, 1080, sold(id, 'runway'))).toBe('16:9')
+    }
 })
 
 test('usage survives gallery deletion and is removed by erase all data', async () => {

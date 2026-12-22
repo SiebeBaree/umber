@@ -3,11 +3,11 @@ import { useCallback, useState } from 'react'
 
 import { cn } from '../../lib/cn'
 import { useCreationCount } from '../gallery/gallery-context'
-import type { StartInput } from '../generate/generation-context'
 import { Examples } from './example-row'
 import { PromptComposer } from './prompt-composer'
 import { RotatingTitle } from './rotating-title'
 import { RunStack, type RunStackProps } from './run-stack'
+import type { SentRun } from './use-send'
 import { useStageJobs } from './use-stage-jobs'
 
 /** The same spring the composer panel uses, so the dock reads as one motion. */
@@ -30,7 +30,7 @@ const FADE_TRANSITION: Transition = { duration: 0.3, ease: [0.22, 1, 0.36, 1] }
  * natural height so the page scrolls rather than the grids painting over the
  * composer.
  */
-function Stage({ jobs, sent }: RunStackProps) {
+function Stage({ jobs, made }: RunStackProps) {
     const idle = jobs.length === 0
 
     return (
@@ -65,7 +65,7 @@ function Stage({ jobs, sent }: RunStackProps) {
                         key="stage"
                         transition={FADE_TRANSITION}
                     >
-                        <RunStack jobs={jobs} sent={sent} />
+                        <RunStack jobs={jobs} made={made} />
                     </motion.div>
                 )}
             </AnimatePresence>
@@ -75,7 +75,7 @@ function Stage({ jobs, sent }: RunStackProps) {
 
 interface DockProps {
     readonly idle: boolean
-    readonly onSent: (runs: readonly StartInput[]) => void
+    readonly onSent: (runs: readonly SentRun[]) => void
 }
 
 /**
@@ -125,9 +125,18 @@ export function CreatePage() {
     const idle = jobs.length === 0
     const nothingMade = useCreationCount() === 0
 
-    const [sent, setSent] = useState<StartInput | null>(null)
-    const noteSent = useCallback((runs: readonly StartInput[]) => {
-        setSent(runs.length === 1 ? (runs[0] ?? null) : null)
+    const [made, setMade] = useState<RunStackProps['made']>(null)
+    const noteSent = useCallback(async ([run, ...others]: readonly SentRun[]) => {
+        if (run === undefined || others.length > 0) {
+            return
+        }
+
+        const result = await run.result
+
+        // A run that made nothing leaves the picture before it on the stage.
+        if ('outcome' in result) {
+            setMade({ jobId: result.outcome.id, input: run.input })
+        }
     }, [])
 
     return (
@@ -136,7 +145,7 @@ export function CreatePage() {
         // 48px this container spends on its own padding. Narrower and the row
         // wraps onto a second line. Much wider and the prompt starts to sprawl.
         <div className="mx-auto flex w-full max-w-[63rem] flex-1 flex-col px-6">
-            <Stage jobs={jobs} sent={sent} />
+            <Stage jobs={jobs} made={made} />
 
             <Dock idle={idle} onSent={noteSent} />
 

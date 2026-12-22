@@ -2,10 +2,10 @@ import { motion, type Transition } from 'motion/react'
 import { useEffect, useRef } from 'react'
 
 import { scrollParentOf } from '../../lib/scroll-parent'
-import type { GenerationJob, StartInput } from '../generate/generation-context'
+import type { GenerationJob } from '../generate/generation-context'
 import { CompareView } from './compare-view'
 import { GenerationView } from './generation-view'
-import { TryAnotherHint } from './try-another'
+import { TryAnotherHint, type MadeRun } from './try-another'
 
 const ENTER = { opacity: 0, scale: 0.985 }
 const SETTLED = { opacity: 1, scale: 1 }
@@ -73,8 +73,8 @@ function rowsOf(jobs: readonly GenerationJob[]): readonly (readonly GenerationJo
 
 export interface RunStackProps {
     readonly jobs: readonly GenerationJob[]
-    /** What the last send asked for, when that was a single run. */
-    readonly sent: StartInput | null
+    /** The last run that landed, comparisons aside. */
+    readonly made: MadeRun | null
 }
 
 /**
@@ -82,7 +82,7 @@ export interface RunStackProps {
  * A finished run stays where it is: it is not the point of attention any more,
  * and moving it would pull the eye off whatever just started.
  */
-export function RunStack({ jobs, sent }: RunStackProps) {
+export function RunStack({ jobs, made }: RunStackProps) {
     const stackRef = useFollowNewest(jobs.at(-1)?.id)
 
     return (
@@ -101,7 +101,7 @@ export function RunStack({ jobs, sent }: RunStackProps) {
                         {others.length === 0 ? (
                             <>
                                 <GenerationView job={job} />
-                                <TryAnotherHint jobs={jobs} sent={sent} />
+                                <TryAnotherHint jobs={jobs} made={made} />
                             </>
                         ) : (
                             <CompareView jobs={row} />
