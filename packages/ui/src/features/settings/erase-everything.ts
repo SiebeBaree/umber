@@ -18,8 +18,8 @@ import { useTemplates } from '../templates/templates-context'
  * keys, the composer's remembered choices, the photos and choices Templates
  * keeps, the launch kit and the name. Nothing is sent anywhere and nothing is
  * kept elsewhere, so this really is the whole of it. The copies in the folder
- * go to the system trash, like any file someone deletes. It ends on Create,
- * where a new install starts.
+ * go to the system trash, like any file someone deletes, and the choice of
+ * folder is forgotten. It ends on Create, where a new install starts.
  *
  * Stop agent requests and clear the stage before clearing storage: a run still
  * rendering saves only while it is on the stage, so neither an agent request nor

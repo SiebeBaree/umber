@@ -230,6 +230,22 @@ test('a file that will not go is kept, does not stop the others and goes with th
     expect(await visible()).toEqual([])
 })
 
+test('erasing goes back to the usual folder, but not before the last file has gone', async () => {
+    let stuck = true
+    const library = await open((path) => (stuck ? Promise.reject(new Error('in use')) : rm(path)))
+    const chosen = join(root, 'Elsewhere')
+    await library.useFolder(chosen)
+    await library.save(creation('a fox'))
+    await expect(library.trashAll()).rejects.toThrow('1 files')
+    expect(library.folder).toBe(chosen)
+
+    stuck = false
+    await library.trashAll()
+    expect(await visible(chosen)).toEqual([])
+    expect(library.folder).toBe(pictures())
+    expect((await open()).folder).toBe(pictures())
+})
+
 test('an index nobody can read starts empty instead of stopping Umber', async () => {
     await writeFile(join(root, 'library.json'), '{"files": [1]')
     const library = await open()
