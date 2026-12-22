@@ -8,6 +8,7 @@ import {
     type Offer,
 } from './catalog'
 import { firstImageRatio, imageRatio } from './first-image-ratio'
+import { readableBy } from './readable-by'
 import { nearestShape } from './settings/nearest-shape'
 import type { ModeSettings } from './settings/schema'
 import { roomFor, type ComposerSource } from './source'
@@ -20,26 +21,34 @@ interface Ask {
     readonly source?: ComposerSource | undefined
 }
 
-/** The slots dissolve here into what the engine speaks, with the source ahead of the rest. */
-function filesFor(model: Model, { assets, source }: Ask): RunFiles {
-    const { kept } = fitAssets(assets, roomFor(model, source), model.name)
+/**
+ * The slots dissolve here into what the engine speaks, with the source ahead of
+ * the rest. What the model cannot read is converted rather than left out, so
+ * the fit is told that every format will do.
+ */
+async function filesFor(model: Model, { assets, source }: Ask): Promise<RunFiles> {
+    const { kept } = fitAssets(assets, { ...roomFor(model, source), types: [] }, model.name)
+    const pictures = await Promise.all(
+        kept.map(async ({ file, slot }) => ({ slot, file: await readableBy(model, file) })),
+    )
     const inSlot = (slot: AssetSlot) =>
-        kept.filter((asset) => asset.slot === slot).map((asset) => asset.file)
+        pictures.filter((picture) => picture.slot === slot).map(({ file }) => file)
     const references = inSlot('reference')
+    const from = source && (await readableBy(model, source.file))
 
     return assetCapabilitiesOf(model).frames
         ? {
               references,
-              firstFrame: source?.file ?? inSlot('start')[0],
+              firstFrame: from ?? inSlot('start')[0],
               lastFrame: inSlot('end')[0],
           }
-        : { references: source === undefined ? references : [source.file, ...references] }
+        : { references: from === undefined ? references : [from, ...references] }
 }
 
-function inputFor(offer: Offer, ask: Ask, settings: ModeSettings): StartInput {
+async function inputFor(offer: Offer, ask: Ask, settings: ModeSettings): Promise<StartInput> {
     return {
         ...offer,
-        ...filesFor(offer.model, ask),
+        ...(await filesFor(offer.model, ask)),
         ...(ask.source === undefined
             ? {}
             : {
@@ -74,10 +83,12 @@ async function comparedRuns(
               }
             : settings
 
-    return offers.map((offer) => ({
-        ...inputFor(offer, ask, comparedSettings(shape, offer.model)),
-        compareId,
-    }))
+    return Promise.all(
+        offers.map(async (offer) => ({
+            ...(await inputFor(offer, ask, comparedSettings(shape, offer.model))),
+            compareId,
+        })),
+    )
 }
 
 /**
@@ -90,14 +101,14 @@ export async function runsFor(
     ask: Ask,
 ): Promise<readonly StartInput[]> {
     if (!isImageOffer(first)) {
-        return [inputFor(first, ask, ask.settings)]
+        return [await inputFor(first, ask, ask.settings)]
     }
 
     if (others.length > 0) {
         return comparedRuns([first, ...others.filter((offer) => isImageOffer(offer))], ask)
     }
 
-    const input = inputFor(first, ask, ask.settings)
+    const input = await inputFor(first, ask, ask.settings)
 
     if (ask.settings.aspectRatio !== 'first-image') {
         return [input]

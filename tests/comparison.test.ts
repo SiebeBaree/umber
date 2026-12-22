@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 
 import {
     bestOffer,
@@ -46,6 +46,10 @@ const SOURCE: ComposerSource = {
     version: 3,
     settings: {},
 }
+
+afterEach(() => {
+    vi.unstubAllGlobals()
+})
 
 test('up to four models are compared, and the last one stays', () => {
     expect(toggled(['a'], 'b')).toEqual(['a', 'b'])
@@ -143,4 +147,32 @@ test('a clip on a model without frames takes the picture as its first reference'
 
     expect(run?.firstFrame).toBeUndefined()
     expect(run?.references).toEqual([SOURCE.file])
+})
+
+test('a picture goes out in a format each model reads', async () => {
+    vi.stubGlobal('createImageBitmap', () =>
+        Promise.resolve({ width: 4, height: 3, close: () => null }),
+    )
+    vi.stubGlobal(
+        'OffscreenCanvas',
+        class {
+            getContext = () => ({ drawImage: () => null })
+            convertToBlob = () => Promise.resolve(new Blob(['png'], { type: 'image/png' }))
+        },
+    )
+
+    const file = new File(['webp'], 'made earlier', { type: 'image/webp' })
+    const runs = await runsFor([offer('nano-banana-3'), offer('mai-image-2-7')], {
+        prompt: 'make it night',
+        settings: SETTINGS,
+        assets: [{ id: 'a', name: 'a', previewUrl: '', file, slot: 'reference' }],
+        source: { ...SOURCE, file },
+    })
+
+    const types = runs.map(({ references }) => references.map(({ type }) => type))
+    // MAI-Image-2.7 reads JPEG and PNG only.
+    expect(types).toEqual([
+        ['image/webp', 'image/webp'],
+        ['image/png', 'image/png'],
+    ])
 })

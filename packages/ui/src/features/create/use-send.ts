@@ -104,7 +104,7 @@ function useStart(composer: Composer, onSent: ((runs: readonly StartInput[]) => 
             onSent?.(runs)
         } catch (error: unknown) {
             notify(
-                'Could not match the first image',
+                'Nothing was sent',
                 error instanceof Error ? error.message : 'Could not read this image.',
             )
         } finally {

@@ -50,14 +50,15 @@ test('every image model declares its reference rule coherently', () => {
         expect(entry.references.max).toBeGreaterThanOrEqual(0)
 
         if (entry.references.max > 0) {
-            expect(entry.references.types.length).toBeGreaterThan(0)
+            // What a model cannot read is sent to it as a PNG.
+            expect(entry.references.types).toContain('image/png')
         }
     }
 })
 
 test('every video model declares types for its asset slots', () => {
     for (const entry of VIDEO_MODELS) {
-        expect(entry.assets.types.length).toBeGreaterThan(0)
+        expect(entry.assets.types).toContain('image/png')
         expect(entry.assets.referenceImages).toBeGreaterThanOrEqual(0)
     }
 })
