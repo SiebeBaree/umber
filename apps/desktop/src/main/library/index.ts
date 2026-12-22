@@ -48,6 +48,19 @@ function shown(folder: string): string {
         : folder
 }
 
+/**
+ * Windows cannot name a Pictures folder that was moved to a drive or a cloud
+ * that is gone, and Electron throws then. That must not keep Umber from opening.
+ */
+function picturesFolder(): string {
+    try {
+        return app.getPath('pictures')
+    } catch (error) {
+        console.warn('Could not find the Pictures folder', error)
+        return join(homedir(), 'Pictures')
+    }
+}
+
 async function chooseFolder(library: Library): Promise<string> {
     const { filePaths } = await dialog.showOpenDialog({
         defaultPath: library.folder,
@@ -75,7 +88,7 @@ async function reveal(library: Library, creationId: string): Promise<boolean> {
 export async function registerLibraryIpc(): Promise<void> {
     const library = await Library.open({
         indexPath: join(app.getPath('userData'), 'library.json'),
-        defaultFolder: join(app.getPath('pictures'), 'Umber'),
+        defaultFolder: join(picturesFolder(), 'Umber'),
         moveToTrash: (path) => shell.trashItem(path),
         hide,
     })
