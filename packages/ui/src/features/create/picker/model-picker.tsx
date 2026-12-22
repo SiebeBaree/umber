@@ -9,7 +9,7 @@ import { PickerPanel } from './picker-panel'
 import { useOpening, type OpeningProps } from './use-opening'
 
 const PANEL_CLASSES = cn(
-    'overlay-surface glass-raised z-50 flex h-[27rem] w-[25rem] origin-(--radix-popover-content-transform-origin) flex-col rounded-2xl outline-none',
+    'overlay-surface glass-raised z-50 flex h-[27rem] w-[28rem] origin-(--radix-popover-content-transform-origin) flex-col rounded-2xl outline-none',
     // A fixed height, so the panel stays put while a search shortens the list,
     // but never more than the window has room for.
     'max-h-(--radix-popover-content-available-height)',
@@ -55,6 +55,7 @@ export function ModelPicker({ composer, focusPrompt, onLocked }: ModelPickerProp
                     className={PANEL_CLASSES}
                     collisionPadding={12}
                     onCloseAutoFocus={opening.returnFocus}
+                    onKeyDown={opening.leave}
                     sideOffset={8}
                 >
                     <PickerPanel

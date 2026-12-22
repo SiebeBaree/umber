@@ -27,7 +27,7 @@ export function ConnectAny({ checking, model, onMaker, settings, title }: Connec
     return (
         <>
             <DialogTitle>{title}</DialogTitle>
-            <DialogDescription>{sentence}</DialogDescription>
+            <DialogDescription className="text-balance">{sentence}</DialogDescription>
 
             <div className="mt-5 flex flex-col gap-3">
                 {openRouter ? (

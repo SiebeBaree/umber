@@ -64,7 +64,7 @@ function TryAnother({ sent }: { readonly sent: StartInput }) {
     return (
         <Tooltip label={input.model.name}>
             <button
-                className="mt-6 cursor-pointer rounded text-[13px] font-medium text-muted outline-none hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                className="mt-2 cursor-pointer rounded text-[13px] font-medium text-muted outline-none hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                 onClick={run}
                 type="button"
             >

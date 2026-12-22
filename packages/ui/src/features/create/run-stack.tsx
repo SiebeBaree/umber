@@ -99,14 +99,16 @@ export function RunStack({ jobs, sent }: RunStackProps) {
                         transition={TRANSITION}
                     >
                         {others.length === 0 ? (
-                            <GenerationView job={job} />
+                            <>
+                                <GenerationView job={job} />
+                                <TryAnotherHint jobs={jobs} sent={sent} />
+                            </>
                         ) : (
                             <CompareView jobs={row} />
                         )}
                     </motion.div>
                 )
             })}
-            <TryAnotherHint jobs={jobs} sent={sent} />
         </div>
     )
 }

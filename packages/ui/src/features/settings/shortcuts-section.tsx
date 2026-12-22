@@ -24,7 +24,7 @@ const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
             ['Previous prompt', '↑'],
             ['Send', '⌘↵'],
             ['Choose a model', '⌘P'],
-            ['Compare models', '⌘click'],
+            ['Compare models', '⌘ click'],
             ['Switch image and video', '⇧⌘M'],
             ['Clear finished runs', '⇧⌘⌫'],
         ],
@@ -41,7 +41,7 @@ const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
         ],
     },
     {
-        title: 'One picture',
+        title: 'Picture',
         shortcuts: [
             ['Previous and next', '← →'],
             ['Versions', '↑ ↓'],
@@ -72,7 +72,7 @@ function keysHere(keys: string): string {
         ? keys
         : keys
               .replace('⇧⌘', 'Ctrl+Shift+')
-              .replace('⌘', 'Ctrl+')
+              .replace(/⌘ ?/u, 'Ctrl+')
               .replace('⌫', 'Backspace')
               .replace('↵', 'Enter')
 }
@@ -114,7 +114,7 @@ export function ShortcutsSection() {
                     <DialogContent aria-describedby={undefined} className="max-w-[38rem]">
                         <DialogTitle>Keyboard shortcuts</DialogTitle>
 
-                        <div className="mt-5 -mb-6 min-h-0 flex-1 columns-2 gap-x-12 overflow-y-auto">
+                        <div className="mt-5 min-h-0 flex-1 columns-2 gap-x-12 overflow-y-auto">
                             {SHORTCUT_GROUPS.map((group) => (
                                 <Group key={group.title} {...group} />
                             ))}

@@ -41,7 +41,7 @@ function explanation(offers: PricedOffers, total: number | null): ReactNode {
 
     return total === null
         ? `${seller} bills you for what the run uses.`
-        : `The estimated price. ${seller} bills you for the run.`
+        : `About what ${seller} will bill you for this.`
 }
 
 export interface SubmitClusterProps {
@@ -55,10 +55,9 @@ export interface SubmitClusterProps {
  * information, not an action, and stacking it under the arrow forced the
  * primary control out of line with every other pill in the row.
  *
- * Deliberately *not* layout-animated. It is pinned to the end of a row whose
- * other side is `flex-1`, so it never actually needs to move, and measuring
- * it anyway made it drift a pixel or two every time a control to its left
- * changed width.
+ * It takes the room the controls leave. Where that is too little for the
+ * seller's name the name goes first, and only the tooltip still has it, because
+ * a second row of controls would cost more calm than it is worth.
  */
 export function SubmitCluster({ blocker, canSubmit, offers }: SubmitClusterProps) {
     const total = totalOf(offers)
@@ -79,12 +78,17 @@ export function SubmitCluster({ blocker, canSubmit, offers }: SubmitClusterProps
     )
 
     return (
-        <div className="flex items-center gap-2.5">
-            <Tooltip label={explanation(offers, total)}>
-                <span className="cursor-default text-[13px] font-medium text-muted tabular-nums">
-                    {seller === null ? price : `via ${seller} · ${price}`}
-                </span>
-            </Tooltip>
+        <div className="flex flex-1 items-center gap-2">
+            <div className="@container min-w-11 flex-1 text-end text-[13px] font-medium whitespace-nowrap text-muted tabular-nums">
+                <Tooltip label={explanation(offers, total)}>
+                    <span className="cursor-default">
+                        {seller === null ? null : (
+                            <span className="hidden @[10rem]:inline">via {seller} · </span>
+                        )}
+                        {price}
+                    </span>
+                </Tooltip>
+            </div>
 
             {blocker === null ? (
                 submit

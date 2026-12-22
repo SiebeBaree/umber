@@ -34,9 +34,10 @@ export function OwnerMenu({ inputRef, onAnswer, onOpenChange, open }: OwnerMenuP
         <DropdownMenu onOpenChange={onOpenChange} open={open}>
             {/* Only a place for the menu to hang from: sending the key opens it. */}
             <DropdownMenuTrigger asChild>
-                <span aria-hidden className="absolute end-0 bottom-0" tabIndex={-1} />
+                <span aria-hidden className="absolute start-0 bottom-0" tabIndex={-1} />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" onCloseAutoFocus={returnFocus}>
+            {/* Short enough to stay under the field and off the rest of the dialog. */}
+            <DropdownMenuContent align="start" className="max-h-60" onCloseAutoFocus={returnFocus}>
                 <DropdownMenuLabel>Whose key is this?</DropdownMenuLabel>
                 {UNNAMED.map((provider) => (
                     <ProviderMenuItem key={provider.id} onSelect={onAnswer} provider={provider} />

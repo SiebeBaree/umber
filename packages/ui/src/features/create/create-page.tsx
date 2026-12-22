@@ -137,11 +137,10 @@ export function CreatePage() {
     }, [])
 
     return (
-        // 63rem, not the 4xl this used to be: the composer's controls belong on
-        // one row, and the widest row the catalog can produce — GPT Image 1
-        // Mini, whose models add a quality picker — needs 924px, plus the 48px
-        // this container spends on its own padding. Narrower and the toolbar
-        // wraps onto a second line; much wider and the prompt starts to sprawl.
+        // 63rem because the composer's controls belong on one row. The widest,
+        // GPT Image 2.6 Flare with its quality picker, takes 949px, plus the
+        // 48px this container spends on its own padding. Narrower and the row
+        // wraps onto a second line. Much wider and the prompt starts to sprawl.
         <div className="mx-auto flex w-full max-w-[63rem] flex-1 flex-col px-6">
             <Stage jobs={jobs} sent={sent} />
 

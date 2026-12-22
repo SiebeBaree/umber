@@ -21,7 +21,10 @@ function SetupStepRow({ index, step }: { readonly index: number; readonly step: 
         <li>
             <Tooltip label={step.detail}>
                 {step.url === undefined ? (
-                    <p className={STEP_CLASSES}>{line}</p>
+                    <p className={STEP_CLASSES}>
+                        {line}
+                        <span className="sr-only">{step.detail}</span>
+                    </p>
                 ) : (
                     <a className={STEP_CLASSES} href={step.url} rel="noreferrer" target="_blank">
                         {line}

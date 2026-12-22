@@ -1,6 +1,6 @@
 import { X } from 'lucide-react'
 import { Dialog as DialogPrimitive } from 'radix-ui'
-import type { ComponentProps } from 'react'
+import { useCallback, useRef, type ComponentProps } from 'react'
 
 import { cn } from '../../lib/cn'
 
@@ -50,6 +50,41 @@ export interface DialogContentProps extends ComponentProps<typeof DialogPrimitiv
 }
 
 /**
+ * Gives the keyboard back to whatever had it. Radix does so for a dialog with a
+ * trigger of its own, and most dialogs here are opened by state instead.
+ */
+function useReturnFocus({
+    onCloseAutoFocus,
+    onOpenAutoFocus,
+}: Pick<DialogContentProps, 'onCloseAutoFocus' | 'onOpenAutoFocus'>) {
+    const before = useRef<Element | null>(null)
+
+    const remember = useCallback(
+        (event: Event) => {
+            before.current = document.activeElement
+            onOpenAutoFocus?.(event)
+        },
+        [onOpenAutoFocus],
+    )
+
+    const giveBack = useCallback(
+        (event: Event) => {
+            onCloseAutoFocus?.(event)
+
+            const { current } = before
+
+            if (!event.defaultPrevented && current instanceof HTMLElement && current.isConnected) {
+                event.preventDefault()
+                current.focus()
+            }
+        },
+        [onCloseAutoFocus],
+    )
+
+    return { onOpenAutoFocus: remember, onCloseAutoFocus: giveBack }
+}
+
+/**
  * The panel itself, with the scrim behind it and an ✕ in its corner. Radix
  * wires up focus trapping, Escape and click-outside; every dialog must render
  * a `DialogTitle` so the panel has an accessible name.
@@ -60,10 +95,16 @@ export function DialogContent({
     showClose = true,
     ...rest
 }: DialogContentProps) {
+    const focus = useReturnFocus(rest)
+
     return (
         <DialogPrimitive.Portal>
             <DialogPrimitive.Overlay className={OVERLAY_CLASSES} />
-            <DialogPrimitive.Content className={cn(CONTENT_CLASSES, className)} {...rest}>
+            <DialogPrimitive.Content
+                className={cn(CONTENT_CLASSES, className)}
+                {...rest}
+                {...focus}
+            >
                 {children}
                 {showClose ? (
                     <DialogPrimitive.Close asChild>

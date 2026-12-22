@@ -15,9 +15,11 @@ function dayOf(isoDate: string): string {
 }
 
 /** The end of the line: the price of one run, or the day the model stops. */
-export function asideOf({ model, offer }: PickerRow, composer: Composer): string {
-    if (model.retirement !== undefined) {
-        return `Ends ${dayOf(model.retirement.on)}`
+export function asideOf({ offer }: PickerRow, composer: Composer): string {
+    const { retirement } = offer.model
+
+    if (retirement !== undefined) {
+        return `Ends ${dayOf(retirement.on)}`
     }
 
     const cost = composer.priceOf(offer)
@@ -26,7 +28,9 @@ export function asideOf({ model, offer }: PickerRow, composer: Composer): string
 }
 
 /** What a row cannot say in its own line: why it is dimmed, or what comes with it. */
-export function noteOf({ locked, model }: PickerRow, composer: Composer, full: boolean) {
+export function noteOf({ locked, offer }: PickerRow, composer: Composer, full: boolean) {
+    const { model } = offer
+
     if (!composer.fits(model)) {
         return `${model.name} takes no pictures`
     }

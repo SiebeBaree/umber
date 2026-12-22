@@ -27,15 +27,12 @@ export interface ModelRowProps {
 interface RowNameProps {
     readonly row: PickerRow
     readonly chosen: boolean
-    readonly dimmed: boolean
 }
 
-function RowName({ chosen, dimmed, row }: RowNameProps) {
+function RowName({ chosen, row }: RowNameProps) {
     return (
         <>
-            <span className={cn('truncate', chosen && 'font-semibold', dimmed && 'opacity-45')}>
-                {row.model.name}
-            </span>
+            <span className={cn('truncate', chosen && 'font-semibold')}>{row.model.name}</span>
             {chosen ? <Check aria-hidden className="size-3.5 shrink-0 text-accent" /> : null}
             <span className="min-w-0 flex-1 truncate text-[13px] text-muted">{row.job}</span>
         </>
@@ -51,7 +48,6 @@ export function ModelRow({ composer, picker, row }: ModelRowProps) {
     const note = noteOf(row, composer, full)
     const active = picker.active?.key === row.key
     const idle = full || !composer.fits(model)
-    const dimmed = idle || row.locked
 
     const choose = useCallback(
         (event: MouseEvent) => press(row, event.metaKey || event.ctrlKey),
@@ -63,7 +59,7 @@ export function ModelRow({ composer, picker, row }: ModelRowProps) {
         <div
             aria-disabled={idle}
             aria-selected={chosen}
-            className={ROW_CLASSES}
+            className={cn(ROW_CLASSES, (idle || row.locked) && 'opacity-45')}
             data-active={active || undefined}
             id={`${picker.listId}-${row.key}`}
             onClick={choose}
@@ -71,7 +67,7 @@ export function ModelRow({ composer, picker, row }: ModelRowProps) {
             role="option"
         >
             <ProviderMark className="size-4 text-muted" provider={model.provider} />
-            <RowName chosen={chosen} dimmed={dimmed} row={row} />
+            <RowName chosen={chosen} row={row} />
             {note === null ? null : <span className="sr-only">{note}</span>}
             <PinButton
                 active={active}
@@ -79,16 +75,17 @@ export function ModelRow({ composer, picker, row }: ModelRowProps) {
                 onToggle={composer.choices.toggleStar}
                 pinned={composer.choices.starred.has(model.id)}
             />
-            <span
-                className={cn(
-                    'shrink-0 text-[13px] text-muted tabular-nums',
-                    dimmed && 'opacity-45',
-                )}
-            >
+            <span className="shrink-0 text-[13px] text-muted tabular-nums">
                 {asideOf(row, composer)}
             </span>
         </div>
     )
 
-    return note === null ? line : <Tooltip label={note}>{line}</Tooltip>
+    return note === null ? (
+        line
+    ) : (
+        <Tooltip label={note} side="right">
+            {line}
+        </Tooltip>
+    )
 }

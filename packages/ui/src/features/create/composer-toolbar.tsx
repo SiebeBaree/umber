@@ -124,7 +124,7 @@ export function ComposerToolbar({
 
     return (
         <div className="flex items-end gap-2">
-            <div className="flex flex-1 flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
                 <motion.div layout transition={REFLOW}>
                     <SegmentedControl
                         aria-label="What to generate"

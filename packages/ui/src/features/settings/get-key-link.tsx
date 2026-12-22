@@ -47,7 +47,7 @@ export function GetKeyLink({ makers, onMaker }: GetKeyLinkProps) {
                     Get a key
                 </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="center">
+            <DropdownMenuContent align="center" className="max-h-60">
                 {makers.map((provider) => (
                     <ProviderMenuItem key={provider.id} onSelect={onMaker} provider={provider} />
                 ))}
