@@ -113,16 +113,16 @@ export const KEY_PROVIDERS: readonly KeyProvider[] = [
         setup: [
             {
                 title: 'Create an API key',
-                detail: 'Keys are created in AI Studio and work straight away for image models.',
+                detail: 'A new key can take a minute to start working.',
                 url: 'https://aistudio.google.com/apikey',
             },
             {
                 title: 'Turn on billing',
-                detail: 'Google gives no free quota for images or video.',
+                detail: 'Google makes no images or video for free, so a key without billing does nothing here.',
             },
         ],
-        fields: [apiKeyField('AIza… or AQ.…')],
-        keyStarts: ['AIza', 'AQ.'],
+        fields: [apiKeyField('AQ.… or AIza…')],
+        keyStarts: ['AQ.', 'AIza'],
         note: 'Umber checks the key with Google when you connect.',
     },
     {
@@ -180,7 +180,7 @@ export const KEY_PROVIDERS: readonly KeyProvider[] = [
     {
         id: 'recraft',
         name: PROVIDERS.recraft.name,
-        unlocks: 'Recraft V4.1 and V3',
+        unlocks: 'Recraft images, upscaling and background removal',
         console: { label: 'Recraft API settings', url: 'https://app.recraft.ai/profile/api' },
         setup: [
             {
@@ -199,7 +199,7 @@ export const KEY_PROVIDERS: readonly KeyProvider[] = [
     {
         id: 'runway',
         name: PROVIDERS.runway.name,
-        unlocks: 'Gen-4.5 video and Gen-4 Image',
+        unlocks: 'Gen-4.5, Kling, Hailuo, PixVerse and Ideogram',
         setup: [
             {
                 title: 'Create an API key',

@@ -1,7 +1,7 @@
 import { httpFetch } from '../../lib/http'
 import { GenerationError, moderationError, offlineError, unexpectedError } from './errors'
 import type { EngineRequest } from './request'
-import { encodeDataUri, fetchBinary, poll, readJson } from './shared'
+import { awaitJob, encodeDataUri, fetchBinary, readJson, submitOrResume } from './shared'
 
 /**
  * MiniMax's two APIs. Video is the v2 API, which is Hailuo 3: a multimodal
@@ -52,6 +52,9 @@ interface MinimaxQueryBody extends MinimaxTask {
 function headersOf(request: EngineRequest): Readonly<Record<string, string>> {
     return { Authorization: `Bearer ${request.credentials['apiKey'] ?? ''}` }
 }
+
+/** The codes MiniMax answers with, on a 200, when it is busy or failed to look something up. */
+const PASSING_CODES: ReadonlySet<number | undefined> = new Set([1000, 1001, 1002, 1024, 1033])
 
 /** Translates the `base_resp` codes MiniMax uses instead of HTTP statuses. */
 function checkBaseResp(base: BaseResp | undefined): void {
@@ -156,39 +159,39 @@ async function createTask(request: EngineRequest): Promise<string> {
     return body.task_id
 }
 
+/** One answer about a task: the finished one, or null while it renders. */
+async function readTask(response: Response): Promise<MinimaxTask | null> {
+    const body = (await readJson(response)) as MinimaxQueryBody | null
+
+    if (PASSING_CODES.has(body?.base_resp?.status_code)) {
+        return null
+    }
+
+    checkBaseResp(body?.base_resp)
+
+    if (!response.ok) {
+        throw unexpectedError('MiniMax', response.status)
+    }
+
+    const task = body?.task ?? body
+
+    if (task?.status === 'failed' || task?.status === 'cancelled') {
+        throw new GenerationError('MiniMax could not finish this video.')
+    }
+
+    return task?.status === 'succeeded' ? task : null
+}
+
 export async function generateMinimaxVideo(request: EngineRequest): Promise<Blob[]> {
-    const taskId = await createTask(request)
-
-    const finished = await poll({
+    const taskId = await submitOrResume(request, () => createTask(request))
+    const finished = await awaitJob({
+        provider: 'MiniMax',
+        url: `${API_ROOT}/query/video_generation/${taskId}`,
+        headers: headersOf(request),
         intervalMs: 10_000,
-        timeoutMs: 15 * 60_000,
-        timeoutMessage: 'MiniMax is still rendering after 15 minutes. Try again.',
-        check: async () => {
-            const response = await httpFetch(`${API_ROOT}/query/video_generation/${taskId}`, {
-                headers: headersOf(request),
-            })
-
-            const body = (await readJson(response)) as MinimaxQueryBody | null
-            checkBaseResp(body?.base_resp)
-
-            if (!response.ok) {
-                throw unexpectedError('MiniMax', response.status)
-            }
-
-            const task = body?.task ?? body
-
-            if (task?.status === 'succeeded') {
-                return task
-            }
-
-            if (task?.status === 'failed' || task?.status === 'cancelled') {
-                throw new GenerationError('MiniMax could not finish this video.')
-            }
-
-            return null
-        },
+        minutes: 15,
+        read: readTask,
     })
-
     const url = finished.content?.url
 
     if (typeof url !== 'string' || url === '') {

@@ -2,7 +2,7 @@ import { httpFetch } from '../../lib/http'
 import { alibabaApiRoot, alibabaHeadersOf, toAlibabaError } from './alibaba'
 import { GenerationError, offlineError } from './errors'
 import type { EngineRequest } from './request'
-import { encodeDataUri, fetchBinary, poll, readJson } from './shared'
+import { awaitJob, encodeDataUri, fetchBinary, readJson, submitOrResume } from './shared'
 
 /**
  * Wan, split from the Qwen image module because it is a different lifecycle:
@@ -102,40 +102,33 @@ async function createWanTask(request: EngineRequest): Promise<string> {
     return taskId
 }
 
+/** One answer about a task: the finished one, or null while it renders. */
+async function readTask(response: Response): Promise<WanTask | null> {
+    if (!response.ok) {
+        throw await toAlibabaError(response)
+    }
+
+    const task = (await readJson(response)) as WanTask | null
+    const status = task?.output?.task_status
+
+    if (status === 'FAILED' || status === 'CANCELED' || status === 'UNKNOWN') {
+        throw new GenerationError(task?.output?.message ?? 'Alibaba could not finish this video.')
+    }
+
+    return status === 'SUCCEEDED' ? task : null
+}
+
 export async function generateAlibabaVideo(request: EngineRequest): Promise<Blob[]> {
-    const taskId = await createWanTask(request)
-
-    const finished = await poll({
+    const taskId = await submitOrResume(request, () => createWanTask(request))
+    const finished = await awaitJob({
+        provider: 'Alibaba',
+        url: `${alibabaApiRoot(request)}/tasks/${taskId}`,
+        headers: alibabaHeadersOf(request),
         intervalMs: 10_000,
-        timeoutMs: 15 * 60_000,
-        timeoutMessage: 'Alibaba is still rendering after 15 minutes. Try again.',
-        check: async () => {
-            const response = await httpFetch(`${alibabaApiRoot(request)}/tasks/${taskId}`, {
-                headers: alibabaHeadersOf(request),
-            })
-
-            if (!response.ok) {
-                throw await toAlibabaError(response)
-            }
-
-            const state = (await readJson(response)) as WanTask | null
-            const status = state?.output?.task_status
-
-            if (status === 'SUCCEEDED') {
-                return state
-            }
-
-            if (status === 'FAILED' || status === 'CANCELED' || status === 'UNKNOWN') {
-                throw new GenerationError(
-                    state?.output?.message ?? 'Alibaba could not finish this video.',
-                )
-            }
-
-            return null
-        },
+        minutes: 15,
+        read: readTask,
     })
-
-    const url = finished?.output?.video_url
+    const url = finished.output?.video_url
 
     if (typeof url !== 'string' || url === '') {
         throw new GenerationError('Alibaba finished the run but returned no video.')

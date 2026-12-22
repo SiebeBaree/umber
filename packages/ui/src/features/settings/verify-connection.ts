@@ -1,9 +1,9 @@
 import { verifyBflKey } from '../generate/bfl'
-import { verifyGoogleKey } from '../generate/google'
+import { verifyGoogleKey } from '../generate/google-api'
 import { verifyImagineArtKey } from '../generate/imagineart'
 import { verifyOpenAiKey, type KeyVerification } from '../generate/openai'
 import { verifyRecraftKey } from '../generate/recraft'
-import { verifyRunwayKey } from '../generate/runway'
+import { verifyRunwayKey } from '../generate/runway-api'
 import { verifyXaiKey } from '../generate/xai'
 import type { KeyProvider } from './key-providers'
 

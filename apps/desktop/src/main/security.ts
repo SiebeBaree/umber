@@ -77,9 +77,6 @@ export const PROVIDER_API_HOSTS: ReadonlySet<string> = new Set([
     'us.openrouter.ai',
     'api.openai.com',
     'generativelanguage.googleapis.com',
-    'api.bfl.ai',
-    'api.eu.bfl.ai',
-    'api.us.bfl.ai',
     'api.ideogram.ai',
     'external.api.recraft.ai',
     'api.dev.runwayml.com',
@@ -118,7 +115,9 @@ export function proxyVerdictFor(url: string, method: string): ProxyVerdict {
         /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.(?:ap-southeast-1|cn-beijing)\.maas\.aliyuncs\.com$/u.test(
             parsed.hostname,
         )
-    if (PROVIDER_API_HOSTS.has(parsed.hostname) || alibabaWorkspace) {
+    // Black Forest Labs answers a run with an address on whichever region took it.
+    const flux = /^api(?:\.[a-z0-9-]+)?\.bfl\.ai$/u.test(parsed.hostname)
+    if (PROVIDER_API_HOSTS.has(parsed.hostname) || alibabaWorkspace || flux) {
         return 'full'
     }
 

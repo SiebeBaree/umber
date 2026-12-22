@@ -168,9 +168,14 @@ test.each([
 })
 
 test('Omni 1.2 names image roles in the prompt and sends the clip length', async () => {
-    vi.mocked(httpFetch).mockResolvedValueOnce(
-        Response.json({ steps: [{ content: [{ type: 'video', uri: url }] }] }),
-    )
+    vi.mocked(httpFetch)
+        .mockResolvedValueOnce(Response.json({ id: 'v1_clip', status: 'in_progress' }))
+        .mockResolvedValueOnce(
+            Response.json({
+                status: 'completed',
+                steps: [{ content: [{ type: 'video', uri: url }] }],
+            }),
+        )
     await runGeneration(
         modelRequest('gemini-omni-flash', {
             resolution: '4K',
@@ -180,6 +185,7 @@ test('Omni 1.2 names image roles in the prompt and sends the clip length', async
     )
     expect(vi.mocked(httpFetch).mock.calls[0]?.[1]?.json).toMatchObject({
         model: 'gemini-omni-1.2-flash',
+        background: true,
         response_format: { type: 'video', resolution: '4k', duration: '8s', delivery: 'uri' },
         input: [
             { type: 'image' },
@@ -191,6 +197,7 @@ test('Omni 1.2 names image roles in the prompt and sends the clip length', async
             },
         ],
     })
+    expect(vi.mocked(httpFetch).mock.calls[1]?.[0]).toContain('/interactions/v1_clip')
 })
 
 test.each([
