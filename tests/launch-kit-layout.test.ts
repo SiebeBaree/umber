@@ -106,6 +106,43 @@ describe('a launch kit board', () => {
     })
 })
 
+describe('a device that hangs over the edge', () => {
+    test('goes on exactly where the board before it stopped', () => {
+        const phone = { width: 1320, height: 2868, headline: 'Tideline' }
+        const boards = [phone, { width: 1080, height: 1920, headline: '' }, phone]
+
+        for (const size of SIZES.filter(({ height, width }) => height > width)) {
+            const layouts = boards.map((_, index) =>
+                layoutBoard('bold', { boards, index, size, measure }),
+            )
+
+            for (const index of [1, 2]) {
+                const own = layouts[index - 1]?.devices.at(-1)
+                const [before] = layouts[index]?.devices ?? []
+                if (own === undefined) throw new Error('A board lost its device')
+
+                expect(before).toEqual({ ...own, x: expect.closeTo(own.x - size.width) })
+            }
+        }
+    })
+
+    test('does not run on into a board of another shape', () => {
+        const upright = { width: 1320, height: 2868, headline: 'Tideline' }
+        const lying = { width: 2868, height: 1320, headline: 'Tideline' }
+
+        for (const [boards, size] of [
+            [[upright, lying], { width: 2868, height: 1320 }],
+            [[lying, upright], { width: 1320, height: 2868 }],
+            // A wide board stands an upright phone beside its text.
+            [[upright, lying], { width: 1270, height: 760 }],
+        ] as const) {
+            const { devices } = layoutBoard('bold', { boards, index: 1, size, measure })
+
+            expect(devices.map(({ board }) => board)).toEqual([1])
+        }
+    })
+})
+
 describe('a headline', () => {
     const style = { weight: 700, tracking: 0, leading: 1 }
 

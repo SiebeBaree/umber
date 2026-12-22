@@ -1,4 +1,4 @@
-import { outerRatio } from './devices'
+import { isLandscape, outerRatio, type Size } from './devices'
 import type { MeasureText, TextStyle } from './fit-text'
 import {
     deviceAt,
@@ -54,41 +54,51 @@ function leaning(
     }
 }
 
-function stacked(input: LayoutInput, shot: BoardContent): BoardLayout {
-    const { boards, index, measure, size } = input
-    const { height, width } = size
+/** What the headline of a stacked board may take up, above its device. */
+function zoneOf(size: Size) {
     const type = typeSize(size, 0.108)
-    const pad = height * 0.05
-    const zone = rowsOf(size) * type * STYLE.leading
-    const top = shot.headline === '' ? height * 0.08 : pad + zone + height * 0.015
+
+    return { y: size.height * 0.05, height: rowsOf(size) * type * STYLE.leading, size: type }
+}
+
+/** The device of a stacked board. It hangs over the right edge. */
+function hanging(board: number, shot: BoardContent, size: Size): PlacedDevice {
+    const { height, width } = size
+    const zone = zoneOf(size)
+    const top = shot.headline === '' ? height * 0.08 : zone.y + zone.height + height * 0.015
     const ratio = outerRatio(shot)
     const outer = Math.min(width * 0.8, ((height - top) * 1.6) / ratio)
     const reach = (outer * (Math.cos(LEAN) + ratio * Math.sin(LEAN))) / 2
     // Far enough over the edge to be seen on the next board. Less would look like a mistake there.
     const centre = Math.max(width * 0.62, width * 1.14 - reach)
-    const place = { centre, top, width: outer }
+
+    return leaning(board, shot, { centre, top, width: outer }, height)
+}
+
+/** The rest of the device before this one. A board of another shape does not run on into this one. */
+function carriedOver({ boards, index, size }: LayoutInput, shot: BoardContent) {
     const before = boards[index - 1]
+
+    if (before === undefined || isLandscape(before) !== isLandscape(shot)) {
+        return []
+    }
+
+    const device = hanging(index - 1, before, size)
+
+    return [{ ...device, x: device.x - size.width }]
+}
+
+function stacked(input: LayoutInput, shot: BoardContent): BoardLayout {
+    const { index, measure, size } = input
 
     return {
         size,
         headline: headline(
             shot.headline,
-            {
-                x: width * 0.075,
-                y: pad,
-                width: width * 0.86,
-                height: zone,
-                size: type,
-                anchor: 'top',
-            },
+            { ...zoneOf(size), x: size.width * 0.075, width: size.width * 0.86, anchor: 'top' },
             measure,
         ),
-        devices: [
-            ...(before === undefined
-                ? []
-                : [leaning(index - 1, before, { ...place, centre: place.centre - width }, height)]),
-            leaning(index, shot, place, height),
-        ],
+        devices: [...carriedOver(input, shot), hanging(index, shot, size)],
     }
 }
 
