@@ -76,11 +76,13 @@ export function AspectRatioSelect({
         )
     }
 
+    const name = value === 'first-image' ? 'First image' : value
+
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
                 <Button
-                    aria-label={`Aspect ratio: ${value}`}
+                    aria-label={`Aspect ratio: ${name}`}
                     className="group gap-2 ps-3 pe-3 text-[13px]"
                     variant="glass"
                 >
@@ -89,7 +91,7 @@ export function AspectRatioSelect({
                     ) : (
                         <AspectRatioIcon className="size-[18px] text-muted" ratio={value} />
                     )}
-                    {value === 'first-image' ? 'First image' : value}
+                    {name}
                     <ChevronDown
                         aria-hidden
                         className="size-3.5 text-muted transition-transform duration-200 ease-out group-data-[state=open]:rotate-180"
