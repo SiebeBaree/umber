@@ -143,35 +143,52 @@ const RUNWAY_IDEOGRAM_SHAPES = {
     freeShape: false,
 } as const satisfies Differs<ImageModel>
 
+/** Runway reads these for every model it sells. Kling itself reads no WebP. */
+const RUNWAY_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const
+
+const RUNWAY_FRAMES = { lastFrame: true, referenceImages: 0, types: RUNWAY_IMAGE_TYPES } as const
+
 /**
  * Only what OpenRouter does not sell, because Runway asks more than the maker
  * for the rest. A credit is $0.01 and a run is rounded up to a whole one, so a
  * bill can be up to a cent above the estimate.
  */
 export const RUNWAY_LISTINGS: Readonly<Record<string, Listing>> = {
-    'kling-4-5-preview': { id: 'kling_4_5' },
-    'kling-4-0': { id: 'kling_4', video: { aspectRatios: ['16:9', '9:16', '1:1', '21:9'] } },
+    'kling-4-5-preview': { id: 'kling_4_5', video: { assets: RUNWAY_FRAMES } },
+    'kling-4-0': {
+        id: 'kling_4',
+        video: {
+            aspectRatios: ['16:9', '9:16', '1:1', '21:9'],
+            assets: { ...RUNWAY_FRAMES, referenceImages: 8 },
+        },
+    },
     'kling-4-0-flash': {
         id: 'kling_4_flash',
-        video: { aspectRatios: ['16:9', '9:16', '1:1', '21:9'] },
+        video: {
+            aspectRatios: ['16:9', '9:16', '1:1', '21:9'],
+            assets: { lastFrame: false, referenceImages: 9, types: RUNWAY_IMAGE_TYPES },
+        },
     },
     // Runway has one id per resolution for both, and the integration picks it.
     // Kling 3.0 runs without sound, as on Kling's own key. Omni always has
     // sound and takes references only next to a first frame.
     'kling-3-0': {
         id: 'kling3.0_pro',
-        video: { pricePerSecond: { '720p': 0.09, '1080p': 0.12, '4K': 0.43 } },
+        video: {
+            assets: RUNWAY_FRAMES,
+            pricePerSecond: { '720p': 0.09, '1080p': 0.12, '4K': 0.43 },
+        },
     },
     'kling-3-0-omni': {
         id: 'klingO3_pro',
         video: {
-            assets: { lastFrame: true, referenceImages: 0, types: ['image/jpeg', 'image/png'] },
+            assets: RUNWAY_FRAMES,
             pricePerSecond: { '720p': 0.13, '1080p': 0.17, '4K': 0.43 },
         },
     },
     'kling-2-5-turbo': {
         id: 'kling2.5_turbo_pro',
-        video: { resolutions: ['1080p'], pricePerSecond: 0.12 },
+        video: { assets: RUNWAY_FRAMES, resolutions: ['1080p'], pricePerSecond: 0.12 },
     },
     'ideogram-v4-6': {
         id: 'ideogram_4_6',
