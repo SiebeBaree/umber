@@ -1,52 +1,46 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 
 import { useShortcut, type Shortcut } from '../../lib/use-shortcut'
+import { useViewer } from '../viewer/viewer-context'
 import { deleteCreations, patchCreations } from './creations-db'
 import { useGallery } from './gallery-context'
-import type { Creation } from './records'
 import type { SelectRequest, TileActions } from './tile-controls'
-import type { GalleryEntries } from './use-gallery-entries'
+import type { GalleryEntries, GalleryEntry } from './use-gallery-entries'
 import type { Selection } from './use-selection'
 
 /**
- * What the gallery page *does* — opening a creation, deleting and undoing it,
- * and the keyboard that drives both — kept here so the page itself is just the
+ * What the gallery page *does*, which is opening a creation, deleting and undoing
+ * it, and the keyboard that drives both. Kept here so the page itself is just the
  * wall and the surfaces floating over it.
  */
 
-export interface OpenImage {
-    readonly image: Creation | null
-    readonly open: (id: string) => void
-    readonly close: () => void
-    /** Deleting the open creation takes its view down with it. */
-    readonly remove: (ids: readonly string[]) => void
-}
-
 /**
- * Which creation the detail view is showing, held by id rather than by value
- * so a reload behind the dialog cannot leave it pointing at a dead URL.
+ * Opens a creation in the viewer, which walks on through the rest of the wall as
+ * it stands: what a search found, or everything. The function never changes, so
+ * a wall of tiles is not drawn again for it.
  */
-export function useOpenImage(kept: readonly Creation[]): OpenImage {
-    const { remove: moveToTrash } = useGallery()
-    const [openId, open] = useState<string | null>(null)
-    const image = useMemo(() => kept.find(({ id }) => id === openId) ?? null, [kept, openId])
+export function useOpenEntry(entries: readonly GalleryEntry[]): (id: string) => void {
+    const { open } = useViewer()
+    const wall = useRef(entries)
 
-    const close = useCallback(() => {
-        open(null)
-    }, [])
+    useEffect(() => {
+        wall.current = entries
+    })
 
-    const remove = useCallback(
-        (ids: readonly string[]) => {
-            close()
-            moveToTrash(ids)
+    return useCallback(
+        (id: string) => {
+            const creations = wall.current.filter((entry) => entry.kind !== 'pending')
+            const creation = creations.find((entry) => entry.id === id)
+
+            if (creation !== undefined) {
+                open(creation, creations)
+            }
         },
-        [close, moveToTrash],
+        [open],
     )
-
-    return { image, open, close, remove }
 }
 
-function setFavorite(id: string, favorite: boolean): void {
+export function setFavorite(id: string, favorite: boolean): void {
     void patchCreations([id], { favorite: favorite || undefined })
 }
 
@@ -90,31 +84,27 @@ function focusedCreationId(): string | null {
 }
 
 /**
- * The gallery's keyboard. ⌘⌫ deletes the most deliberate thing on screen: the
- * creation open in the detail view, else the live selection — the biggest
- * thing "delete" could mean — else the tile holding focus. It does nothing in
- * the trash, where deleting has no undo. ⌘A and Escape only answer while no
- * dialog is up: an open dialog owns the keyboard, and Escape is its way out.
+ * The gallery's keyboard, while `atWall`: with a creation open in the viewer the
+ * keys are the viewer's. ⌘⌫ deletes the most deliberate thing on screen, which is
+ * the live selection, else the tile holding focus. It does nothing in the trash,
+ * where deleting has no undo.
  */
 export function useGalleryShortcuts(
     { entries, inTrash }: GalleryEntries,
-    { image, remove }: OpenImage,
     selection: Selection,
+    atWall: boolean,
 ): void {
-    const { search, setSearch, undo } = useGallery()
-    const atWall = image === null
+    const { remove, search, setSearch, undo } = useGallery()
 
     const removeCurrent = useCallback(() => {
         const focused = focusedCreationId()
 
-        if (image !== null) {
-            remove([image.id])
-        } else if (selection.active) {
+        if (selection.active) {
             remove(selection.ids)
         } else if (focused !== null) {
             remove([focused])
         }
-    }, [image, remove, selection])
+    }, [remove, selection])
 
     const backOut = useCallback(() => {
         if (selection.active) {
@@ -124,8 +114,8 @@ export function useGalleryShortcuts(
         }
     }, [selection, setSearch])
 
-    useShortcut(DELETE_CREATION, removeCurrent, !inTrash)
-    useShortcut(UNDO_DELETE, undo)
+    useShortcut(DELETE_CREATION, removeCurrent, atWall && !inTrash)
+    useShortcut(UNDO_DELETE, undo, atWall)
     useShortcut(SELECT_ALL, selection.selectAll, atWall && entries.length > 0)
     useShortcut(BACK_OUT, backOut, atWall && (selection.active || search !== null))
 }

@@ -1,9 +1,9 @@
-import { useCallback, useState } from 'react'
+import { useCallback } from 'react'
 
-import { GenerationDetailDialog } from '../gallery/generation-detail-dialog'
 import type { Creation } from '../gallery/records'
 import type { GenerationJob } from '../generate/generation-context'
 import { RenderingTile } from '../generate/rendering-tile'
+import { useViewer } from '../viewer/viewer-context'
 import { formatCost } from './pricing'
 import { ResultTile } from './result-tile'
 import { useElapsed } from './use-elapsed'
@@ -26,13 +26,26 @@ export function detailOf(job: GenerationJob, seconds: number): string {
 }
 
 /** One model's answer to the prompt, with nothing under it but its name, price and time. */
-export function ComparedRun({ job }: { readonly job: GenerationJob }) {
-    const [open, setOpen] = useState(false)
+export function ComparedRun({
+    job,
+    jobs,
+}: {
+    readonly job: GenerationJob
+    /** The whole comparison, which the viewer walks through. */
+    readonly jobs: readonly GenerationJob[]
+}) {
+    const { open } = useViewer()
     const seconds = useElapsed(job)
     const output = pictureOf(job)
 
-    const show = useCallback(() => setOpen(true), [])
-    const close = useCallback(() => setOpen(false), [])
+    const show = useCallback(() => {
+        if (output !== undefined) {
+            open(
+                output,
+                jobs.flatMap((each) => pictureOf(each) ?? []),
+            )
+        }
+    }, [jobs, open, output])
 
     return (
         <figure className="min-w-0">
@@ -51,10 +64,6 @@ export function ComparedRun({ job }: { readonly job: GenerationJob }) {
                 <span className="block truncate font-medium">{job.modelName}</span>
                 {detailOf(job, seconds)}
             </figcaption>
-
-            {open && output !== undefined ? (
-                <GenerationDetailDialog image={output} onClose={close} />
-            ) : null}
         </figure>
     )
 }

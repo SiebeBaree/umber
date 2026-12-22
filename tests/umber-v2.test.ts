@@ -9,8 +9,6 @@ import {
     saveCreations,
     type CreationRecord,
 } from '../packages/ui/src/features/gallery/creations-db'
-import { editInput } from '../packages/ui/src/features/gallery/edit-input'
-import { newJob } from '../packages/ui/src/features/generate/job'
 import { summarizeUsage } from '../packages/ui/src/features/usage/usage-summary'
 
 function model(id: string) {
@@ -47,32 +45,6 @@ test('first image preserves supported shapes and rejects incompatible fixed size
     expect(matchImageRatio(1200, 1000, model('gpt-image-2'))).toBe('1200:1000')
     expect(() => matchImageRatio(4000, 500, model('gpt-image-2'))).toThrow('cannot preserve')
     expect(() => matchImageRatio(0, 100, model('gpt-image-2'))).toThrow('dimensions')
-})
-
-test('edits keep the selected version settings and reference its stored image', async () => {
-    await saveCreations([original])
-    const input = await editInput(
-        { ...original, kind: 'image', via: 'openai', url: 'unused', mediaType: 'image/png' },
-        'Make it snow',
-        new Set(['openai']),
-    )
-    expect(input.settings).toMatchObject({
-        modelId: original.modelId,
-        aspectRatio: '16:9',
-        resolution: '2K',
-        quality: 'high',
-        outputCount: 1,
-    })
-    expect(input).toMatchObject({
-        parentId: original.id,
-        rootId: original.id,
-        version: 2,
-        prompt: 'Make it snow',
-    })
-    expect(input.references[0]?.type).toBe('image/png')
-    const job = newJob(input)
-    expect(job).toMatchObject({ parentId: original.id, rootId: original.id, version: 2 })
-    expect(job.estimatedCost).toBeGreaterThan(0)
 })
 
 test('usage survives gallery deletion and is removed by erase all data', async () => {

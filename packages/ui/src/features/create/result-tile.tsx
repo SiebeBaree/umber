@@ -10,7 +10,7 @@ import type { GenerationJob } from '../generate/generation-context'
 import { ratioToCss } from './catalog'
 
 /**
- * One finished output on the stage: a still that opens into the detail view,
+ * One finished output on the stage: a still that opens in the viewer,
  * or a clip that plays in place. Both carry the same download control.
  */
 
@@ -57,7 +57,7 @@ const VIDEO_TRANSITION = { duration: 0.55, ease: [0.22, 1, 0.36, 1] as const }
 
 /**
  * A finished clip, playing in place. The player owns the surface, its controls
- * are the interaction, so unlike an image there is no button to a detail view.
+ * are the interaction, so unlike an image there is no button to the viewer.
  * Only the download control floats above it.
  */
 export function VideoResultTile({ index, job, mediaType, url }: Omit<ResultTileProps, 'onOpen'>) {

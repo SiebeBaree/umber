@@ -1,7 +1,10 @@
+/* eslint-disable import/max-dependencies -- Everything that lies over every page comes together here. */
 import { Outlet, useNavigate } from '@tanstack/react-router'
 import { useEffect } from 'react'
 
 import { NotificationStack } from '../../features/notifications/notification-stack'
+import { Viewer } from '../../features/viewer/viewer'
+import { useViewer } from '../../features/viewer/viewer-context'
 import { useAppActive } from '../../lib/app-activity'
 import { useDropGuard } from '../../lib/drag-drop'
 import { useShortcut, type Shortcut } from '../../lib/use-shortcut'
@@ -65,16 +68,19 @@ export function AppShell() {
     // Every route renders inside this, so nowhere in the app is left without it.
     useDropGuard()
     useRestWhenUnwatched()
+    const { isOpen } = useViewer()
 
     return (
         <TooltipProvider>
             <div className="flex h-full flex-col">
                 <CanvasBackdrop />
                 <AppHeader />
-                <NotificationStack />
+                {/* The viewer covers this corner, and shows the notices itself. */}
+                {isOpen ? null : <NotificationStack />}
                 <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">
                     <Outlet />
                 </main>
+                <Viewer />
             </div>
         </TooltipProvider>
     )

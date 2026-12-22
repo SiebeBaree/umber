@@ -32,7 +32,7 @@ export function CompareView({ jobs }: { readonly jobs: readonly GenerationJob[] 
         <div className="flex w-full flex-col items-center gap-3">
             <div className="grid w-full items-start gap-4" style={style}>
                 {jobs.map((job) => (
-                    <ComparedRun job={job} key={job.id} />
+                    <ComparedRun job={job} jobs={jobs} key={job.id} />
                 ))}
             </div>
 

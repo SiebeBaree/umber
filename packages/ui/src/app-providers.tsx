@@ -14,6 +14,7 @@ import { NotificationsProvider } from './features/notifications/notifications-co
 import { ProfileProvider } from './features/profile/profile-context'
 import { TemplatesProvider } from './features/templates/templates-context'
 import { UpdatesProvider, type UpdateChecker } from './features/updates/updates-context'
+import { ViewerProvider } from './features/viewer/viewer-context'
 
 /** A browser preview: nothing beyond the page. */
 const NO_HOST: Host = {}
@@ -24,8 +25,8 @@ const NO_HOST: Host = {}
  * Nesting is the point of this file, so it is worth stating: the host comes first
  * because anything may ask it for something, keys come next because a run needs one, notifications wrap generation because a run that
  * fails has nowhere else to say so, Templates and the launch kit sit inside
- * generation because their pictures render there, and updates sit innermost
- * because nothing else depends on them.
+ * generation because their pictures render there, and the viewer sits innermost
+ * because only pages open it.
  */
 export function AppProviders({
     children,
@@ -51,7 +52,9 @@ export function AppProviders({
                                     <LaunchKitProvider>
                                         <McpProvider bridge={mcp}>
                                             <UpdatesProvider checker={updates}>
-                                                <GalleryProvider>{children}</GalleryProvider>
+                                                <GalleryProvider>
+                                                    <ViewerProvider>{children}</ViewerProvider>
+                                                </GalleryProvider>
                                             </UpdatesProvider>
                                         </McpProvider>
                                     </LaunchKitProvider>

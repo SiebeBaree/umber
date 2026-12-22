@@ -1,8 +1,8 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 
-import { GenerationDetailDialog } from '../gallery/generation-detail-dialog'
 import type { GenerationJob } from '../generate/generation-context'
 import { RenderingTile } from '../generate/rendering-tile'
+import { useViewer } from '../viewer/viewer-context'
 import { ratioParts } from './catalog'
 import { ResultTile, VideoResultTile } from './result-tile'
 import { useElapsed } from './use-elapsed'
@@ -72,13 +72,21 @@ function StatusLine({ job }: { readonly job: GenerationJob }) {
 }
 
 /** The run's own tiles: its finished outputs, or one skeleton per expected one. */
-function RunTiles({
-    job,
-    onOpen,
-}: {
-    readonly job: GenerationJob
-    readonly onOpen: (index: number) => void
-}) {
+function RunTiles({ job }: { readonly job: GenerationJob }) {
+    const { open } = useViewer()
+
+    const show = useCallback(
+        (index: number) => {
+            const results = job.status === 'done' ? job.outputs : []
+            const result = results[index]
+
+            if (result !== undefined) {
+                open(result, results)
+            }
+        },
+        [job, open],
+    )
+
     if (job.status !== 'done') {
         return Array.from({ length: job.count }, (_, index) => (
             <RenderingTile key={index} providerId={job.providerId} ratio={job.ratio} />
@@ -103,7 +111,7 @@ function RunTiles({
             job={job}
             key={output.id}
             mediaType={output.mediaType}
-            onOpen={onOpen}
+            onOpen={show}
             url={output.url}
         />
     ))
@@ -118,28 +126,13 @@ export function GenerationView({ job }: { readonly job: GenerationJob }) {
         [job],
     )
 
-    const [openIndex, setOpenIndex] = useState<number | null>(null)
-
-    const closeDetail = useCallback(() => {
-        setOpenIndex(null)
-    }, [])
-
-    const openImage =
-        openIndex === null || job.status !== 'done' ? null : (job.outputs[openIndex] ?? null)
-
     return (
         <div className="flex w-full flex-col items-center gap-5">
             <div className="grid w-full gap-4" style={gridStyle}>
-                <RunTiles job={job} onOpen={setOpenIndex} />
+                <RunTiles job={job} />
             </div>
 
             <StatusLine job={job} />
-
-            {/* No delete here: these tiles mirror one run, and removing a
-                creation is the gallery's job. */}
-            {openImage === null ? null : (
-                <GenerationDetailDialog image={openImage} onClose={closeDetail} />
-            )}
         </div>
     )
 }

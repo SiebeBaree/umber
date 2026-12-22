@@ -44,9 +44,9 @@ function useAfterConnecting(connected: boolean) {
 
 /**
  * Nobody needs a key to plan a set or to write a brief, so Templates asks for
- * one at the moment of the first run and not before.
+ * one at the moment of the first run and not before. The viewer's tools do too.
  */
-export function useKeyGate(model: ImageModel): KeyGate {
+export function useKeyGate(model: ImageModel, title = 'Connect a key to make these'): KeyGate {
     const { connectedProviders } = useKeys()
     const connected = offerFor(model, connectedProviders) !== undefined
     const { ask, open, setOpen } = useAfterConnecting(connected)
@@ -64,13 +64,6 @@ export function useKeyGate(model: ImageModel): KeyGate {
 
     return {
         withKey,
-        dialog: (
-            <ConnectDialog
-                model={model}
-                onOpenChange={setOpen}
-                open={open}
-                title="Connect a key to make these"
-            />
-        ),
+        dialog: <ConnectDialog model={model} onOpenChange={setOpen} open={open} title={title} />,
     }
 }

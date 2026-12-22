@@ -1,4 +1,10 @@
-import { assetCapabilitiesOf, isImageModel, type AssetCapabilities, type Model } from './catalog'
+import {
+    assetCapabilitiesOf,
+    isImageModel,
+    type AssetCapabilities,
+    type GenerationMode,
+    type Model,
+} from './catalog'
 import type { ModeSettings } from './settings/schema'
 
 /**
@@ -12,7 +18,9 @@ export interface ComposerSource {
     readonly rootId: string
     /** The number the result gets, one past the newest version there is. */
     readonly version: number
-    /** What it was made with, which is where the composer starts. */
+    /** What the composer starts out making. */
+    readonly mode: GenerationMode
+    /** What it was made with, which is where the composer starts in that mode. */
     readonly settings: Partial<ModeSettings>
 }
 
