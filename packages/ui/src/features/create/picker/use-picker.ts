@@ -111,10 +111,12 @@ export function usePicker(props: PickerProps) {
 
     const onKeyDown = useCallback(
         (event: KeyboardEvent) => {
+            const enter = event.key === 'Enter' && !event.nativeEvent.isComposing
+
             if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                 event.preventDefault()
                 step(event.key === 'ArrowDown' ? 1 : -1)
-            } else if (event.key === 'Enter' && active !== undefined) {
+            } else if (enter && active !== undefined) {
                 event.preventDefault()
                 // With Cmd held this would go on to the composer and send.
                 event.stopPropagation()

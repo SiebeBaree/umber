@@ -37,10 +37,11 @@ function isTypingTarget(target: EventTarget | null): boolean {
  * Whether this key press is the shortcut. Every modifier is checked in both
  * directions, so ⌘1 does not also answer to ⌥⌘1. Only `/` answers with Shift as
  * well, because that is how most European keyboards type it. A digit also
- * answers by its place on the keyboard: on a French one that key types `&`.
+ * answers by its place on the keyboard: on a French one that key types `&`. A
+ * key that goes to an input method, as when writing Japanese, is never one.
  */
 export function matchesShortcut(event: KeyboardEvent, shortcut: Shortcut): boolean {
-    if ((event.repeat && shortcut.repeats !== true) || event.altKey) {
+    if ((event.repeat && shortcut.repeats !== true) || event.altKey || event.isComposing) {
         return false
     }
 

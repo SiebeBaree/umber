@@ -131,3 +131,21 @@ test('a key that is refused says so under the field and starts nothing', async (
     expect(find('[role="dialog"]').textContent).toContain('Google did not accept this key.')
     expect(runGeneration).not.toHaveBeenCalled()
 })
+
+test('Enter that confirms a word in an input method sends nothing', async () => {
+    await mount()
+    const prompt = find<HTMLTextAreaElement>('textarea')
+    const enter = (isComposing: boolean) =>
+        act(() => {
+            prompt.dispatchEvent(
+                new KeyboardEvent('keydown', { bubbles: true, isComposing, key: 'Enter' }),
+            )
+        })
+    type(prompt, '灯台')
+
+    enter(true)
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+
+    enter(false)
+    expect(find('[role="dialog"]').textContent).toContain('Connect a key to make this')
+})

@@ -77,3 +77,11 @@ test('a modified shortcut still fires from inside a field', () => {
         matchesShortcut(press({ key: '2', metaKey: true, bubbles: true }, field), GO_TO_GALLERY),
     ).toBe(true)
 })
+
+test('a key that goes to an input method is not a shortcut', () => {
+    const send: Shortcut = { key: 'Enter', meta: true, whileTyping: true }
+
+    expect(matchesShortcut(press({ key: 'Enter', metaKey: true, isComposing: true }), send)).toBe(
+        false,
+    )
+})
