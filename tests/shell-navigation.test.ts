@@ -4,6 +4,7 @@ import { expect, test } from 'vitest'
 // the desktop shell, and unit-testing them should not force them into
 // anything's public surface.
 import {
+    CONTENT_SECURITY_POLICY,
     isAllowedExternalUrl,
     isRendererUrl,
     proxyVerdictFor,
@@ -52,6 +53,17 @@ test('only https links reach the browser', () => {
     expect(isAllowedExternalUrl('javascript:alert(1)')).toBe(false)
     expect(isAllowedExternalUrl('nonsense')).toBe(false)
 })
+
+// Only packaged builds have the policy, so nothing in development shows a gap in it.
+test.each(['img-src', 'media-src', 'connect-src'])(
+    'the page may open its own stored creations through %s',
+    (directive) => {
+        const sources = CONTENT_SECURITY_POLICY.split('; ').find((part) =>
+            part.startsWith(`${directive} `),
+        )
+        expect(sources?.split(' ')).toContain('blob:')
+    },
+)
 
 test('the proxy carries credentials to provider hosts and nothing else', () => {
     expect(proxyVerdictFor('https://api.openai.com/v1/images', 'POST')).toBe('full')

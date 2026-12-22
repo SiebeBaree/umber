@@ -59,7 +59,8 @@ export const CONTENT_SECURITY_POLICY = [
     "font-src 'self' data:",
     // Provider calls do not appear here: the renderer reaches providers only
     // through the main-process net proxy, which enforces its own allowlist.
-    "connect-src 'self'",
+    // blob: is the page reading its own creations back, to zip or edit them.
+    "connect-src 'self' blob:",
     "object-src 'none'",
     "frame-ancestors 'none'",
     "base-uri 'none'",
