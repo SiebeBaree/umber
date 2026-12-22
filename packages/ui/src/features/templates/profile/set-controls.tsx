@@ -11,8 +11,8 @@ import { untouched } from './profile-set'
 
 /**
  * Which profile and how many photos. The platform locks while a set renders,
- * since switching plans a new set; the count can't drop below the cards that
- * have been edited, made or sent off.
+ * since the render queue works on the set on screen; the count can't drop below
+ * the cards that have been edited, made or sent off.
  */
 
 const PLATFORM_OPTIONS: readonly SegmentedControlOption<Platform>[] = PLATFORMS.map((id) => ({
