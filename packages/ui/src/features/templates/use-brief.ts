@@ -28,40 +28,63 @@ export interface BriefApi extends Brief {
     readonly max: number
 }
 
-/** Adding pictures, up to `max`. One that can't be read is named in a notification and skipped. */
-function useAddPhotos({ commit, photosRef }: PhotoList, max: number) {
+/** Adding one picture. False when there was no room for it. One that can't be read gets a notification. */
+function useAddPhoto({ commit, photosRef }: PhotoList, max: number) {
     const { notify } = useNotifications()
 
-    const addOne = useCallback(
+    return useCallback(
         async (file: File) => {
-            if (photosRef.current.length >= max) {
-                return
+            const full = () => photosRef.current.length >= max
+
+            if (full()) {
+                return false
             }
 
             try {
                 const id = crypto.randomUUID()
-                const photo = pickedPhoto(id, await fitPhoto(file), `picture-${id.slice(0, 8)}.jpg`)
+                const image = await fitPhoto(file)
 
-                commit([...photosRef.current, photo].slice(0, max))
+                // Others can have been added while this one was read.
+                if (full()) {
+                    return false
+                }
+
+                commit([
+                    ...photosRef.current,
+                    pickedPhoto(id, image, `picture-${id.slice(0, 8)}.jpg`),
+                ])
             } catch (reason: unknown) {
                 notify(
                     'This picture was not added',
                     reason instanceof Error ? reason.message : 'Umber could not read it.',
                 )
             }
+
+            return true
         },
         [commit, max, notify, photosRef],
     )
+}
+
+/** Adding pictures, up to `max`. The rest is left out, and a notification says so. */
+function useAddPhotos(list: PhotoList, max: number) {
+    const { notify } = useNotifications()
+    const addOne = useAddPhoto(list, max)
 
     // One file at a time, so they keep the order they were picked in.
     return useCallback(
-        (files: readonly File[]) => {
-            void files.reduce(
-                (previous, file) => previous.then(() => addOne(file)),
-                Promise.resolve(),
-            )
+        async (files: readonly File[]) => {
+            const leftOut = await files.reduce(async (previous, file) => {
+                const count = await previous
+
+                return (await addOne(file)) ? count : count + 1
+            }, Promise.resolve(0))
+
+            if (leftOut > 0) {
+                notify(`Up to ${max} pictures fit`, `Umber left out ${leftOut}.`)
+            }
         },
-        [addOne],
+        [addOne, max, notify],
     )
 }
 
