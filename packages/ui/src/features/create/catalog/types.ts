@@ -6,7 +6,9 @@
  * model that cannot render 4K must not be able to be asked for it.
  */
 
+/** Everyone Umber can hold a key for. */
 export const PROVIDER_IDS = [
+    'openrouter',
     'google',
     'openai',
     'blackForestLabs',
@@ -24,8 +26,19 @@ export const PROVIDER_IDS = [
 
 export type ProviderId = (typeof PROVIDER_IDS)[number]
 
-export interface Provider {
-    readonly id: ProviderId
+/** Whoever made a model. Some makers sell no key, so their models go through a key that resells them. */
+export type MakerId =
+    | Exclude<ProviderId, 'openrouter'>
+    | 'meta'
+    | 'microsoft'
+    | 'pixverse'
+    | 'heygen'
+
+/** Anyone with a name and a logo here: they make models, sell keys or both. */
+export type CompanyId = MakerId | ProviderId
+
+export interface Company {
+    readonly id: CompanyId
     /** The company, not the model family — models are grouped under this. */
     readonly name: string
 }
@@ -168,7 +181,17 @@ export interface VideoAssetRule {
 interface ModelBase {
     readonly id: string
     readonly name: string
-    readonly provider: ProviderId
+    /** Who made it. Whose key pays for a run is the offer's business, see `offers.ts`. */
+    readonly provider: MakerId
+    /** Set once the maker has named the day it switches the model off. */
+    readonly retirement?: {
+        /** ISO date of the last day it runs. Past it the model leaves the picker. */
+        readonly on: string
+        /** Catalog id of the model to use instead. */
+        readonly replacedBy: string
+    }
+    /** One sentence for a restriction the maker sets, like a place it may not be used. */
+    readonly restriction?: string
     /**
      * Ordering key within a provider, newest first. Uses the public release date
      * when known, otherwise the date first verified in the catalog. An ISO date rather than a

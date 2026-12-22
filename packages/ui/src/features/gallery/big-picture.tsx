@@ -2,11 +2,11 @@ import { useMemo } from 'react'
 
 import { VideoPlayer } from '../../components/ui/video-player'
 import { ratioToCss } from '../create/catalog'
-import type { ImageDetails } from './image-detail-dialog'
+import type { Creation } from './records'
 
 /** The piece itself, contained rather than cropped: this is the view you
  * open to see the whole thing. A clip arrives playing, with sound. */
-export function BigPicture({ image }: { readonly image: ImageDetails }) {
+export function BigPicture({ image }: { readonly image: Creation }) {
     const frameStyle = useMemo(() => ({ aspectRatio: ratioToCss(image.ratio) }), [image.ratio])
 
     return (

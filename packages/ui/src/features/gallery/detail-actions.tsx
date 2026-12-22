@@ -4,7 +4,7 @@ import { useCallback, type MouseEvent } from 'react'
 import { Button } from '../../components/ui/button'
 import { mediaExtension } from '../../lib/media'
 import type { DeleteRequest } from './gallery-tile'
-import type { ImageDetails } from './image-detail-dialog'
+import type { Creation } from './records'
 
 /**
  * The two things one can do with a creation from here.
@@ -17,7 +17,7 @@ export function DetailActions({
     image,
     onDelete,
 }: {
-    readonly image: ImageDetails
+    readonly image: Creation
     readonly onDelete?: DeleteRequest | undefined
 }) {
     const remove = useCallback(

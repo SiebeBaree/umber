@@ -54,8 +54,9 @@ test('first image preserves supported shapes and rejects incompatible fixed size
 test('edits keep the selected version settings and reference its stored image', async () => {
     await saveCreations([original])
     const input = await editInput(
-        { ...original, kind: 'image', url: 'unused', mediaType: 'image/png' },
+        { ...original, kind: 'image', via: 'openai', url: 'unused', mediaType: 'image/png' },
         'Make it snow',
+        new Set(['openai']),
     )
     expect(input.settings).toMatchObject({
         modelId: original.modelId,

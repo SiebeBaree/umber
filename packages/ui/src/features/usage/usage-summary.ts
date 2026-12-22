@@ -16,8 +16,10 @@ function emptyTotals(): Totals {
 }
 function addRecord(totals: Totals, record: UsageRecord) {
     totals.count += 1
-    if (record.estimatedCost == null) totals.unknown += 1
-    else totals.cost += record.estimatedCost
+    // What the provider said it charged beats what the catalog expected.
+    const cost = record.cost ?? record.estimatedCost
+    if (cost == null) totals.unknown += 1
+    else totals.cost += cost
     if (record.generationMs !== undefined) {
         totals.timed += 1
         totals.totalMs += record.generationMs
@@ -50,6 +52,8 @@ export function summarizeUsage(
     const totals = emptyTotals()
     for (const record of records) {
         if (record.createdAt < start.getTime() || record.createdAt > now) continue
+        // A run that made nothing is on the list of runs, not in the totals.
+        if (record.failure !== undefined) continue
         const bucket = buckets.get(bucketKey(new Date(record.createdAt), period))
         if (bucket === undefined) continue
         const model = models.get(record.modelId) ?? { name: record.modelName, ...emptyTotals() }

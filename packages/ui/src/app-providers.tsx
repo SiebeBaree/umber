@@ -1,6 +1,9 @@
+/* eslint-disable import/max-dependencies -- Nesting every provider in one place is what this file is for. */
 import type { ReactNode } from 'react'
 
+import { DraftProvider } from './features/create/draft-context'
 import { GenerationProvider } from './features/generate/generation-context'
+import { HostProvider, type Host } from './features/host/host-context'
 import { KeysProvider } from './features/keys/keys-context'
 import type { KeyVault } from './features/keys/vault'
 import type { McpBridge } from './features/mcp/contract'
@@ -10,39 +13,50 @@ import { ProfileProvider } from './features/profile/profile-context'
 import { TemplatesProvider } from './features/templates/templates-context'
 import { UpdatesProvider, type UpdateChecker } from './features/updates/updates-context'
 
+/** A browser preview: nothing beyond the page. */
+const NO_HOST: Host = {}
+
 /**
  * Everything the app reads from context, in the one order it can be built in.
  *
- * Nesting is the point of this file, so it is worth stating: keys come first
- * because a run needs one, notifications wrap generation because a run that
+ * Nesting is the point of this file, so it is worth stating: the host comes first
+ * because anything may ask it for something, keys come next because a run needs one, notifications wrap generation because a run that
  * fails has nowhere else to say so, Templates sits inside generation because
  * its photos render there, and updates sit innermost because nothing else
  * depends on them.
  */
 export function AppProviders({
     children,
+    host,
     mcp,
     updates,
     vault,
 }: {
+    readonly host: Host | undefined
     readonly mcp: McpBridge | undefined
     readonly children: ReactNode
     readonly updates: UpdateChecker | undefined
     readonly vault: KeyVault | undefined
 }) {
     return (
-        <KeysProvider vault={vault}>
-            <ProfileProvider>
-                <NotificationsProvider>
-                    <GenerationProvider>
-                        <TemplatesProvider>
-                            <McpProvider bridge={mcp}>
-                                <UpdatesProvider checker={updates}>{children}</UpdatesProvider>
-                            </McpProvider>
-                        </TemplatesProvider>
-                    </GenerationProvider>
-                </NotificationsProvider>
-            </ProfileProvider>
-        </KeysProvider>
+        <HostProvider value={host ?? NO_HOST}>
+            <KeysProvider vault={vault}>
+                <ProfileProvider>
+                    <NotificationsProvider>
+                        <GenerationProvider>
+                            <DraftProvider>
+                                <TemplatesProvider>
+                                    <McpProvider bridge={mcp}>
+                                        <UpdatesProvider checker={updates}>
+                                            {children}
+                                        </UpdatesProvider>
+                                    </McpProvider>
+                                </TemplatesProvider>
+                            </DraftProvider>
+                        </GenerationProvider>
+                    </NotificationsProvider>
+                </ProfileProvider>
+            </KeysProvider>
+        </HostProvider>
     )
 }

@@ -1,7 +1,10 @@
+/* eslint-disable import/max-dependencies -- One run needs the offer, the prompt, the keys and the set together. */
 import { useCallback, useEffect, useRef, type MutableRefObject } from 'react'
 
-import { toGalleryImage } from '../gallery/use-gallery-entries'
+import { bestOffer } from '../create/catalog'
+import { toCreation } from '../gallery/records'
 import { useGeneration } from '../generate/generation-context'
+import { useKeys } from '../keys/keys-context'
 import { composePrompt } from './compose-prompt'
 import type { Platform } from './platforms'
 import { TEMPLATE_MODEL, templateSettings } from './template-model'
@@ -25,6 +28,7 @@ function useRenderShot(
     remember: (sceneId: string) => void,
 ) {
     const { start } = useGeneration()
+    const { connectedProviders } = useKeys()
     const photosRef = useRef(photos)
 
     useEffect(() => {
@@ -37,7 +41,7 @@ function useRenderShot(
             const result = await start({
                 origin: 'templates',
                 prompt: composePrompt(shot.scene, references.length),
-                model: TEMPLATE_MODEL,
+                ...bestOffer(TEMPLATE_MODEL, connectedProviders),
                 settings: templateSettings(platform),
                 references,
             })
@@ -54,7 +58,7 @@ function useRenderShot(
                 return
             }
 
-            const photo = { image: toGalleryImage(record), card: shot.card, scene: shot.scene }
+            const photo = { image: toCreation(record), card: shot.card, scene: shot.scene }
 
             changeShot(shot.id, (current) => ({
                 ...current,
@@ -64,7 +68,7 @@ function useRenderShot(
             }))
             remember(shot.card.id)
         },
-        [changeShot, remember, setRef, start],
+        [changeShot, connectedProviders, remember, setRef, start],
     )
 }
 

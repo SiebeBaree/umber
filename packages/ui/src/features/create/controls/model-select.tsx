@@ -14,7 +14,14 @@ import {
 import { Tooltip } from '../../../components/ui/tooltip'
 import { cn } from '../../../lib/cn'
 import { useKeys } from '../../keys/keys-context'
-import { groupModels, PROVIDERS, starredModels, type GenerationMode, type Model } from '../catalog'
+import {
+    groupModels,
+    offerFor,
+    PROVIDERS,
+    starredModels,
+    type GenerationMode,
+    type Model,
+} from '../catalog'
 import { ProviderMark } from '../catalog/provider-mark'
 
 const ROW_MOTION: Transition = { type: 'spring', stiffness: 620, damping: 44, mass: 0.6 }
@@ -165,7 +172,7 @@ function PinnedGroup({ connected, mode, onToggleStar, selectedId, starred }: Mod
                                 transition={ROW_MOTION}
                             >
                                 <ModelRow
-                                    available={connected.has(model.provider)}
+                                    available={offerFor(model, connected) !== undefined}
                                     model={model}
                                     onToggleStar={onToggleStar}
                                     selected={model.id === selectedId}
@@ -196,7 +203,7 @@ function ModelMenu({ connected, mode, onToggleStar, selectedId, starred }: Model
                     <DropdownMenuLabel>{group.provider.name}</DropdownMenuLabel>
                     {group.models.map((model) => (
                         <ModelRow
-                            available={connected.has(model.provider)}
+                            available={offerFor(model, connected) !== undefined}
                             key={model.id}
                             model={model}
                             onToggleStar={onToggleStar}

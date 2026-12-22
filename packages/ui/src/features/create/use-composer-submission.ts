@@ -7,10 +7,11 @@ import { useNotifications } from '../notifications/notifications-context'
 import {
     isImageModel,
     MODELS_BY_MODE,
+    offerFor,
     PROVIDERS,
     type GenerationMode,
     type ImageModel,
-    type Model,
+    type Offer,
 } from './catalog'
 import { firstImageRatio } from './first-image-ratio'
 import type { ModeSettings } from './settings/schema'
@@ -41,14 +42,19 @@ const MAX_RUNS_IN_FLIGHT = 10
 /** Toggles the mode. Fires mid-prompt, which is where the wish usually lands. */
 const SWITCH_MODE: Shortcut = { key: 'm', meta: true, shift: true, whileTyping: true }
 
-function blockerFor(ready: boolean, connected: boolean, model: Model, running: number) {
+function blockerFor(
+    ready: boolean,
+    connected: boolean,
+    { model, via }: Offer,
+    running: number,
+): string | null {
     // Nothing is declared blocked before the vault has answered.
     if (!ready) {
         return null
     }
 
     if (!connected) {
-        return `Connect your ${PROVIDERS[model.provider].name} key in Settings to use ${model.name}`
+        return `Connect your ${PROVIDERS[via].name} key in Settings to use ${model.name}`
     }
 
     if (running >= MAX_RUNS_IN_FLIGHT) {
@@ -64,20 +70,17 @@ function blockerFor(ready: boolean, connected: boolean, model: Model, running: n
  */
 function toStartInput(
     prompt: string,
-    model: Model,
+    offer: Offer,
     settings: ModeSettings,
     assets: readonly ComposerAsset[],
 ): StartInput {
-    const firstFrame = assets.find((asset) => asset.slot === 'start')?.file
-    const lastFrame = assets.find((asset) => asset.slot === 'end')?.file
-
     return {
+        ...offer,
         prompt,
-        model,
         settings,
         references: assets.filter((asset) => asset.slot === 'reference').map((asset) => asset.file),
-        ...(firstFrame === undefined ? {} : { firstFrame }),
-        ...(lastFrame === undefined ? {} : { lastFrame }),
+        firstFrame: assets.find((asset) => asset.slot === 'start')?.file,
+        lastFrame: assets.find((asset) => asset.slot === 'end')?.file,
     }
 }
 
@@ -112,9 +115,9 @@ export function useComposerSubmission(): ComposerSubmission {
     const { notify } = useNotifications()
     const preparing = useRef(false)
 
-    const { model } = composer
-    const providerConnected = keys.connectedProviders.has(model.provider)
-    const blocker = blockerFor(keys.ready, providerConnected, model, generation.running)
+    const { model, offer } = composer
+    const providerConnected = keys.connectedProviders.has(offer.via)
+    const blocker = blockerFor(keys.ready, providerConnected, offer, generation.running)
 
     useConnectedModel(mode, composer, keys, providerConnected)
 
@@ -122,7 +125,7 @@ export function useComposerSubmission(): ComposerSubmission {
         (prompt: string, assets: readonly ComposerAsset[]) => {
             if (prompt !== '' && blocker === null) {
                 if (preparing.current) return
-                const input = toStartInput(prompt, model, composer.settings, assets)
+                const input = toStartInput(prompt, offer, composer.settings, assets)
                 if (input.settings.aspectRatio !== 'first-image' || !isImageModel(model)) {
                     generation.start(input)
                     return
@@ -133,7 +136,7 @@ export function useComposerSubmission(): ComposerSubmission {
                 })
             }
         },
-        [blocker, composer.settings, generation, model, notify],
+        [blocker, composer.settings, generation, model, notify, offer],
     )
 
     return { mode, setMode, composer, blocker, submit }
@@ -154,7 +157,7 @@ function useConnectedModel(
         }
 
         const usable = MODELS_BY_MODE[mode]
-            .filter((candidate) => keys.connectedProviders.has(candidate.provider))
+            .filter((candidate) => offerFor(candidate, keys.connectedProviders) !== undefined)
             .toSorted((a, b) => b.releasedOn.localeCompare(a.releasedOn))[0]
 
         if (usable !== undefined) {

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
-import { ImageDetailDialog, type ImageDetails } from './image-detail-dialog'
+import { ImageDetailDialog } from './image-detail-dialog'
+import type { Creation } from './records'
 import { useGalleryEntries } from './use-gallery-entries'
 
 /** The create-stage detail gets the same live version history as the gallery. */
@@ -8,7 +9,7 @@ export function GenerationDetailDialog({
     image,
     onClose,
 }: {
-    readonly image: ImageDetails
+    readonly image: Creation
     readonly onClose: () => void
 }) {
     const { entries } = useGalleryEntries()

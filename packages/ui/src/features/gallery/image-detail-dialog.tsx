@@ -1,10 +1,10 @@
 import { useCallback, useRef } from 'react'
 
 import { Dialog, DialogContent, DialogTitle } from '../../components/ui/dialog'
-import type { AspectRatio } from '../create/catalog'
 import { BigPicture } from './big-picture'
 import { DetailPanel } from './detail-panel'
 import type { DeleteRequest } from './gallery-tile'
+import type { Creation } from './records'
 import type { VersionNavigation } from './version-strip'
 
 /**
@@ -14,36 +14,6 @@ import type { VersionNavigation } from './version-strip'
  * takes a plain description rather than either page's own shape.
  */
 
-export interface ImageDetails {
-    readonly id: string
-    readonly parentId?: string | undefined
-    readonly rootId?: string | undefined
-    readonly version?: number | undefined
-    /** Estimate captured at generation time, in USD. Null means unknown. */
-    readonly estimatedCost?: number | null | undefined
-    /** What the creation is; a video opens as a player instead of a still. */
-    readonly kind: 'image' | 'video'
-    /** An object URL over the media; owned by whoever opened this. */
-    readonly url: string
-    /** The blob's own media type, so a download can be named correctly. */
-    readonly mediaType: string
-    readonly prompt: string
-    readonly providerId: string
-    readonly modelId?: string | undefined
-    readonly modelName: string
-    readonly ratio: AspectRatio
-    /** Absent when the creation predates recording it. */
-    readonly resolution?: string | undefined
-    /** Absent on models that do not price by quality. */
-    readonly quality?: string | undefined
-    /** Clip length in seconds; only videos carry one. */
-    readonly durationSeconds?: number | undefined
-    /** How long the run took, in milliseconds. Absent on older creations. */
-    readonly generationMs?: number | undefined
-    /** Epoch milliseconds. */
-    readonly createdAt: number
-}
-
 // Keep the dialog below the native title-bar controls. A fixed viewport-bound
 // height also keeps version navigation steady when the image or prompt changes.
 const PANEL_CLASSES =
@@ -51,7 +21,7 @@ const PANEL_CLASSES =
 
 export interface ImageDetailDialogProps extends VersionNavigation {
     /** The creation to show, or null when nothing is open. */
-    readonly image: ImageDetails | null
+    readonly image: Creation | null
     readonly onOpenChange: (open: boolean) => void
     /** Omitted where the surface offers no delete, as the create stage does not. */
     readonly onDelete?: DeleteRequest | undefined
@@ -83,7 +53,7 @@ export function ImageDetailDialog({
      * Writing the ref during render is safe here: the same input always
      * produces the same value, so a double render cannot desynchronise it.
      */
-    const lastShown = useRef<ImageDetails | null>(null)
+    const lastShown = useRef<Creation | null>(null)
 
     if (image !== null) {
         lastShown.current = image

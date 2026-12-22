@@ -2,7 +2,8 @@ import { useCallback, useMemo, useState } from 'react'
 
 import { useShortcut, type Shortcut } from '../../lib/use-shortcut'
 import type { DeleteSubject } from './delete-confirm-dialog'
-import type { DeleteRequest, GalleryImage } from './gallery-tile'
+import type { DeleteRequest } from './gallery-tile'
+import type { Creation } from './records'
 import { isCreation, type GalleryEntry } from './use-gallery-entries'
 import type { Selection } from './use-selection'
 
@@ -13,7 +14,7 @@ import type { Selection } from './use-selection'
  */
 
 export interface OpenImage {
-    readonly image: GalleryImage | null
+    readonly image: Creation | null
     readonly openId: string | null
     readonly open: (id: string) => void
     readonly close: () => void

@@ -1,4 +1,4 @@
-import type { GalleryImage } from '../gallery/gallery-tile'
+import type { Creation } from '../gallery/records'
 import { pickScenes } from './pick-scenes'
 import type { Platform } from './platforms'
 import type { SceneCard } from './scenes'
@@ -11,7 +11,7 @@ import type { SceneCard } from './scenes'
 
 export interface ShotPhoto {
     /** The landed photo, with an object URL owned by the set's hook. */
-    readonly image: GalleryImage
+    readonly image: Creation
     /** The scene it was rendered from, which cancelling an edit goes back to. */
     readonly card: SceneCard
     readonly scene: string

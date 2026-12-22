@@ -10,13 +10,13 @@ import {
 } from 'react'
 
 import { useGeneration } from '../generate/generation-context'
-import { deleteCreations, listCreations, type CreationRecord } from './creations-db'
-import type { GalleryImage } from './gallery-tile'
+import { deleteCreations, listCreations } from './creations-db'
 import type { MasonryItem } from './masonry'
+import { toCreation, type Creation } from './records'
 
 /** Everything the masonry can hold: a stored creation, or a run in flight. */
 export type GalleryEntry =
-    | (MasonryItem & { readonly kind: 'creation'; readonly image: GalleryImage })
+    | (MasonryItem & { readonly kind: 'creation'; readonly image: Creation })
     | (MasonryItem & { readonly kind: 'pending'; readonly providerId: string })
 
 export type CreationEntry = Extract<GalleryEntry, { kind: 'creation' }>
@@ -26,33 +26,8 @@ export function isCreation(entry: GalleryEntry): entry is CreationEntry {
     return entry.kind === 'creation'
 }
 
-/** A stored creation as a tile shows it. The caller owns the object URL. */
-export function toGalleryImage(record: CreationRecord): GalleryImage {
-    return {
-        id: record.id,
-        modelId: record.modelId,
-        parentId: record.parentId,
-        rootId: record.rootId,
-        version: record.version,
-        estimatedCost: record.estimatedCost,
-        // Rows from before video existed carry no kind, and are all images.
-        kind: record.kind ?? 'image',
-        prompt: record.prompt,
-        ratio: record.ratio,
-        providerId: record.providerId,
-        modelName: record.modelName,
-        resolution: record.resolution,
-        quality: record.quality,
-        durationSeconds: record.durationSeconds,
-        generationMs: record.generationMs,
-        createdAt: record.createdAt,
-        url: URL.createObjectURL(record.image),
-        mediaType: record.image.type,
-    }
-}
-
 /** Everything stored, as renderable images; an unreadable store reads empty. */
-async function loadImages(): Promise<readonly GalleryImage[]> {
+async function loadImages(): Promise<readonly Creation[]> {
     try {
         const records = await listCreations()
 
@@ -60,14 +35,14 @@ async function loadImages(): Promise<readonly GalleryImage[]> {
             records.flatMap((record) => (record.rootId === undefined ? [] : [record.rootId])),
         )
         return records.map((record) =>
-            toGalleryImage(roots.has(record.id) ? { ...record, version: 1 } : record),
+            toCreation(roots.has(record.id) ? { ...record, version: 1 } : record),
         )
     } catch {
         return []
     }
 }
 
-type ImagesState = readonly GalleryImage[] | null
+type ImagesState = readonly Creation[] | null
 type SetImages = Dispatch<SetStateAction<ImagesState>>
 
 /**

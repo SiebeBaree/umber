@@ -1,9 +1,9 @@
 import { cn } from '../../../lib/cn'
 import { PROVIDER_LOGOS } from './logos'
-import type { ProviderId } from './types'
+import type { CompanyId } from './types'
 
 export interface ProviderMarkProps {
-    readonly provider: ProviderId
+    readonly provider: CompanyId
     readonly className?: string | undefined
 }
 

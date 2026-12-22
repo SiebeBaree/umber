@@ -1,0 +1,42 @@
+/**
+ * The folder on disk that mirrors the gallery, as the desktop shell offers it.
+ *
+ * Umber's own database stays the source. The folder is a second copy with
+ * readable names, for Finder, Lightroom and backups. The shell keeps the paths
+ * to itself: the app only ever names a creation by its id.
+ */
+
+/** What gets written next to a file, so it can be made again without Umber. */
+export interface LibraryDetails {
+    readonly prompt: string
+    readonly modelId: string
+    readonly modelName: string
+    /** Whose key paid for the run. */
+    readonly via: string
+    readonly ratio: string
+    readonly resolution?: string | undefined
+    readonly quality?: string | undefined
+    readonly durationSeconds?: number | undefined
+    readonly cost?: number | undefined
+    readonly createdAt: number
+}
+
+export interface LibraryFile {
+    /** The creation's id. The shell remembers which file belongs to it. */
+    readonly id: string
+    readonly bytes: Uint8Array
+    readonly mediaType: string
+    readonly details: LibraryDetails
+}
+
+export interface LibraryBridge {
+    /** Where the files go right now, ready to show. */
+    folder(): Promise<string>
+    /** Opens the system's folder picker. Resolves with the folder in use afterwards. */
+    chooseFolder(): Promise<string>
+    save(file: LibraryFile): Promise<void>
+    /** Moves the files to the system trash. Ids without a file are skipped. */
+    trash(ids: readonly string[]): Promise<void>
+    /** Shows the file in Finder or Explorer. */
+    reveal(id: string): Promise<void>
+}

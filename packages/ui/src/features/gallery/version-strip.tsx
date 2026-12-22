@@ -1,9 +1,9 @@
 import { useCallback } from 'react'
 
-import type { ImageDetails } from './image-detail-dialog'
+import type { Creation } from './records'
 
 export interface VersionNavigation {
-    readonly versions?: readonly ImageDetails[] | undefined
+    readonly versions?: readonly Creation[] | undefined
     readonly onSelectVersion?: ((id: string) => void) | undefined
 }
 
@@ -11,7 +11,7 @@ export function VersionStrip({
     image,
     versions,
     onSelectVersion,
-}: VersionNavigation & { readonly image: ImageDetails }) {
+}: VersionNavigation & { readonly image: Creation }) {
     const family =
         versions
             ?.filter((version) => (version.rootId ?? version.id) === (image.rootId ?? image.id))
@@ -36,7 +36,7 @@ function VersionThumbnail({
     selected,
     onSelect,
 }: {
-    readonly version: ImageDetails
+    readonly version: Creation
     readonly selected: boolean
     readonly onSelect: (id: string) => void
 }) {

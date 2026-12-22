@@ -1,4 +1,4 @@
-import { IMAGE_MODELS, type ProviderId, VIDEO_MODELS } from '@umber/ui/catalog'
+import { IMAGE_MODELS, type MakerId, VIDEO_MODELS } from '@umber/ui/catalog'
 
 /*
  * The labs and models the site lists, derived from the app's own catalog
@@ -20,9 +20,13 @@ export const LABS = {
     reve: 'Reve',
     minimax: 'MiniMax',
     imagineart: 'ImagineArt',
-} as const satisfies Record<ProviderId, string>
+    meta: 'Meta',
+    microsoft: 'Microsoft',
+    pixverse: 'PixVerse',
+    heygen: 'HeyGen',
+} as const satisfies Record<MakerId, string>
 
-export type LabId = ProviderId
+export type LabId = MakerId
 
 export const LAB_IDS = Object.keys(LABS) as LabId[]
 

@@ -1,5 +1,5 @@
 import { mediaExtension } from '../../lib/media'
-import type { GalleryImage } from './gallery-tile'
+import type { Creation } from './records'
 import { zipStored, type ZipFile } from './zip'
 
 /**
@@ -15,12 +15,12 @@ import { zipStored, type ZipFile } from './zip'
  */
 
 /** The stem both a loose file and an archive entry are named from. */
-function stemOf(image: GalleryImage): string {
+function stemOf(image: Creation): string {
     return `umber-${image.id.slice(0, 8)}`
 }
 
 /** The same name the tile's own download link uses. */
-function downloadName(image: GalleryImage): string {
+function downloadName(image: Creation): string {
     return `${stemOf(image)}.${mediaExtension(image.mediaType, image.kind)}`
 }
 
@@ -43,7 +43,7 @@ function save(url: string, name: string) {
 const SPACING_MS = 250
 
 /** The old way, kept for the case where an archive could not be built. */
-function saveSeparately(images: readonly GalleryImage[]): void {
+function saveSeparately(images: readonly Creation[]): void {
     for (const [index, image] of images.entries()) {
         setTimeout(() => {
             save(image.url, downloadName(image))
@@ -55,7 +55,7 @@ function saveSeparately(images: readonly GalleryImage[]): void {
  * Ids are unique, but the eight characters of them a name carries need not be,
  * and two entries under one name is a broken archive.
  */
-function entryName(image: GalleryImage, taken: Set<string>): string {
+function entryName(image: Creation, taken: Set<string>): string {
     const stem = stemOf(image)
     const extension = mediaExtension(image.mediaType, image.kind)
     let name = `${stem}.${extension}`
@@ -70,7 +70,7 @@ function entryName(image: GalleryImage, taken: Set<string>): string {
 }
 
 /** The stored blobs behind the tiles, back off their object URLs. */
-async function archiveFiles(images: readonly GalleryImage[]): Promise<readonly ZipFile[]> {
+async function archiveFiles(images: readonly Creation[]): Promise<readonly ZipFile[]> {
     const taken = new Set<string>()
 
     return await Promise.all(
@@ -87,7 +87,7 @@ async function archiveFiles(images: readonly GalleryImage[]): Promise<readonly Z
  */
 const REVOKE_AFTER_MS = 60_000
 
-export async function downloadImages(images: readonly GalleryImage[]): Promise<void> {
+export async function downloadImages(images: readonly Creation[]): Promise<void> {
     const [only] = images
 
     if (only === undefined) {

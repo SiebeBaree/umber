@@ -5,42 +5,10 @@ import { Button } from '../../components/ui/button'
 import { Tooltip } from '../../components/ui/tooltip'
 import { cn } from '../../lib/cn'
 import { mediaExtension } from '../../lib/media'
-import { ratioToCss, type AspectRatio } from '../create/catalog'
+import { ratioToCss } from '../create/catalog'
+import type { Creation } from './records'
 import { DurationBadge, TileImage, TileVideo } from './tile-media'
 import { TileMetadata } from './tile-metadata'
-
-/**
- * A stored creation as the gallery renders it: enough to draw the tile, and
- * everything the detail view puts on the record — how it was made, and when.
- */
-export interface GalleryImage {
-    readonly id: string
-    readonly parentId?: string | undefined
-    readonly rootId?: string | undefined
-    readonly version?: number | undefined
-    /** Estimate captured at generation time, in USD. Null means unknown. */
-    readonly estimatedCost?: number | null | undefined
-    /** What the tile holds; videos preview on hover and open as a player. */
-    readonly kind: 'image' | 'video'
-    readonly prompt: string
-    readonly ratio: AspectRatio
-    readonly providerId: string
-    readonly modelId?: string | undefined
-    readonly modelName: string
-    /** Absent on rows stored before these were recorded. */
-    readonly resolution?: string | undefined
-    readonly quality?: string | undefined
-    /** Clip length in seconds; only videos carry one. */
-    readonly durationSeconds?: number | undefined
-    /** How long the run took, in milliseconds. Absent on older rows. */
-    readonly generationMs?: number | undefined
-    /** Epoch milliseconds. */
-    readonly createdAt: number
-    /** An object URL over the stored blob, owned by the page that loaded it. */
-    readonly url: string
-    /** The blob's own media type, so a download can be named correctly. */
-    readonly mediaType: string
-}
 
 /**
  * Asks for creations to be deleted. `immediate` carries whether the click
@@ -56,7 +24,7 @@ export type DeleteRequest = (ids: readonly string[], immediate: boolean) => void
 export type SelectRequest = (id: string, mode: 'toggle' | 'range') => void
 
 export interface GalleryTileProps {
-    readonly image: GalleryImage
+    readonly image: Creation
     readonly onDelete: DeleteRequest
     readonly onOpen: (id: string) => void
     readonly onSelect: SelectRequest
@@ -65,7 +33,7 @@ export interface GalleryTileProps {
     readonly selectionActive: boolean
 }
 
-function DownloadControl({ image }: { readonly image: GalleryImage }) {
+function DownloadControl({ image }: { readonly image: Creation }) {
     return (
         <Tooltip label="Download">
             <Button
@@ -92,7 +60,7 @@ function DeleteControl({
     image,
     onDelete,
 }: {
-    readonly image: GalleryImage
+    readonly image: Creation
     readonly onDelete: DeleteRequest
 }) {
     const remove = useCallback(
@@ -133,7 +101,7 @@ function TileControls({
     onDelete,
 }: {
     readonly hidden: boolean
-    readonly image: GalleryImage
+    readonly image: Creation
     readonly onDelete: DeleteRequest
 }) {
     return (
@@ -163,7 +131,7 @@ function SelectToggle({
     selected,
     selectionActive,
 }: {
-    readonly image: GalleryImage
+    readonly image: Creation
     readonly onSelect: SelectRequest
     readonly selected: boolean
     readonly selectionActive: boolean
@@ -211,7 +179,7 @@ function TileFace({
     image,
     onActivate,
 }: {
-    readonly image: GalleryImage
+    readonly image: Creation
     readonly onActivate: (event: MouseEvent<HTMLButtonElement>) => void
 }) {
     const style = useMemo(() => ({ aspectRatio: ratioToCss(image.ratio) }), [image.ratio])

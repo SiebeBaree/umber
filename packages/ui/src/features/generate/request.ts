@@ -7,11 +7,14 @@ import type { AspectRatio, GenerationMode } from '../create/catalog'
  */
 export interface EngineRequest {
     readonly mode: GenerationMode
+    /** Whose key pays, which is also the integration that runs it. */
     readonly providerId: string
     /** Field id → value, exactly as the provider's credential form declares. */
     readonly credentials: Readonly<Record<string, string>>
     /** Catalog id; integrations translate to their wire names. */
     readonly modelId: string
+    /** The seller's name for the model, on a run that goes through OpenRouter or Runway. */
+    readonly listingId?: string | undefined
     readonly prompt: string
     readonly count: number
     readonly ratio: AspectRatio
@@ -21,13 +24,26 @@ export interface EngineRequest {
     /** Reference images guiding the run, where the model accepts them. */
     readonly references: readonly File[]
     /** The still a video run starts from, where one was attached. */
-    readonly firstFrame?: File
+    readonly firstFrame?: File | undefined
     /** The still a video run renders towards; only models that declare it. */
-    readonly lastFrame?: File
+    readonly lastFrame?: File | undefined
     /**
      * Where a run that fans out into several independent calls reports one of
      * them failing while its siblings land. Absent for anything that is a
      * single call, which either works or throws.
      */
     readonly onAttemptFailed?: (message: string) => void
+    /**
+     * Where a provider that says what it charged is heard, in USD. May be called
+     * once per call of a fanned-out run; the amounts add up.
+     */
+    readonly onCharged?: (usd: number) => void
+    /**
+     * The provider's own id for a video job it has already accepted. Set when a
+     * run is picked up again after a restart: the integration then skips the
+     * submit and goes straight to waiting for the clip.
+     */
+    readonly ticket?: string | undefined
+    /** Hands over that id the moment the provider accepts the job, so it can be written down. */
+    readonly onAccepted?: (ticket: string) => void
 }

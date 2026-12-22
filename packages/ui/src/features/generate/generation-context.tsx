@@ -12,7 +12,8 @@ import {
 import { useKeys } from '../keys/keys-context'
 import { useNotifications } from '../notifications/notifications-context'
 import { newJob, pruned, type GenerationJob, type StartInput } from './job'
-import { launchRun } from './run'
+import { listPendingRuns } from './pending-runs'
+import { launchRun, type RunInput } from './run'
 
 /**
  * Every generation of this session and its outcome, shared app-wide: the
@@ -22,7 +23,7 @@ import { launchRun } from './run'
  * sending a prompt never waits on the run before it.
  */
 
-export type { GeneratedOutput, GenerationJob, JobOrigin, StartInput } from './job'
+export type { GenerationJob, JobOrigin, StartInput } from './job'
 
 export interface GenerationApi {
     /** Every run of this session still on the stage, oldest first. */
@@ -123,32 +124,43 @@ function reasonsOf(failures: readonly string[]): string {
     return [...new Set(failures)].join(' ')
 }
 
+/**
+ * The stage once a run has landed. Templates keeps the files it was handed and
+ * shows them itself, so its runs leave. A run cleared while it worked has no
+ * place to land and is simply dropped.
+ */
+function landed(jobs: readonly GenerationJob[], outcome: GenerationJob) {
+    return outcome.origin === 'templates'
+        ? jobs.filter((job) => job.id !== outcome.id)
+        : jobs.map((job) => (job.id === outcome.id ? outcome : job))
+}
+
+/** Marks a run its provider has accepted, which a restart can pick up again. */
+function accepted(jobs: readonly GenerationJob[], id: string) {
+    return jobs.map((job) =>
+        job.id === id && job.status === 'running' ? { ...job, resumable: true } : job,
+    )
+}
+
 /** Putting a run in flight, and the tally of runs that reached the gallery. */
-function useStart({ adopt, commit, jobsRef }: Omit<ReturnType<typeof useJobs>, 'jobs'>) {
+function useLaunch({ adopt, commit, jobsRef }: Omit<ReturnType<typeof useJobs>, 'jobs'>) {
     const keys = useKeys()
     const { notify } = useNotifications()
     const [completions, setCompletions] = useState(0)
 
-    const start = useCallback(
-        (input: StartInput) => {
-            const job = newJob(input)
+    const launch = useCallback(
+        (input: RunInput) => {
+            const { job } = input
 
             commit(pruned([...jobsRef.current, job]))
 
-            return launchRun(job, input, keys.credentials, {
+            return launchRun(input, keys.credentials, {
                 adopt,
-                // The run may have been cleared off the stage while it worked;
-                // a result with no place to land is simply dropped.
+                accepted: () => {
+                    commit(accepted(jobsRef.current, job.id))
+                },
                 settle: (outcome, failures) => {
-                    // Templates keeps the files it was handed and shows them
-                    // itself, so its runs leave the store once they land.
-                    commit(
-                        outcome.origin === 'templates'
-                            ? jobsRef.current.filter((current) => current.id !== outcome.id)
-                            : jobsRef.current.map((current) =>
-                                  current.id === outcome.id ? outcome : current,
-                              ),
-                    )
+                    commit(landed(jobsRef.current, outcome))
 
                     // Some of what was asked for landed and some did not. The
                     // stage shows what there is — one picture where two were
@@ -172,12 +184,41 @@ function useStart({ adopt, commit, jobsRef }: Omit<ReturnType<typeof useJobs>, '
         [adopt, commit, jobsRef, keys, notify],
     )
 
-    return { start, completions }
+    return { launch, completions }
+}
+
+/** Picks up the clips that were still rendering when Umber last quit. Once, when the keys are in. */
+function useResume(launch: (input: RunInput) => unknown) {
+    const { ready } = useKeys()
+    const resumed = useRef(false)
+
+    useEffect(() => {
+        if (!ready || resumed.current) {
+            return
+        }
+
+        resumed.current = true
+
+        const resume = async () => {
+            for (const { job, ticket } of await listPendingRuns()) {
+                launch({ job: { ...job, resumable: true }, files: { references: [] }, ticket })
+            }
+        }
+
+        // An unreadable database has nothing to pick up.
+        void resume().catch(() => null)
+    }, [launch, ready])
 }
 
 export function GenerationProvider({ children }: { readonly children: ReactNode }) {
     const { adopt, commit, jobs, jobsRef } = useJobs()
-    const { completions, start } = useStart({ adopt, commit, jobsRef })
+    const { completions, launch } = useLaunch({ adopt, commit, jobsRef })
+    useResume(launch)
+
+    const start = useCallback(
+        (input: StartInput) => launch({ job: newJob(input), files: input }),
+        [launch],
+    )
 
     // A run still working keeps its place: its skeletons are the only sign it
     // is happening, and clearing the clutter should not take that with it.

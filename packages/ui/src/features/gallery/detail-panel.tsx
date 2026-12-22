@@ -6,12 +6,12 @@ import { DetailActions } from './detail-actions'
 import { DetailRows } from './detail-rows'
 import { EditImage } from './edit-image'
 import type { DeleteRequest } from './gallery-tile'
-import type { ImageDetails } from './image-detail-dialog'
 import { PromptDetails, PromptReader } from './prompt-details'
+import type { Creation } from './records'
 import { VersionStrip, type VersionNavigation } from './version-strip'
 
 interface DetailPanelProps extends VersionNavigation {
-    readonly image: ImageDetails
+    readonly image: Creation
     readonly onClose: () => void
     readonly onDelete?: DeleteRequest | undefined
 }

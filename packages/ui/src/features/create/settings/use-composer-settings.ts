@@ -1,13 +1,17 @@
 import { useCallback, useMemo } from 'react'
 
 import { usePersistedState } from '../../../lib/persisted-state'
-import type { GenerationMode, Model } from '../catalog'
+import { useKeys } from '../../keys/keys-context'
+import { bestOffer, type GenerationMode, type Model, type Offer } from '../catalog'
 import { defaultModeSettings, reconcileToModel, resolveModel } from './reconcile'
 import { composerSettingsSchema, COMPOSER_SETTINGS_KEY, type ModeSettings } from './schema'
 
 export interface ComposerSettingsApi {
     /** Already reconciled against `model`, so it is always safe to send. */
     readonly settings: ModeSettings
+    /** How the selected model is bought: the best key connected, or its first seller without one. */
+    readonly offer: Offer
+    /** The offer's model, with that seller's sizes, limits and price. */
     readonly model: Model
     readonly starred: ReadonlySet<string>
     readonly selectModel: (modelId: string) => void
@@ -29,7 +33,10 @@ export function useComposerSettings(mode: GenerationMode): ComposerSettingsApi {
         starredModelIds: [],
     })
 
-    const model = resolveModel(mode, stored[mode].modelId)
+    const { connectedProviders } = useKeys()
+    const chosen = resolveModel(mode, stored[mode].modelId)
+    const offer = useMemo(() => bestOffer(chosen, connectedProviders), [chosen, connectedProviders])
+    const { model } = offer
     const settings = useMemo(() => reconcileToModel(stored[mode], model), [stored, mode, model])
     const starred = useMemo(() => new Set(stored.starredModelIds), [stored.starredModelIds])
 
@@ -65,5 +72,5 @@ export function useComposerSettings(mode: GenerationMode): ComposerSettingsApi {
         [store, stored],
     )
 
-    return { settings, model, starred, selectModel, update, toggleStar }
+    return { settings, offer, model, starred, selectModel, update, toggleStar }
 }

@@ -1,3 +1,4 @@
+/* eslint-disable eslint/max-classes-per-file -- The second class is the first one with a different fate. */
 /**
  * Thrown for anything the user can act on; `message` is display-ready. Shared
  * by every provider integration, so the composer can tell an actionable
@@ -10,9 +11,16 @@
  */
 export class GenerationError extends Error {}
 
+/**
+ * Umber lost sight of a run without the provider saying it failed: the network
+ * dropped, or it took too long. A video job that was already accepted may still
+ * finish over there, so its ticket is kept and asked about again.
+ */
+export class LostTouchError extends GenerationError {}
+
 /** One network-failure sentence, phrased the same for every provider. */
-export function offlineError(providerName: string): GenerationError {
-    return new GenerationError(
+export function offlineError(providerName: string): LostTouchError {
+    return new LostTouchError(
         `Umber could not reach ${providerName}. Check your internet connection and try again.`,
     )
 }

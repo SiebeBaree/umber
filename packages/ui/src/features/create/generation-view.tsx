@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useState, useEffect } from 'react'
 
 import { GenerationDetailDialog } from '../gallery/generation-detail-dialog'
-import type { ImageDetails } from '../gallery/image-detail-dialog'
 import type { GenerationJob } from '../generate/generation-context'
 import { RenderingTile } from '../generate/rendering-tile'
 import { ratioParts } from './catalog'
@@ -99,48 +98,6 @@ function DoneLine({ job }: { readonly job: GenerationJob }) {
     )
 }
 
-/**
- * The finished output the detail view is showing, described from the run that
- * made it. A job carries one set of settings, so every output in it shares
- * everything but the file.
- */
-function detailsOf(job: GenerationJob, index: number): ImageDetails | null {
-    if (job.status !== 'done') {
-        return null
-    }
-
-    const output = job.outputs[index]
-
-    if (output === undefined) {
-        return null
-    }
-
-    return {
-        id: output.id,
-        modelId: job.modelId,
-        parentId: job.parentId,
-        rootId: job.rootId,
-        version: job.version,
-        estimatedCost: job.estimatedCost,
-        kind: job.kind,
-        url: output.url,
-        mediaType: output.mediaType,
-        prompt: job.prompt,
-        providerId: job.providerId,
-        modelName: job.modelName,
-        ratio: job.ratio,
-        resolution: job.resolution,
-        quality: job.quality,
-        ...(job.kind === 'video' && job.durationSeconds > 0
-            ? { durationSeconds: job.durationSeconds }
-            : {}),
-        generationMs: job.generationMs,
-        // The run's own clock: what the gallery stores is a few milliseconds
-        // later, and neither is worth telling apart at minute resolution.
-        createdAt: job.startedAt,
-    }
-}
-
 /** The run's own tiles: its finished outputs, or one skeleton per expected one. */
 function RunTiles({
     job,
@@ -194,7 +151,8 @@ export function GenerationView({ job }: { readonly job: GenerationJob }) {
         setOpenIndex(null)
     }, [])
 
-    const openImage = openIndex === null ? null : detailsOf(job, openIndex)
+    const openImage =
+        openIndex === null || job.status !== 'done' ? null : (job.outputs[openIndex] ?? null)
 
     return (
         <div className="flex w-full flex-col items-center gap-5">

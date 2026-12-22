@@ -2,16 +2,16 @@ import { ArrowUp } from 'lucide-react'
 
 import { Button } from '../../components/ui/button'
 import { estimateCost, formatCost } from '../create/pricing'
-import type { ImageDetails } from './image-detail-dialog'
+import type { Creation } from './records'
 import { useImageEdit } from './use-image-edit'
 
 /** Editing uses the selected output as its single reference and never mutates it. */
-export function EditImage({ image }: { readonly image: ImageDetails }) {
+export function EditImage({ image }: { readonly image: Creation }) {
     const edit = useImageEdit(image)
     if (image.kind !== 'image') return null
     if (typeof edit.config === 'string')
         return <p className="mt-5 text-xs text-muted">{edit.config}</p>
-    const price = formatCost(estimateCost(edit.config.model, edit.config.settings, 1))
+    const price = formatCost(estimateCost(edit.config.offer.model, edit.config.settings, 1))
     return (
         <form className="mt-6 shrink-0" onSubmit={edit.submit}>
             <label className="text-[13px] font-medium" htmlFor={`edit-${image.id}`}>

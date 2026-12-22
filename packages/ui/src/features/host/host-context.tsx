@@ -1,0 +1,28 @@
+import { createContext, useContext } from 'react'
+
+import type { LibraryBridge } from '../library/contract'
+
+/**
+ * What the desktop shell can do that a page cannot. Every part is optional:
+ * the browser preview and the tests have none of it, and the UI leaves out
+ * whatever is missing.
+ */
+export interface Host {
+    /** Copies of every creation in a normal folder. */
+    readonly library?: LibraryBridge | undefined
+    /** Opens OpenRouter in the browser and resolves with the key it hands back. */
+    readonly signInToOpenRouter?: (() => Promise<string>) | undefined
+    /**
+     * Hears how many running jobs would be lost by quitting now, so the shell
+     * knows when to ask. A run the provider already has is not one of them.
+     */
+    readonly onRunsAtRisk?: ((count: number) => void) | undefined
+}
+
+const HostContext = createContext<Host>({})
+
+export const HostProvider = HostContext.Provider
+
+export function useHost(): Host {
+    return useContext(HostContext)
+}

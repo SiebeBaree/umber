@@ -1,8 +1,9 @@
 import { useCallback, useMemo } from 'react'
 
 import { downloadImages } from './download'
-import type { DeleteRequest, GalleryImage, SelectRequest } from './gallery-tile'
+import type { DeleteRequest, SelectRequest } from './gallery-tile'
 import { useMarquee, type Marquee } from './marquee'
+import type { Creation } from './records'
 import { isCreation, type CreationEntry, type GalleryEntry } from './use-gallery-entries'
 import { useSelection, type Selection } from './use-selection'
 
@@ -48,7 +49,7 @@ export function useGallerySelection(
         [selection],
     )
 
-    const selectedImages = useMemo<readonly GalleryImage[]>(
+    const selectedImages = useMemo<readonly Creation[]>(
         () =>
             entries
                 .filter((entry): entry is CreationEntry => isCreation(entry))

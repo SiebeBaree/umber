@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 // Reached by path rather than through `@umber/ui`: saving creations is an
 // internal of the gallery, not part of the package's public surface.
 import { downloadImages } from '../packages/ui/src/features/gallery/download'
-import type { GalleryImage } from '../packages/ui/src/features/gallery/gallery-tile'
+import type { Creation } from '../packages/ui/src/features/gallery/records'
 
 /**
  * What the dock's download button actually puts on disk: one creation as
@@ -19,12 +19,14 @@ interface Save {
 let saves: Save[] = []
 let archived: Blob | null = null
 
-function imageFor(id: string): GalleryImage {
+function imageFor(id: string): Creation {
     return {
         id,
         kind: 'image',
         prompt: 'a seeded tile',
         ratio: '1:1',
+        modelId: 'nano-banana',
+        via: 'google',
         providerId: 'seed',
         modelName: 'Seed',
         createdAt: 0,

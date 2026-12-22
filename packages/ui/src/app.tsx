@@ -1,7 +1,9 @@
+/* eslint-disable import/max-dependencies -- The one place every part of the app and its host meet. */
 import { RouterProvider } from '@tanstack/react-router'
 import { useCallback, useEffect, useState } from 'react'
 
 import { AppProviders } from './app-providers'
+import type { Host } from './features/host/host-context'
 import type { KeyVault } from './features/keys/vault'
 import type { McpBridge } from './features/mcp/contract'
 import { OnboardingFlow } from './features/onboarding/onboarding-flow'
@@ -11,6 +13,8 @@ import { setHttpTransport, type HttpTransport } from './lib/http'
 import { createUmberRouter } from './router'
 
 export interface AppProps {
+    /** What the desktop shell can do beyond a page: the folder, the sign-in, the quit warning. */
+    readonly host?: Host | undefined
     readonly mcp?: McpBridge | undefined
     /**
      * The running build's version, shown at the foot of the settings page. The
@@ -96,6 +100,7 @@ function AppContent({ router }: { readonly router: UmberRouter }) {
  * host shell, which cannot change while the app is running.
  */
 export function App({
+    host,
     mcp,
     overlaidWindowControls = false,
     runtime,
@@ -116,7 +121,7 @@ export function App({
     })
 
     return (
-        <AppProviders mcp={mcp} updates={updates} vault={vault}>
+        <AppProviders host={host} mcp={mcp} updates={updates} vault={vault}>
             <AppContent router={router} />
         </AppProviders>
     )

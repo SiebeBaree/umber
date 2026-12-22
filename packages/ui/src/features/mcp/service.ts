@@ -2,6 +2,7 @@ import { mediaExtension } from '../../lib/media'
 import {
     durationOptions,
     IMAGE_MODELS,
+    offerFor,
     VIDEO_MODELS,
     type ImageModel,
     type Model,
@@ -21,12 +22,13 @@ import {
 } from './contract'
 import { costOf, defaultSettings, parseRequest } from './request'
 
-function describeImageModel(model: ImageModel) {
+function describeImageModel(model: ImageModel, paidThrough: string) {
     const settings = defaultSettings(model)
     return {
         id: model.id,
         name: model.name,
         providerId: model.provider,
+        paidThrough,
         aspectRatios: model.aspectRatios,
         resolutions: model.resolutions,
         qualities: model.quality?.options ?? [],
@@ -41,12 +43,13 @@ function describeImageModel(model: ImageModel) {
     }
 }
 
-function describeVideoModel(model: VideoModel) {
+function describeVideoModel(model: VideoModel, paidThrough: string) {
     const settings = defaultSettings(model)
     return {
         id: model.id,
         name: model.name,
         providerId: model.provider,
+        paidThrough,
         aspectRatios: model.aspectRatios,
         resolutions: model.resolutions,
         durations: durationOptions(model.durations),
@@ -62,15 +65,17 @@ function describeVideoModel(model: VideoModel) {
 
 function listModels(kind: MediaKind, keys: KeysApi): McpCalls['models']['output'] {
     const models: readonly Model[] = kind === 'image' ? IMAGE_MODELS : VIDEO_MODELS
-    const usable = (model: Model) => keys.connectedProviders.has(model.provider)
+    // As the connected key sells it, so an agent is never offered a size that key lacks.
+    const offers = models.flatMap((model) => offerFor(model, keys.connectedProviders) ?? [])
+    const usable = new Set(offers.map(({ model }) => model.id))
     return {
-        connected: models
-            .filter((model) => usable(model))
-            .map((model) =>
-                model.kind === 'image' ? describeImageModel(model) : describeVideoModel(model),
-            ),
+        connected: offers.map(({ model, via }) =>
+            model.kind === 'image'
+                ? describeImageModel(model, via)
+                : describeVideoModel(model, via),
+        ),
         notConnected: models
-            .filter((model) => !usable(model))
+            .filter(({ id }) => !usable.has(id))
             .map(({ id, name, provider }) => ({ id, name, providerId: provider })),
     }
 }
@@ -104,8 +109,8 @@ async function generate(
     keys: KeysApi,
     generation: GenerationApi,
 ): Promise<McpCalls['generate']['output']> {
-    const input = await parseRequest(request)
-    if (!keys.connectedProviders.has(input.model.provider))
+    const input = await parseRequest(request, keys.connectedProviders)
+    if (!keys.connectedProviders.has(input.via))
         throw new AgentError("Connect this model's provider in Umber Settings first.")
     const cost = costOf(input)
     const result = await generation.start(input)
@@ -143,7 +148,7 @@ async function answer(
         case 'creation':
             return readCreation(request.input)
         case 'estimate': {
-            const input = await parseRequest(request.input)
+            const input = await parseRequest(request.input, keys.connectedProviders)
             return { ...costOf(input), settings: input.settings }
         }
         case 'generate':

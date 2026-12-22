@@ -1,4 +1,5 @@
 import {
+    bestOffer,
     durationOptions,
     IMAGE_MODELS,
     VIDEO_MODELS,
@@ -87,12 +88,16 @@ function imageSettings(request: ImageRequest, model: ImageModel) {
 }
 
 /** Reject unsupported controls before a provider can incur a charge. */
-async function parseImageRequest(request: ImageRequest): Promise<StartInput> {
-    const model = IMAGE_MODELS.find((candidate) => candidate.id === request.model)
-    if (model === undefined)
+async function parseImageRequest(
+    request: ImageRequest,
+    connected: ReadonlySet<string>,
+): Promise<StartInput> {
+    const listed = IMAGE_MODELS.find((candidate) => candidate.id === request.model)
+    if (listed === undefined)
         throw new AgentError(
             'Unknown image model. Use an id from list_models. Video models need the video tools.',
         )
+    const { model, ...seller } = bestOffer(listed, connected)
     const settings = imageSettings(request, model)
     const references = request.references.map(referenceFile)
     if (request.aspectRatio === 'first-image') {
@@ -104,7 +109,7 @@ async function parseImageRequest(request: ImageRequest): Promise<StartInput> {
             },
         )
     }
-    return { model, prompt: request.prompt, settings, references }
+    return { ...seller, model, prompt: request.prompt, settings, references }
 }
 
 function videoSettings(request: VideoRequest, model: VideoModel) {
@@ -133,13 +138,15 @@ function videoSettings(request: VideoRequest, model: VideoModel) {
 }
 
 /** The video counterpart of `parseImageRequest`, with the composer's frame slots. */
-function parseVideoRequest(request: VideoRequest): StartInput {
-    const model = VIDEO_MODELS.find((candidate) => candidate.id === request.model)
-    if (model === undefined)
+function parseVideoRequest(request: VideoRequest, connected: ReadonlySet<string>): StartInput {
+    const listed = VIDEO_MODELS.find((candidate) => candidate.id === request.model)
+    if (listed === undefined)
         throw new AgentError(
             'Unknown video model. Use an id from list_models. Image models need the image tools.',
         )
+    const { model, ...seller } = bestOffer(listed, connected)
     return {
+        ...seller,
         model,
         prompt: request.prompt,
         settings: videoSettings(request, model),
@@ -152,8 +159,13 @@ function parseVideoRequest(request: VideoRequest): StartInput {
 }
 
 /** Checks an agent's request against its model and turns it into the composer's own input. */
-export async function parseRequest(request: GenerationRequest): Promise<StartInput> {
-    return request.kind === 'image' ? await parseImageRequest(request) : parseVideoRequest(request)
+export async function parseRequest(
+    request: GenerationRequest,
+    connected: ReadonlySet<string>,
+): Promise<StartInput> {
+    return request.kind === 'image'
+        ? await parseImageRequest(request, connected)
+        : parseVideoRequest(request, connected)
 }
 
 /** Same figures as the Generate button, which also prices a first frame as a reference. */

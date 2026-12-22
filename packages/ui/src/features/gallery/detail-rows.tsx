@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { type ProviderId } from '../create/catalog'
 import { ProviderMark } from '../create/catalog/provider-mark'
 import { formatCost } from '../create/pricing'
-import type { ImageDetails } from './image-detail-dialog'
+import type { Creation } from './records'
 
 /**
  * "13 Aug 2026, 15:30" — the whole answer to "when", short enough to sit on
@@ -58,7 +58,7 @@ function DetailRow({ children, label }: { readonly label: string; readonly child
 }
 
 /** How the picture was made: the model, the moment, and the settings. */
-export function DetailRows({ image }: { readonly image: ImageDetails }) {
+export function DetailRows({ image }: { readonly image: Creation }) {
     return (
         <dl className="mt-2 shrink-0 divide-y divide-ink/[0.06] rounded-2xl bg-ink/[0.03] px-4 text-[13px]">
             <DetailRow label="Model">

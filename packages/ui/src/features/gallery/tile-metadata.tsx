@@ -1,9 +1,9 @@
 import { CalendarDays, Clock3, Coins } from 'lucide-react'
 
 import { formatCost } from '../create/pricing'
-import type { GalleryImage } from './gallery-tile'
+import type { Creation } from './records'
 
-export function TileMetadata({ image }: { readonly image: GalleryImage }) {
+export function TileMetadata({ image }: { readonly image: Creation }) {
     return (
         <>
             {image.version === undefined ? null : (

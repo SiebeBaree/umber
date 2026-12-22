@@ -4,7 +4,7 @@ import { beforeEach, expect, test, vi } from 'vitest'
 
 // Reached by path rather than through `@umber/ui`: the generation store is an
 // internal of the create flow, not part of the package's public surface.
-import { defaultModel } from '../packages/ui/src/features/create/catalog'
+import { bestOffer, defaultModel } from '../packages/ui/src/features/create/catalog'
 import type { ModeSettings } from '../packages/ui/src/features/create/settings/schema'
 import { GenerationError } from '../packages/ui/src/features/generate/errors'
 import {
@@ -110,7 +110,7 @@ function start(prompt: string, outputCount = 1) {
     act(() => {
         api().start({
             prompt,
-            model: MODEL,
+            ...bestOffer(MODEL, new Set()),
             settings: { ...SETTINGS, outputCount },
             references: [],
         })

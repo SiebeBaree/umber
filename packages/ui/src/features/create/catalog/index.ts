@@ -1,13 +1,15 @@
 import { IMAGE_MODELS } from './image-models'
-import type { ImageModel, Model, Provider, ProviderId, VideoModel } from './types'
+import type { Company, CompanyId, ImageModel, MakerId, Model, VideoModel } from './types'
 import { VIDEO_MODELS } from './video-models'
 
 export * from './types'
 export * from './output-size'
+export * from './offers'
 export { IMAGE_MODELS } from './image-models'
 export { VIDEO_MODELS } from './video-models'
 
-export const PROVIDERS: Readonly<Record<ProviderId, Provider>> = {
+export const PROVIDERS: Readonly<Record<CompanyId, Company>> = {
+    openrouter: { id: 'openrouter', name: 'OpenRouter' },
     google: { id: 'google', name: 'Google' },
     openai: { id: 'openai', name: 'OpenAI' },
     blackForestLabs: { id: 'blackForestLabs', name: 'Black Forest Labs' },
@@ -25,6 +27,10 @@ export const PROVIDERS: Readonly<Record<ProviderId, Provider>> = {
     xai: { id: 'xai', name: 'xAI' },
     reve: { id: 'reve', name: 'Reve' },
     imagineart: { id: 'imagineart', name: 'ImagineArt' },
+    meta: { id: 'meta', name: 'Meta' },
+    microsoft: { id: 'microsoft', name: 'Microsoft' },
+    pixverse: { id: 'pixverse', name: 'PixVerse' },
+    heygen: { id: 'heygen', name: 'HeyGen' },
 }
 
 export const MODELS_BY_MODE = {
@@ -70,7 +76,7 @@ export function defaultModel(mode: GenerationMode): Model {
 }
 
 export interface ModelGroup {
-    readonly provider: Provider
+    readonly provider: Company
     readonly models: readonly Model[]
 }
 
@@ -84,7 +90,7 @@ export interface ModelGroup {
  * a model never seems to vanish because you starred it.
  */
 export function groupModels(mode: GenerationMode): readonly ModelGroup[] {
-    const byProvider = new Map<ProviderId, Model[]>()
+    const byProvider = new Map<MakerId, Model[]>()
 
     for (const model of MODELS_BY_MODE[mode]) {
         const existing = byProvider.get(model.provider)

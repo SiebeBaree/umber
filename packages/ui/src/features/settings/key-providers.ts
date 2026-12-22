@@ -63,6 +63,11 @@ export interface KeyProvider {
     readonly fields: readonly [CredentialField, ...CredentialField[]]
     /** A provider quirk worth a sentence in the dialog, if there is one. */
     readonly note?: string
+    /**
+     * How this provider's keys begin, where they begin in a way no other's do.
+     * It lets a pasted key say by itself whose it is.
+     */
+    readonly keyStarts?: readonly string[]
 }
 
 const API_KEY = 'apiKey'
@@ -80,6 +85,27 @@ function apiKeyField(placeholder: string, hint?: string): CredentialField {
 
 export const KEY_PROVIDERS: readonly KeyProvider[] = [
     {
+        id: 'openrouter',
+        name: PROVIDERS.openrouter.name,
+        unlocks: 'Almost every model with one key',
+        console: { label: 'OpenRouter', url: 'https://openrouter.ai/settings/keys' },
+        setup: [
+            {
+                title: 'Add credit',
+                detail: 'OpenRouter adds a fee when you buy credit. $5 of credit costs $5.80.',
+                url: 'https://openrouter.ai/settings/credits',
+            },
+            {
+                title: 'Create an API key',
+                detail: 'Copy the key as soon as it appears. OpenRouter shows it only once.',
+                url: 'https://openrouter.ai/settings/keys',
+            },
+        ],
+        fields: [apiKeyField('sk-or-v1-…')],
+        keyStarts: ['sk-or-'],
+        note: 'Umber checks the key with OpenRouter when you connect.',
+    },
+    {
         id: 'google',
         name: PROVIDERS.google.name,
         unlocks: 'Nano Banana, Veo and Omni Flash',
@@ -95,7 +121,8 @@ export const KEY_PROVIDERS: readonly KeyProvider[] = [
                 detail: 'Veo has no free tier. Video generation needs a key on a paid-tier project.',
             },
         ],
-        fields: [apiKeyField('AIza…')],
+        fields: [apiKeyField('AIza… or AQ.…')],
+        keyStarts: ['AIza', 'AQ.'],
         note: 'Umber checks the key with Google when you connect.',
     },
     {
@@ -121,6 +148,7 @@ export const KEY_PROVIDERS: readonly KeyProvider[] = [
             },
         ],
         fields: [apiKeyField('sk-proj-…')],
+        keyStarts: ['sk-proj-', 'sk-svcacct-'],
         note: 'Umber checks the key with OpenAI when you connect.',
     },
     {
@@ -186,6 +214,7 @@ export const KEY_PROVIDERS: readonly KeyProvider[] = [
         ],
         console: { label: 'Runway developer portal', url: 'https://dev.runwayml.com' },
         fields: [apiKeyField('key_…')],
+        keyStarts: ['key_'],
     },
     {
         id: 'kuaishou',
@@ -312,6 +341,7 @@ export const KEY_PROVIDERS: readonly KeyProvider[] = [
             },
         ],
         fields: [apiKeyField('xai-…')],
+        keyStarts: ['xai-'],
         note: 'Umber checks the key with xAI when you connect.',
     },
     {

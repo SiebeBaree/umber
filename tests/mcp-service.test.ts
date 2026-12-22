@@ -22,6 +22,7 @@ import { serveMcp } from '../packages/ui/src/features/mcp/service'
 vi.mock('../packages/ui/src/features/generate/engine', () => ({ runGeneration: vi.fn() }))
 
 const effects = {
+    accepted: vi.fn(),
     adopt: vi.fn(),
     settle: vi.fn(),
     fail: vi.fn(),
@@ -45,7 +46,7 @@ const generation: GenerationApi = {
     completions: 0,
     clear: vi.fn(),
     clearFinished: vi.fn(),
-    start: (input) => launchRun(newJob(input), input, credentials, effects),
+    start: (input) => launchRun({ job: newJob(input), files: input }, credentials, effects),
 }
 const model =
     IMAGE_MODELS.find((candidate) => candidate.id === 'gpt-image-2.5-flare') ?? IMAGE_MODELS[0]
@@ -106,7 +107,7 @@ test('a generation is saved, priced like the app and handed over as files', asyn
     expect(records).toHaveLength(1)
     const [record] = records
     if (record === undefined) throw new Error('Missing generated record')
-    const { model: priced, settings } = await parseRequest(request)
+    const { model: priced, settings } = await parseRequest(request, keys.connectedProviders)
     const perImage = estimateCost(priced, { ...settings, outputCount: 1 })
     expect(result).toMatchObject({
         estimatedCost: perImage,
@@ -180,11 +181,10 @@ test('references use the same files and first-image ratio rules as the composer'
         'createImageBitmap',
         vi.fn(() => Promise.resolve({ width: 1200, height: 800, close })),
     )
-    const input = await parseRequest({
-        ...request,
-        aspectRatio: 'first-image',
-        references: [frame],
-    })
+    const input = await parseRequest(
+        { ...request, aspectRatio: 'first-image', references: [frame] },
+        keys.connectedProviders,
+    )
     expect(input.settings.aspectRatio).toBe('3:2')
     expect(input.references[0]).toBeInstanceOf(File)
     expect(input.references[0]).toMatchObject({ name: 'frame.png', type: 'image/png', size: 5 })
@@ -206,12 +206,18 @@ test.each<Partial<VideoRequest>>([
 
 test('video references reach the most generous model cap', async () => {
     const references = Array.from({ length: 50 }, () => frame)
-    const input = await parseRequest({ ...videoRequest, model: 'happywan', references })
+    const input = await parseRequest(
+        { ...videoRequest, model: 'happywan', references },
+        keys.connectedProviders,
+    )
     expect(input.references).toHaveLength(50)
 })
 
 test('video frames map to the composer slots and clips keep their own type', async () => {
-    const input = await parseRequest({ ...videoRequest, firstFrame: frame, lastFrame: frame })
+    const input = await parseRequest(
+        { ...videoRequest, firstFrame: frame, lastFrame: frame },
+        keys.connectedProviders,
+    )
     expect(input.firstFrame).toBeInstanceOf(File)
     expect(input.lastFrame).toBeInstanceOf(File)
     vi.mocked(runGeneration).mockResolvedValueOnce([testMedia('clip bytes', 'video/mp4')])

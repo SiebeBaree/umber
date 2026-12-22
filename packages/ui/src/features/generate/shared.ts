@@ -1,6 +1,6 @@
 import { httpFetch } from '../../lib/http'
 import { ratioParts, type AspectRatio } from '../create/catalog'
-import { GenerationError, messageOf, offlineError } from './errors'
+import { GenerationError, LostTouchError, messageOf, offlineError } from './errors'
 import type { EngineRequest } from './request'
 
 /**
@@ -35,11 +35,30 @@ export async function poll<T>(options: PollOptions<T>): Promise<T> {
         }
 
         if (Date.now() >= deadline) {
-            throw new GenerationError(options.timeoutMessage)
+            throw new LostTouchError(options.timeoutMessage)
         }
 
         await wait(options.intervalMs)
     }
+}
+
+/**
+ * The two halves of a video run: hand the job in, then wait for the clip. A run
+ * picked up after a restart already has its ticket, so only the second half
+ * happens and nothing is paid for twice.
+ */
+export async function submitOrResume(
+    request: EngineRequest,
+    submit: () => Promise<string>,
+): Promise<string> {
+    if (request.ticket !== undefined) {
+        return request.ticket
+    }
+
+    const ticket = await submit()
+    request.onAccepted?.(ticket)
+
+    return ticket
 }
 
 /**
