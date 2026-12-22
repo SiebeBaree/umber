@@ -22,7 +22,7 @@ export interface Month {
 
 export interface Plan {
     readonly name: string
-    /** USD a month, paid by the month. */
+    /** USD a month, paid by the month. Higgsfield asks less for the first one. */
     readonly monthly: number
     /** USD a month, paid for a year at once. */
     readonly yearly: number

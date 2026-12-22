@@ -78,9 +78,9 @@ export default function YourOwnKeyPage() {
 
             <PageSection id="plans" title="When a plan is cheaper">
                 <p>
-                    A Krea or Higgsfield plan paid by the year is cheaper than your own key, if you
-                    use most of its credits. Paid by the month, your own key is cheaper even when
-                    you use them all.
+                    A Krea or Higgsfield plan paid by the year can be cheaper than your own key, if
+                    you use enough of its credits. Paid by the month, your own key is cheaper even
+                    when you use them all, except in the first month of Higgsfield Ultra.
                 </p>
                 <p>
                     Take a 5 second {second.name} clip at 720p. {second.lab} charges{' '}
