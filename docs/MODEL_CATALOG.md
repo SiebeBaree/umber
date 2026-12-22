@@ -1,6 +1,46 @@
-# Model catalog audit
+# Model catalog
 
-Verified against provider documentation on 2026-10-07. This audit updates models already supported by Umber's provider connections. Older models remain available unless their API has been retired.
+The catalog is in `packages/ui/src/features/create/catalog`. Each entry in `image-models.ts` and `video-models.ts` is a model as its maker sells it, with sizes, limits and list prices copied from the maker's own page. Umber never counts on a launch discount.
+
+## Sellers
+
+A model can run on its maker's key, on OpenRouter or on Runway. `listings.ts` has one table per reseller. A row is the reseller's own id for the model, plus only what differs from the maker, like a missing size or another price. `offersOf` in `offers.ts` lays that row over the model. The pickers, the estimate and the request all read the offer, so Umber cannot show a size the connected key lacks.
+
+The maker's key wins, then OpenRouter, then Runway. Runway lists only what OpenRouter does not sell. Umber never moves a failed run to another seller, because that could charge you twice.
+
+- Meta, Microsoft, PixVerse and HeyGen have no key in Umber. Their models need a row in one of the tables.
+- FLUX 3.1 Image and FLUX 3.1 Video share one OpenRouter id with their Fast versions. Quality `high` is the full model and `low` is Fast.
+- Runway sells Kling 3.0 under one id per size. Umber lists the 1080p one, with sound, at $0.17 a second.
+- Runway bills whole credits of $0.01 and rounds up, so a run can cost a cent more than the estimate.
+
+## Models that end
+
+When a maker names an end date, add `retirement` with the last day and the model to use instead. The day after, the model leaves the app without a release. Creations made with it keep its name. Delete the entry after that, along with the tests that name it.
+
+| Model       | Last day   | Use instead            | Source                                                        |
+| ----------- | ---------- | ---------------------- | ------------------------------------------------------------- |
+| GPT Image 2 | 2027-02-10 | GPT Image 2.6 Sunburst | [OpenAI](https://developers.openai.com/api/docs/deprecations) |
+| Nano Banana | 2027-03-15 | Nano Banana 2 Lite     | [Google](https://ai.google.dev/gemini-api/docs/deprecations)  |
+
+## Picks
+
+`PICKS` in `index.ts` has four models for images and four for video, one per job, with the day they were checked. The first one is the default. `bestFor` says what a model does best in two to five words.
+
+The picks come from the [image](https://artificialanalysis.ai/image/leaderboard/text-to-image), [editing](https://artificialanalysis.ai/image/leaderboard/editing) and [video](https://artificialanalysis.ai/video/leaderboard/text-to-video) boards of Artificial Analysis and the [Arena](https://arena.ai/leaderboard/text-to-image) boards, weighed against price. The defaults are Nano Banana 3 and Gemini Omni Flash 1.2 because one Google key runs both. Muse Video 2 scores higher than Omni, but it takes no start frame and Meta bars it in two states.
+
+## Price check
+
+`.github/workflows/price-check.yml` runs every Monday and on demand. It compares the catalog with OpenRouter's two model lists and [LiteLLM's price file](https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json), then opens or updates one issue. The issue names models that are gone, end dates the catalog lacks and prices that differ by more than 2%.
+
+Run it yourself with `node scripts/price-check.ts`. It prints the same text and changes nothing. No output means nothing moved.
+
+It cannot check everything. It skips prices per token, which leaves out GPT Image, MAI-Image, MiniMax H3 Image, Seedance at 480p and Google's images above 1K. No list quotes Ideogram. For ByteDance, Alibaba, Recraft and most of Black Forest Labs it sees only OpenRouter's price, and for Kling only Runway's. A launch discount also shows up as a difference, so read the maker's page before you change a price.
+
+# Changes
+
+## 2026-10-07 audit
+
+This audit updates models already supported by Umber's provider connections. Older models remain available unless their API has been retired.
 
 | Provider          | Change                                                                                                                                                 | Source                                                                                                                                                                                                                                                                                                                                                                                   |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -88,22 +128,39 @@ Verified against provider documentation on 2026-10-07. This audit updates models
 | Kling     | Add Kling 4.5 Preview, an API beta, with 3 to 45 second clips at 480p or 1080p, a start frame and an optional end frame. Priced at the list $0.066/s and $0.246/s. | [API updates](https://kling.ai/document-api/updates/api.md), [text-to-video](https://kling.ai/document-api/api/video/4-5-preview/text-to-video.md), [image-to-video](https://kling.ai/document-api/api/video/4-5-preview/image-to-video.md), [pricing](https://kling.ai/document-api/pricing/base/video.md) |
 | ByteDance | Add Seedance 2.6 with 4 to 30 second clips at 720p, 1080p or 4K and 30 reference images. Priced at $0.253/s, $0.622/s and $1.011/s for 16:9.                       | [Seedance 2.6](https://docs.byteplus.com/docs/en/modelark/seedance-2-6.md), [pricing](https://docs.byteplus.com/docs/en/modelark/model-pricing.md)                                                                                                                                                          |
 
+## 2026-12-22 update
+
+| Provider          | Change                                                                                                                                                                                                                                         | Source                                                                                                                                                                                                                              |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Meta              | Add Muse Image 2 at $0.01 per image and Muse Video 2 at $0.08/s, both through OpenRouter. The video model renders 4 to 30 seconds at 720p and takes stills as references only. Meta bars the video model in Illinois and Texas.                | [Muse Image](https://dev.meta.ai/docs/muse-image), [Muse Video](https://dev.meta.ai/docs/muse-video), [pricing](https://dev.meta.ai/docs/pricing-rate-limits), [geographic policy](https://dev.meta.ai/legal/geographic-use-policy) |
+| Microsoft         | Add MAI-Image-2.7 at $0.0348 per image and Flash at $0.0102, through OpenRouter. They render about one megapixel and take five references, at about $0.008 and $0.003 each.                                                                    | [2.7](https://openrouter.ai/microsoft/mai-image-2.7), [Flash](https://openrouter.ai/microsoft/mai-image-2.7-flash)                                                                                                                  |
+| PixVerse          | Add PixVerse V7 through Runway with 3 to 60 second clips from 480p to 2K. Priced at $0.0355, $0.0710, $0.1421 and $0.2664 per second.                                                                                                          | [Runway pricing](https://docs.dev.runwayml.com/guides/pricing)                                                                                                                                                                      |
+| HeyGen            | Add HeyGen Video 1 through OpenRouter with 5 to 30 second clips. Priced at $0.02/s at 480p, $0.035/s at 768p and $0.075/s at 1080p and 2K.                                                                                                     | [Model page](https://openrouter.ai/heygen/heygen-video-1), [HeyGen docs](https://developers.heygen.com/docs/models/heygen-video.md)                                                                                                 |
+| ByteDance         | Add Seedance 2.6 Flash at the list $0.050/s, $0.102/s and $0.204/s. Price Seedream 5.0 Flash at $0.018 per image, Seedance 2.0 Fast at $0.0562/s and $0.121/s and Mini at $0.0352/s and $0.0756/s. The other Seedance rates get more decimals. | [Pricing](https://docs.byteplus.com/en/docs/ModelArk/model-pricing)                                                                                                                                                                 |
+| xAI               | Grok Imagine Video 1.5 costs $0.08/s, $0.14/s and $0.25/s, not $0.08/s at every size. Grok Imagine Image 2.0 costs $0.06 at 2K, and an edit costs $0.02 more. Each source image adds $0.01 to both.                                            | [Pricing](https://docs.x.ai/developers/pricing)                                                                                                                                                                                     |
+| Black Forest Labs | FLUX.3 Video drops to $0.15/s and $0.24/s. FLUX.2 Klein estimates now count references.                                                                                                                                                        | [Pricing](https://docs.bfl.ai/quick_start/pricing)                                                                                                                                                                                  |
+| Ideogram          | Price Ideogram 4.5 at $0.03, $0.06 and $0.10. High quality with source images costs $0.22.                                                                                                                                                     | [Pricing](https://ideogram.ai/pricing/?pricing_tab=api)                                                                                                                                                                             |
+| Runway            | Gen-4.5 and Gen-4 Turbo take a first frame only. Umber no longer offers an end frame for them.                                                                                                                                                 | [API reference](https://docs.dev.runwayml.com/api/)                                                                                                                                                                                 |
+
 ## Integration limits
 
 - Wan 3 video and Wan 2.7 images require a workspace ID alongside the regional API key. Existing Qwen and Wan connections continue using their existing endpoints. Wan Pro 4K is text-to-image only; editing requests above 2K fail before submission.
 - MiniMax H3 Image edit estimates add a charge for each reference after the first, read off MiniMax's one- and three-reference figures. The 4K launch discount that ends November 17 is not applied.
-- Seedance 2.5, 2.5 Flash, 2.6, Wan 3.0 and HappyWan take frames or reference images, not both. Mixed runs fail before submission.
+- Seedance 2.5 and 2.6, their Flash versions, Wan 3.0 and HappyWan take frames or reference images, not both. Mixed runs fail before submission.
 - HappyWan's edit and extend modes, reference video and reference audio are not exposed. Nano Banana 3's layers, masks, transparent backgrounds and extra aspect ratios are not exposed.
 - Seedance 2.5 and 2.6 4K run one task at a time per account. Kling 4.0 4K is priced in SDR; Umber does not request HDR.
 - Kling 4.5 Preview takes no reference images. Its 480p tier is Kling's draft mode, which Umber returns as a finished clip. The 1080p draft-to-video step and the launch offer of $0.049/s and $0.197/s are not used.
-- Seedance 2.6 Flash is on BytePlus's price list but its API is not open yet, so it is not added.
+- HeyGen Video 1 takes no reference images in Umber. HeyGen bills those runs at a higher rate, and the estimate cannot tell a reference from a start frame. Clips are 16:9 or 9:16, because 1080p and 2K come in no other shape.
+- PixVerse V7 takes a start frame or references, not both.
+- Runway also has MiniMax H3 Highspeed and Lite, but publishes no price for them. They stay on a MiniMax key.
+- On OpenRouter, Seedance 2.5 stops at 1080p and Hailuo 3 comes at 2K only. FLUX.2 Klein 4B stops at 1K there, since its two hosts bill larger sizes differently.
 - Kling Image 4.0 needs an API key and is not available to the legacy key pair. Its long-image and series modes are not exposed.
 - Ideogram 4.6's very low quality tier is not exposed. Its prices for source images come from Ideogram's credit table, which matches its USD rates at one cent per credit.
 - Kling Image 3.0 accepts one direct image through the generation endpoint. Omni accepts ten through its separate endpoint. Kling 3.0 Omni video allows seven images total, including frames. Kling 4.0 and 4.0 Flash allow ten.
 - Ideogram 4.5 exposes the explicitly documented square 1K/2K presets. Editing can also follow the first image's ratio through the existing composer option, using the documented custom-size limits.
 - FLUX 3.1 Video takes a start frame or reference images, not both, and no end frame. Umber counts a start frame as a reference when estimating, so image-to-video shows the reference rate, up to $0.03 per second high. Its video and audio references and video editing are not exposed. Its launch discount of 50% off until December 23 and 25% off until January 6 is not applied.
 - FLUX 3.1 Image prices are the list rates. The launch discount of 50% off until December 17 and 25% off until December 31 is not applied. Its masks, layout boxes and custom sizes are not exposed.
-- Seedream Flash, Seedance Fast and Ideogram 4.5 show Cost varies until a suitable direct-provider price is verified. Estimates elsewhere use published list prices, without temporary discounts. Alibaba prices use the Singapore rate card.
+- GPT Image at auto quality shows Cost varies, because OpenAI picks the quality. Every other estimate uses a published list price, without temporary discounts. Alibaba prices use the Singapore rate card.
 - Where a launch date was not available, catalog ordering uses the date the model was first verified here. These dates are sorting metadata, not displayed release claims.
 
 Validation uses mocked provider HTTP responses and a local renderer preview. No paid provider generations were run. Account entitlement, regional availability and live output quality still depend on each provider.
