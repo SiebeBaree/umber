@@ -4,8 +4,10 @@ import { afterEach, beforeEach, expect, test } from 'vitest'
 
 import type { ComposerSource } from '../packages/ui/src/features/create/source'
 import { useComposer, type Composer } from '../packages/ui/src/features/create/use-composer'
+import type { Creation } from '../packages/ui/src/features/gallery/records'
 import { KeysProvider } from '../packages/ui/src/features/keys/keys-context'
 import type { KeyVault } from '../packages/ui/src/features/keys/vault'
+import { editSettingsOf } from '../packages/ui/src/features/viewer/source-of'
 import { referenceImage } from './model-request'
 
 /** What the composers on Create and in the viewer choose and remember, through the hook both use. */
@@ -21,6 +23,22 @@ const SOURCE: ComposerSource = {
     rootId: 'first',
     version: 3,
     settings: {},
+}
+
+const PICTURE: Creation = {
+    id: 'second',
+    kind: 'image',
+    prompt: 'a lighthouse',
+    providerId: 'google',
+    via: 'google',
+    modelId: 'nano-banana-3',
+    modelName: 'Nano Banana 3',
+    ratio: '1:1',
+    resolution: '1K',
+    quality: '',
+    createdAt: 1,
+    url: 'blob:second',
+    mediaType: 'image/png',
 }
 
 let root: Root
@@ -55,6 +73,10 @@ function composer(source?: ComposerSource) {
 
     return { Probe, now }
 }
+
+type Shown = ReturnType<typeof composer>
+
+const shape = ({ now }: Shown) => now().choices.settings.aspectRatio
 
 /** A vault that holds a key of each of these makers. */
 const vaultWith = (providers: readonly string[]): KeyVault => ({
@@ -95,4 +117,28 @@ test('a composer in the viewer and the one on Create share pins, recent models a
         expect(choices.lastPrompt).toBe('make it night')
     }
     expect(create.now().choices.model.id).toBe('nano-banana-2')
+})
+
+test('an edit follows the picture when the model does not list its shape', async () => {
+    const edit = (rest: Partial<Creation>) =>
+        composer({ ...SOURCE, settings: editSettingsOf({ ...PICTURE, ...rest }) })
+    const known = edit({ ratio: '21:9' })
+    const gone = edit({ modelId: 'a-model-that-is-gone', ratio: '1004:1000' })
+    const upscaled = edit({ modelId: 'recraft-crisp-upscale', ratio: '4:5' })
+    await show(
+        vaultWith(['google', 'xai']),
+        <>
+            <known.Probe />
+            <gone.Probe />
+            <upscaled.Probe />
+        </>,
+    )
+    expect(shape(known)).toBe('21:9')
+    expect(gone.now().choices.model.id).toBe('nano-banana-3')
+    expect(shape(gone)).toBe('first-image')
+    expect(shape(upscaled)).toBe('first-image')
+
+    // Grok stops at 16:9.
+    act(() => known.now().choices.update({ modelId: 'grok-imagine-image-2' }))
+    expect(shape(known)).toBe('first-image')
 })

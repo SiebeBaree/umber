@@ -113,6 +113,20 @@ function useMemory({ starredModelIds }: ComposerSettings, store: Store) {
 }
 
 /**
+ * Settings as this model takes them. Beside a source, a shape the model does not
+ * list is taken from the picture itself, because the model's own first shape,
+ * which is what Create falls back on, would crop it.
+ */
+function settled(settings: ModeSettings, model: Model, source: ComposerSource | undefined) {
+    const listed = model.aspectRatios.some((ratio) => ratio === settings.aspectRatio)
+
+    return reconcileToModel(
+        source === undefined || listed ? settings : { ...settings, aspectRatio: 'first-image' },
+        model,
+    )
+}
+
+/**
  * The composer's choices for one mode.
  *
  * Everything is reconciled against the selected model on the way out, so a
@@ -130,16 +144,19 @@ export function useComposerSettings(
     const base = modelFor(mode, chosen[mode].modelId, connectedProviders, fits)
     const offer = useMemo(() => bestOffer(base, connectedProviders), [base, connectedProviders])
     const { model } = offer
-    const settings = useMemo(() => reconcileToModel(chosen[mode], model), [chosen, mode, model])
+    const settings = useMemo(
+        () => settled(chosen[mode], model, source),
+        [chosen, mode, model, source],
+    )
 
     const update = useCallback(
         (patch: Partial<ModeSettings>) => {
             const next = { ...settings, ...patch }
             const wanted = modelFor(mode, next.modelId, connectedProviders, fits)
 
-            choose(mode, reconcileToModel(next, bestOffer(wanted, connectedProviders).model))
+            choose(mode, settled(next, bestOffer(wanted, connectedProviders).model, source))
         },
-        [choose, connectedProviders, fits, mode, settings],
+        [choose, connectedProviders, fits, mode, settings, source],
     )
 
     return {
