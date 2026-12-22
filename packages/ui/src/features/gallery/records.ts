@@ -60,14 +60,20 @@ export interface Creation extends Omit<CreationRecord, 'image' | 'kind' | 'via'>
     readonly mediaType: string
 }
 
-/** Mints an object URL over the file, which the caller owns from there. */
-export function toCreation({ image, kind = 'image', via, ...record }: CreationRecord): Creation {
+/**
+ * Mints an object URL over the file, which the caller owns from there, unless it
+ * already holds one.
+ */
+export function toCreation(
+    { image, kind = 'image', via, ...record }: CreationRecord,
+    url = URL.createObjectURL(image),
+): Creation {
     return {
         ...record,
         kind,
         // Before a model could have a second seller, its maker was the only one.
         via: via ?? record.providerId,
-        url: URL.createObjectURL(image),
+        url,
         mediaType: image.type,
     }
 }

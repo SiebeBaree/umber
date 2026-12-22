@@ -1,8 +1,10 @@
 import { useState } from 'react'
 
+import { useGallery } from './gallery-context'
 import { ImageDetailDialog } from './image-detail-dialog'
 import type { Creation } from './records'
-import { useGalleryEntries } from './use-gallery-entries'
+
+const NO_VERSIONS: readonly Creation[] = []
 
 /** The create-stage detail gets the same live version history as the gallery. */
 export function GenerationDetailDialog({
@@ -12,9 +14,9 @@ export function GenerationDetailDialog({
     readonly image: Creation
     readonly onClose: () => void
 }) {
-    const { entries } = useGalleryEntries()
+    const { creations } = useGallery()
     const [selectedId, select] = useState(image.id)
-    const versions = entries.flatMap((entry) => (entry.kind === 'creation' ? [entry.image] : []))
+    const versions = creations?.kept ?? NO_VERSIONS
     const selected = versions.find((version) => version.id === selectedId) ?? image
     return (
         <ImageDetailDialog

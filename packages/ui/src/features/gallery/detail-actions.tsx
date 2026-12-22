@@ -1,5 +1,5 @@
 import { Download, Trash2 } from 'lucide-react'
-import { useCallback, type MouseEvent } from 'react'
+import { useCallback } from 'react'
 
 import { Button } from '../../components/ui/button'
 import { mediaExtension } from '../../lib/media'
@@ -7,11 +7,8 @@ import type { DeleteRequest } from './gallery-tile'
 import type { Creation } from './records'
 
 /**
- * The two things one can do with a creation from here.
- *
- * Deleting does not close the panel: the request may still be waiting on a
- * confirmation, and this view is where that question belongs. Whoever owns the
- * deletion takes the view down with the picture once it actually goes.
+ * The two things one can do with a creation from here. Whoever owns the
+ * deletion takes the view down with the picture.
  */
 export function DetailActions({
     image,
@@ -20,12 +17,9 @@ export function DetailActions({
     readonly image: Creation
     readonly onDelete?: DeleteRequest | undefined
 }) {
-    const remove = useCallback(
-        (event: MouseEvent<HTMLButtonElement>) => {
-            onDelete?.([image.id], event.shiftKey)
-        },
-        [image.id, onDelete],
-    )
+    const remove = useCallback(() => {
+        onDelete?.([image.id])
+    }, [image.id, onDelete])
 
     return (
         <div className="mt-5 flex shrink-0 flex-wrap gap-2">

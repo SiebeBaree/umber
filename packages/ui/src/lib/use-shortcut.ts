@@ -77,7 +77,9 @@ export function useShortcut(shortcut: Shortcut, handler: () => void, enabled = t
         }
 
         const onKeyDown = (event: KeyboardEvent) => {
-            if (!matchesShortcut(event, shortcut)) {
+            // Whoever already answered this press keeps it: the Escape that closes
+            // a menu must not also clear what is behind the menu.
+            if (event.defaultPrevented || !matchesShortcut(event, shortcut)) {
                 return
             }
 

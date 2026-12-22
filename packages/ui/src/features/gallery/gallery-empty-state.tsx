@@ -28,7 +28,7 @@ const FANNED_FRAMES: readonly {
 ]
 
 /** The gallery before anything has been made: empty frames and one way out. */
-export function GalleryEmptyState() {
+function GalleryEmptyState() {
     return (
         <div className="flex flex-1 flex-col items-center justify-center px-6 pb-24 text-center">
             <div aria-hidden className="flex items-center -space-x-1.5">
@@ -42,9 +42,6 @@ export function GalleryEmptyState() {
             </div>
 
             <h2 className="mt-7 font-semibold">Nothing here yet</h2>
-            <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted">
-                Everything you generate lands here and stays on this device.
-            </p>
 
             <Button asChild className="mt-7">
                 <Link to="/">
@@ -53,5 +50,16 @@ export function GalleryEmptyState() {
                 </Link>
             </Button>
         </div>
+    )
+}
+
+/** What stands in for the wall when there is nothing to hang on it. */
+export function NothingToShow({ searching }: { readonly searching: boolean }) {
+    return searching ? (
+        <p className="flex flex-1 items-center justify-center pb-24 text-sm text-muted">
+            Nothing found
+        </p>
+    ) : (
+        <GalleryEmptyState />
     )
 }

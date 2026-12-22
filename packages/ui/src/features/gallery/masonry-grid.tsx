@@ -1,9 +1,10 @@
 import { motion, useReducedMotion, type Transition } from 'motion/react'
-import { useEffect, useMemo, useState } from 'react'
+import { memo, useEffect, useMemo, useState } from 'react'
 
 import { RenderingTile } from '../generate/rendering-tile'
-import { GalleryTile, type DeleteRequest, type SelectRequest } from './gallery-tile'
+import { GalleryTile } from './gallery-tile'
 import { splitIntoColumns } from './masonry'
+import type { TileActions } from './tile-controls'
 import { useColumnCount } from './use-column-count'
 import type { GalleryEntry } from './use-gallery-entries'
 
@@ -33,19 +34,15 @@ interface StaggeredTileProps {
     /** Ids whose entrance has already played during this visit. */
     readonly seenIds: Set<string>
     readonly reducedMotion: boolean
-    readonly onDelete: DeleteRequest
-    readonly onOpen: (id: string) => void
-    readonly onSelect: SelectRequest
+    readonly actions: TileActions
     readonly selectedIds: ReadonlySet<string>
     readonly selectionActive: boolean
 }
 
 function StaggeredTile({
+    actions,
     entry,
     index,
-    onDelete,
-    onOpen,
-    onSelect,
     reducedMotion,
     seenIds,
     selectedIds,
@@ -75,10 +72,8 @@ function StaggeredTile({
         <motion.div animate={SETTLED} initial={initial} transition={transition}>
             {entry.kind === 'creation' ? (
                 <GalleryTile
+                    actions={actions}
                     image={entry.image}
-                    onDelete={onDelete}
-                    onOpen={onOpen}
-                    onSelect={onSelect}
                     selected={selectedIds.has(entry.id)}
                     selectionActive={selectionActive}
                 />
@@ -91,22 +86,19 @@ function StaggeredTile({
 
 export interface MasonryProps {
     readonly entries: readonly GalleryEntry[]
-    readonly onDelete: DeleteRequest
-    readonly onOpen: (id: string) => void
-    readonly onSelect: SelectRequest
+    readonly actions: TileActions
     readonly selectedIds: ReadonlySet<string>
     readonly selectionActive: boolean
 }
 
 /**
  * The wall itself. Columns are plain flex children; the masonry lives in how
- * items are dealt into them, not in CSS.
+ * items are dealt into them, not in CSS. Memoised, so typing in the search field
+ * leaves the pictures alone until the ones on show change.
  */
-export function Masonry({
+export const Masonry = memo(function Masonry({
+    actions,
     entries,
-    onDelete,
-    onOpen,
-    onSelect,
     selectedIds,
     selectionActive,
 }: MasonryProps) {
@@ -132,12 +124,10 @@ export function Masonry({
                 <div className="flex min-w-0 flex-1 flex-col gap-3" key={column.key}>
                     {column.items.map(({ index, item }) => (
                         <StaggeredTile
+                            actions={actions}
                             entry={item}
                             index={index}
                             key={item.id}
-                            onDelete={onDelete}
-                            onOpen={onOpen}
-                            onSelect={onSelect}
                             reducedMotion={reducedMotion}
                             seenIds={seenIds}
                             selectedIds={selectedIds}
@@ -148,4 +138,4 @@ export function Masonry({
             ))}
         </div>
     )
-}
+})
