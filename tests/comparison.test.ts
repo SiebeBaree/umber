@@ -126,3 +126,21 @@ test('a clip starts from the picture as its first frame', async () => {
     expect(run?.firstFrame).toBe(SOURCE.file)
     expect(run?.references).toEqual([])
 })
+
+test('a clip on a model without frames takes the picture as its first reference', async () => {
+    const muse = findModel('video', 'muse-video-2')
+
+    if (muse === undefined) {
+        throw new Error('Test fixture missing Muse Video 2')
+    }
+
+    const [run] = await runsFor([bestOffer(muse, new Set())], {
+        prompt: 'the light turns',
+        settings: defaultModeSettings('video'),
+        assets: [],
+        source: SOURCE,
+    })
+
+    expect(run?.firstFrame).toBeUndefined()
+    expect(run?.references).toEqual([SOURCE.file])
+})

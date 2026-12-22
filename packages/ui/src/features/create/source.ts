@@ -1,6 +1,5 @@
 import {
     assetCapabilitiesOf,
-    isImageModel,
     type AssetCapabilities,
     type GenerationMode,
     type Model,
@@ -30,12 +29,14 @@ export interface AssetRoom extends AssetCapabilities {
     readonly startTaken?: boolean
 }
 
-/** Whether a model can work from a picture at all. Every video model takes a first frame. */
+/** Whether a model can work from a picture at all, as its first frame or as a reference. */
 export function takesPicture(model: Model): boolean {
-    return !isImageModel(model) || model.references.max > 0
+    const { frames, maxReferences } = assetCapabilitiesOf(model)
+
+    return frames || maxReferences > 0
 }
 
-/** A source is the first reference of a picture, or the first frame of a clip. */
+/** A source is the first frame of a clip, or the first reference where a model has no frames. */
 export function roomFor(model: Model, source: ComposerSource | undefined): AssetRoom {
     const all = assetCapabilitiesOf(model)
 

@@ -1,6 +1,12 @@
 import type { RunFiles, StartInput } from '../generate/job'
 import { fitAssets, type AssetSlot, type ComposerAsset } from './asset-fit'
-import { isImageModel, type ImageModel, type Model, type Offer } from './catalog'
+import {
+    assetCapabilitiesOf,
+    isImageModel,
+    type ImageModel,
+    type Model,
+    type Offer,
+} from './catalog'
 import { firstImageRatio, imageRatio } from './first-image-ratio'
 import { nearestShape } from './settings/nearest-shape'
 import type { ModeSettings } from './settings/schema'
@@ -21,13 +27,13 @@ function filesFor(model: Model, { assets, source }: Ask): RunFiles {
         kept.filter((asset) => asset.slot === slot).map((asset) => asset.file)
     const references = inSlot('reference')
 
-    return isImageModel(model)
-        ? { references: source === undefined ? references : [source.file, ...references] }
-        : {
+    return assetCapabilitiesOf(model).frames
+        ? {
               references,
               firstFrame: source?.file ?? inSlot('start')[0],
               lastFrame: inSlot('end')[0],
           }
+        : { references: source === undefined ? references : [source.file, ...references] }
 }
 
 function inputFor(offer: Offer, ask: Ask, settings: ModeSettings): StartInput {
