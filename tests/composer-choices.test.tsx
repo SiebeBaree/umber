@@ -142,3 +142,25 @@ test('an edit follows the picture when the model does not list its shape', async
     act(() => known.now().choices.update({ modelId: 'grok-imagine-image-2' }))
     expect(shape(known)).toBe('first-image')
 })
+
+test('taking the selected model out of a comparison never selects one nobody chose', async () => {
+    const create = composer()
+    await show(vaultWith(['google']), <create.Probe />)
+    const toggle = (id: string) => act(() => create.now().comparison.toggle(id))
+    const compared = () => create.now().offers.map(({ offer }) => offer.model.id)
+
+    // MAI-Image-2.7 needs another key, which is only asked for on send.
+    toggle('mai-image-2-7')
+    toggle('nano-banana-pro')
+    expect(compared()).toEqual(['nano-banana-3', 'mai-image-2-7', 'nano-banana-pro'])
+
+    toggle('nano-banana-3')
+    expect(compared()).toEqual(['nano-banana-pro', 'mai-image-2-7'])
+
+    // The last one that runs stays, like the last one of all.
+    toggle('nano-banana-pro')
+    expect(compared()).toEqual(['nano-banana-pro', 'mai-image-2-7'])
+
+    toggle('mai-image-2-7')
+    expect(compared()).toEqual(['nano-banana-pro'])
+})
