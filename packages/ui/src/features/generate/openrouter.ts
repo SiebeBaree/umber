@@ -189,11 +189,13 @@ export async function generateOpenRouterVideo(request: EngineRequest): Promise<B
     }
 
     // A finished clip can still take a few seconds to become downloadable, so
-    // this waits the way the job does.
+    // this waits the way the job does. Until then the address answers 404 or 409,
+    // and once the clip is deleted 410.
     const clip = await awaitJob({
         ...watch,
         url,
         minutes: 2,
+        mayComeLater: true,
         read: async (response) => {
             if (!response.ok) {
                 throw await openRouterError(response)

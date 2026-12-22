@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { runGeneration } from '../packages/ui/src/features/generate/engine'
 import { verifyOpenRouterKey } from '../packages/ui/src/features/generate/openrouter-api'
@@ -15,6 +15,10 @@ const DATA_URL = /^data:image\/png;base64,/u
 
 beforeEach(() => {
     vi.mocked(httpFetch).mockReset()
+})
+
+afterEach(() => {
+    vi.useRealTimers()
 })
 
 function image(cost: number | null = null): Response {
@@ -157,6 +161,24 @@ test('a video is submitted once, followed on its own region and charged when it 
             { headers: { Authorization: 'Bearer test-key' } },
         ])
     }
+})
+
+test('a finished clip that is not stored yet is asked for again, and one that is gone is not', async () => {
+    vi.useFakeTimers()
+    const finished = () => Response.json({ status: 'completed', unsigned_urls: [CLIP_URL] })
+    const request = through('seedance-2-6', 'bytedance/seedance-2.6', { ticket: POLLING_URL })
+    vi.mocked(httpFetch)
+        .mockResolvedValueOnce(finished())
+        .mockResolvedValueOnce(Response.json({}, { status: 404 }))
+        .mockResolvedValueOnce(new Response('clip'))
+    const run = expect(runGeneration(request)).resolves.toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(10_000)
+    await run
+
+    vi.mocked(httpFetch)
+        .mockResolvedValueOnce(finished())
+        .mockResolvedValueOnce(Response.json({}, { status: 410 }))
+    await expect(runGeneration(request)).rejects.toThrow('no longer has this one')
 })
 
 test('a blocked clip reads as refused content', async () => {

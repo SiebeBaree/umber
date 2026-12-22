@@ -30,6 +30,8 @@ interface JobWatch<T> {
     readonly headers: JobHeaders | (() => Promise<JobHeaders>)
     readonly intervalMs: number
     readonly minutes: number
+    /** Set where a 404 says that the thing is not there yet. Elsewhere it is gone for good. */
+    readonly mayComeLater?: boolean
     /** Reads one answer. Null means the job is still going, a failed job throws. */
     readonly read: (response: Response) => Promise<T | null>
 }
@@ -52,13 +54,17 @@ export async function awaitJob<T>(job: JobWatch<T>): Promise<T> {
         const headers = typeof job.headers === 'function' ? await job.headers() : job.headers
         const response = await httpFetch(job.url, { headers }).catch(() => null)
 
+        const missing = response?.status === 404
+
         // Makers keep a finished file for a day or so, and then the job is gone.
-        if (response?.status === 404 || response?.status === 410) {
+        if (response?.status === 410 || (missing && job.mayComeLater !== true)) {
             throw new GenerationError(`${job.provider} no longer has this one.`)
         }
 
         const result =
-            response === null || isPassing(response.status) ? null : await job.read(response)
+            response === null || missing || isPassing(response.status)
+                ? null
+                : await job.read(response)
 
         if (result !== null) {
             return result
