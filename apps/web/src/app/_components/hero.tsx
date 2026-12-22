@@ -4,7 +4,7 @@ import Image, { type StaticImageData } from 'next/image'
 import { useEffect, useRef } from 'react'
 
 import { DownloadButton, GitHubButton } from './buttons'
-import { Headline } from './headline'
+import { MakeLine } from './make-line'
 import { Manifesto } from './manifesto'
 import { media } from './media'
 import { clamp01, setOpacity, setStyle, watch } from './scroll'
@@ -104,7 +104,16 @@ function cardStyle(card: (typeof PLACED)[number], fly: number, mx: number, my: n
     }
 }
 
-export function Hero({ releaseLine }: { releaseLine: React.ReactNode }) {
+/** `session` is the agent's terminal and `price` the line on what it costs, both from the server. */
+export function Hero({
+    price,
+    releaseLine,
+    session,
+}: {
+    price: string
+    releaseLine: React.ReactNode
+    session: React.ReactNode
+}) {
     const sectionRef = useRef<HTMLElement>(null)
     const finaleRef = useRef<HTMLDivElement>(null)
     const horizonRef = useRef<HTMLDivElement>(null)
@@ -306,13 +315,14 @@ export function Hero({ releaseLine }: { releaseLine: React.ReactNode }) {
                     className="absolute inset-0 z-[20000] flex flex-col items-center justify-center px-6 pb-[8svh] text-center will-change-[transform,opacity]"
                     ref={copyRef}
                 >
-                    <Headline />
-                    <p className="mt-6 max-w-lg text-pretty text-dim sm:text-lg">
-                        Umber is a free, open source desktop app for AI image and video generation.
-                        Add your own API keys and pay each lab only for what you make. No
-                        subscription.
-                    </p>
-                    <div className="mt-8 flex items-center gap-3">
+                    <h1 className="display w-full text-[clamp(1.9rem,6.2vw+0.4rem,7.25rem)]">
+                        <span className="block">Images and video for</span>{' '}
+                        <span className="block text-accent">Claude Code and Codex</span>
+                    </h1>
+                    <MakeLine className="mt-5 text-[clamp(1.1rem,1vw+0.75rem,1.6rem)] font-medium tracking-[-0.015em] sm:mt-6" />
+                    <div className="mt-7 w-full max-w-lg sm:mt-9">{session}</div>
+                    <p className="mt-4 text-sm text-dim">{price}</p>
+                    <div className="mt-7 flex items-center gap-3">
                         <DownloadButton size="lg" />
                         <GitHubButton size="lg" />
                     </div>

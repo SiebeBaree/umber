@@ -67,7 +67,8 @@ function timecode(seconds: number) {
         .join(':')
 }
 
-export function Reel() {
+/** `intro` is the line under the title, from the server, where the prices are. */
+export function Reel({ intro }: { intro: string }) {
     const sectionRef = useRef<HTMLElement>(null)
     const trackRef = useRef<HTMLDivElement>(null)
     const playheadRef = useRef<HTMLDivElement>(null)
@@ -113,9 +114,9 @@ export function Reel() {
                     <div className="w-(--lead) shrink-0 px-5 sm:px-8 lg:pr-[6vw]">
                         <h2 className="display text-[clamp(3.6rem,7.6vw,8.25rem)]">Video</h2>
                         <p className="mt-4 max-w-sm text-pretty text-dim max-lg:text-sm lg:mt-8 lg:text-lg">
-                            Veo, Sora, Kling and Seedance, in the same composer as your images. A 4
-                            second Sora 2 clip costs $0.40.
+                            {intro}
                         </p>
+                        <p className="mt-3 text-[13px] text-dim">These clips are stock footage.</p>
                     </div>
 
                     {SHOTS.map((shot) => (

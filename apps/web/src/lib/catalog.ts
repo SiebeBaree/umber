@@ -28,13 +28,16 @@ export const LABS = {
 
 export type LabId = MakerId
 
-export const LAB_IDS = Object.keys(LABS) as LabId[]
-
 export const MODELS = [...IMAGE_MODELS, ...VIDEO_MODELS].map((model) => ({
     name: model.name,
     lab: model.provider,
     kind: model.kind,
 }))
+
+/** The labs with a model in the app, in the order the page lists them. */
+export const LAB_IDS = (Object.keys(LABS) as LabId[]).filter((lab) =>
+    MODELS.some((model) => model.lab === lab),
+)
 
 export type ModelName = string
 

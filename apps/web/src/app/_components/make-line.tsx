@@ -3,16 +3,14 @@
 import { type GenerationMode, MODELS_BY_MODE, type Model } from '@umber/ui/catalog'
 import { Fragment, type ReactNode, useEffect, useEffectEvent, useRef, useState } from 'react'
 
-import { listOf } from '../../lib/site'
 import { ProviderMark } from './provider-mark'
 
 /*
- * "Make an image with Nano Banana 3." Every few seconds the headline
+ * "Or make an image yourself with Nano Banana 3." Every few seconds the line
  * picks another model at random, sometimes a video one, and the words that
  * change pop out and spring back in (see the `word` utility). It only picks
- * each lab's newest models, and only those whose name fits on one line at
- * the current width, so the headline never wraps and never moves the page
- * below it.
+ * each lab's newest models, and only those whose name fits at the current
+ * width, so the line never wraps on its own and never moves the page below it.
  */
 
 const NOUN: Readonly<Record<GenerationMode, string>> = {
@@ -46,16 +44,11 @@ const FIRST: Line = {
     model: POOL.image.find((m) => m.id === 'nano-banana-3') ?? POOL.image[0],
 }
 
-const MODEL_COUNT = MODELS_BY_MODE.image.length + MODELS_BY_MODE.video.length
-
-// What screen readers and search engines get instead of the moving words.
-const SPOKEN = `Make an image or a video with any of ${MODEL_COUNT} AI models, including ${listOf(['Nano Banana', 'GPT Image', 'Veo', 'Kling'])}.`
-
 type Line = { readonly mode: GenerationMode; readonly model: Model }
 
 /*
- * Runs as each noun mounts: its box eases to the new noun's width, so "Make"
- * and "with" glide instead of jumping. Kept in em, so it holds when the font
+ * Runs as each noun mounts: its box eases to the new noun's width, so "Or make"
+ * and "yourself" glide instead of jumping. Kept in em, so it holds when the font
  * scales.
  */
 function fitNoun(text: HTMLSpanElement | null) {
@@ -69,8 +62,8 @@ function fitNoun(text: HTMLSpanElement | null) {
     document.fonts.ready.then(fit)
 }
 
-export function Headline() {
-    const lineRef = useRef<HTMLSpanElement>(null)
+export function MakeLine({ className = '' }: { className?: string }) {
+    const lineRef = useRef<HTMLParagraphElement>(null)
     const probeRef = useRef<HTMLSpanElement>(null)
     const probeTextRef = useRef<HTMLSpanElement>(null)
     const [shown, setShown] = useState(FIRST)
@@ -78,7 +71,7 @@ export function Headline() {
     // Off until the first swap, so nothing animates on page load.
     const [lively, setLively] = useState(false)
 
-    // Whether `model`'s line fits the headline's width without wrapping.
+    // Whether the line with `model` in it fits without wrapping.
     const fits = (model: Model) => {
         if (!probeRef.current || !probeTextRef.current || !lineRef.current) {
             return false
@@ -127,30 +120,31 @@ export function Headline() {
     }, [leaving])
 
     return (
-        <h1 className="display w-full text-[clamp(2rem,6.4vw+0.7rem,8rem)]">
-            <span className="sr-only">{SPOKEN}</span>
-            <span aria-hidden="true" className="block">
-                <span className="block whitespace-nowrap">
-                    Make{' '}
+        <p className={`relative w-full whitespace-nowrap ${className}`} ref={lineRef}>
+            <span className="sr-only">Or make images and video yourself, with any model.</span>
+            <span aria-hidden="true">
+                <span className="max-sm:block">
+                    Or make{' '}
                     <span
-                        className="inline-block whitespace-nowrap text-left text-accent transition-[width] duration-700 ease-(--spring)"
+                        className="inline-block whitespace-nowrap text-left transition-[width] duration-700 ease-(--spring)"
                         data-leaving={leaving && leaving.mode !== shown.mode ? '' : undefined}
                     >
                         <span className="inline-block" key={shown.mode} ref={fitNoun}>
                             <Words enter={lively} text={NOUN[shown.mode]} />
                         </span>
                     </span>{' '}
-                    with
-                </span>
-                <span className="relative block whitespace-nowrap text-accent" ref={lineRef}>
+                    yourself
+                </span>{' '}
+                <span className="max-sm:block">
+                    with{' '}
                     <span
-                        className="inline-flex items-center gap-[0.2em]"
+                        className="inline-flex items-center gap-[0.3em] text-accent-strong"
                         data-leaving={leaving ? '' : undefined}
                         key={shown.model.id}
                     >
                         <Pop enter={lively} i={1}>
                             <ProviderMark
-                                className="size-[0.78em] translate-y-[0.06em]"
+                                className="size-[0.9em] translate-y-[0.1em]"
                                 provider={shown.model.provider}
                             />
                         </Pop>
@@ -158,17 +152,17 @@ export function Headline() {
                             <Words enter={lively} from={2} text={`${shown.model.name}.`} />
                         </span>
                     </span>
-                    {/* Measures candidate models; see `fits`. */}
-                    <span
-                        className="invisible absolute top-0 left-0 inline-flex gap-[0.2em]"
-                        ref={probeRef}
-                    >
-                        <span className="size-[0.78em]" />
-                        <span ref={probeTextRef} />
-                    </span>
                 </span>
             </span>
-        </h1>
+            {/* Measures candidate models; see `fits`. */}
+            <span aria-hidden="true" className="invisible absolute top-0 left-0" ref={probeRef}>
+                <span className="max-sm:block">Or make an image yourself </span>
+                <span className="max-sm:block">
+                    with <span className="inline-block w-[1.2em]" />
+                    <span ref={probeTextRef} />
+                </span>
+            </span>
+        </p>
     )
 }
 

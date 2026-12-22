@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from 'next'
 import { Bricolage_Grotesque } from 'next/font/google'
 
 import { GITHUB_URL, SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from '../lib/site'
+import { Backdrop } from './_components/backdrop'
+import { Nav } from './_components/nav'
 
 import './globals.css'
 
@@ -20,18 +22,15 @@ export const metadata: Metadata = {
     description: SITE_DESCRIPTION,
     applicationName: SITE_NAME,
     keywords: [
-        'AI image generator',
-        'AI video generator',
-        'open source AI image generator',
-        'free AI image generator',
+        'AI images in Claude Code',
+        'image generation MCP server',
+        'Codex image generation',
         'AI image generator with your own API key',
+        'AI video generator with your own API key',
         'bring your own API key',
-        'text to image',
-        'text to video',
+        'open source AI image generator',
         'AI studio desktop app',
         'no subscription AI',
-        'AI headshot generator',
-        'AI dating profile photos',
     ],
     authors: [{ name: 'Siebe Baree', url: GITHUB_URL }],
     creator: 'Siebe Baree',
@@ -84,7 +83,11 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
                     dangerouslySetInnerHTML={{ __html: REVEAL_ON_LOAD }}
                 />
             </head>
-            <body className="min-h-full flex flex-col">{children}</body>
+            <body className="min-h-full flex flex-col">
+                <Backdrop />
+                <Nav />
+                {children}
+            </body>
         </html>
     )
 }
