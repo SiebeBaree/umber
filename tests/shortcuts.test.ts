@@ -44,6 +44,10 @@ test('⌘⇧M matches the uppercase key shift produces', () => {
     )
 })
 
+test('/ answers on a keyboard that types it with Shift', () => {
+    expect(matchesShortcut(press({ key: '/', shiftKey: true }), FOCUS_PROMPT)).toBe(true)
+})
+
 test('a held key repeats nothing', () => {
     expect(matchesShortcut(press({ key: '2', metaKey: true, repeat: true }), GO_TO_GALLERY)).toBe(
         false,
