@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react'
+import { Check, ChevronRight } from 'lucide-react'
 import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui'
 import type { ComponentProps } from 'react'
 
@@ -92,6 +92,46 @@ export function DropdownMenuItem({
             )}
             {...rest}
         />
+    )
+}
+
+export const DropdownMenuSub = DropdownMenuPrimitive.Sub
+
+/** An item that opens a menu of its own beside it. */
+export function DropdownMenuSubTrigger({
+    children,
+    className,
+    ...rest
+}: ComponentProps<typeof DropdownMenuPrimitive.SubTrigger>) {
+    return (
+        <DropdownMenuPrimitive.SubTrigger
+            className={cn(
+                ITEM_CLASSES,
+                'justify-between data-[state=open]:bg-[var(--umber-hover-tint)]',
+                className,
+            )}
+            {...rest}
+        >
+            {children}
+            <ChevronRight aria-hidden className="size-4 text-muted" />
+        </DropdownMenuPrimitive.SubTrigger>
+    )
+}
+
+export function DropdownMenuSubContent({
+    className,
+    collisionPadding = 12,
+    ...rest
+}: ComponentProps<typeof DropdownMenuPrimitive.SubContent>) {
+    return (
+        <DropdownMenuPrimitive.Portal>
+            <DropdownMenuPrimitive.SubContent
+                className={cn(CONTENT_CLASSES, className)}
+                collisionPadding={collisionPadding}
+                onEscapeKeyDown={keepFromShortcuts}
+                {...rest}
+            />
+        </DropdownMenuPrimitive.Portal>
     )
 }
 
