@@ -1,4 +1,4 @@
-import { fluxTwoFlexPrice, seedreamFiveProPrice } from './price-rules'
+import { fluxTwoFlexPrice, grokImageTwoPrice, seedreamFiveProPrice } from './price-rules'
 import type { AspectRatio, ImageModel, VideoModel } from './types'
 
 /**
@@ -87,7 +87,11 @@ export const OPENROUTER_LISTINGS: Readonly<Record<string, Listing>> = {
     'recraft-v3': { id: 'recraft/recraft-v3' },
     'minimax-h3-image': { id: 'minimax/minimax-h3-image' },
     'minimax-h3-image-highspeed': { id: 'minimax/minimax-h3-image-highspeed' },
-    'grok-imagine-image-2': { id: 'x-ai/grok-imagine-image-2.0' },
+    'grok-imagine-image-2': {
+        id: 'x-ai/grok-imagine-image-2.0',
+        // OpenRouter gets one request per image, so each one pays for the source images.
+        image: { pricePerImage: (context) => grokImageTwoPrice({ ...context, outputs: 1 }) },
+    },
     'muse-image-2': { id: 'meta/muse-image-2' },
     'mai-image-2-7': { id: 'microsoft/mai-image-2.7' },
     'mai-image-2-7-flash': { id: 'microsoft/mai-image-2.7-flash' },

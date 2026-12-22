@@ -1,5 +1,5 @@
 import { httpFetch } from '../../lib/http'
-import { GenerationError, offlineError, unexpectedError } from './errors'
+import { GenerationError, nothingToFollowError, offlineError, unexpectedError } from './errors'
 import type { EngineRequest } from './request'
 import { seedreamSize } from './seedream-sizes'
 import {
@@ -112,7 +112,7 @@ async function generateOneImage(request: EngineRequest): Promise<Blob> {
 }
 
 export function generateBytedanceImages(request: EngineRequest): Promise<Blob[]> {
-    return fanOut(request, () => generateOneImage(request))
+    return fanOut(request, generateOneImage)
 }
 
 const REFERENCE_CAPS: Readonly<Record<string, number>> = {
@@ -228,7 +228,7 @@ async function createSeedanceTask(request: EngineRequest): Promise<string> {
     const task = (await readJson(created)) as SeedanceTask | null
 
     if (typeof task?.id !== 'string' || task.id === '') {
-        throw new GenerationError('ByteDance accepted the run but returned no task to follow.')
+        throw nothingToFollowError('ByteDance')
     }
 
     return task.id

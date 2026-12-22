@@ -27,7 +27,6 @@ vi.mock('../packages/ui/src/features/generate/engine', () => ({ runGeneration: v
 
 const effects = {
     accepted: vi.fn(),
-    adopt: vi.fn(),
     settle: vi.fn(),
     fail: vi.fn(),
     onPersisted: vi.fn(),
@@ -227,6 +226,26 @@ test('the images of one comparison are filed under its id', async () => {
     expect(await gallery.listCreations()).toMatchObject([{ compareId: 'four-models' }])
 })
 
+test('references that are billed once per run add up to the price that was shown', async () => {
+    const shared = {
+        ...request,
+        model: 'kling-image-4',
+        count: 4,
+        references: Array.from({ length: 10 }, () => frame),
+    }
+    const { estimatedTotalCost: shown } = await call('estimate', shared)
+    expect(shown).toBeCloseTo(4 * 0.063 + 10 * 0.003)
+    vi.mocked(runGeneration).mockResolvedValueOnce(
+        ['one', 'two', 'three', 'four'].map((name) => testMedia(name)),
+    )
+    const { estimatedTotalCost: counted } = await call('generate', shared)
+    expect(counted).toBeCloseTo(shown ?? 0)
+    const usage = await gallery.listUsage()
+    expect(usage.reduce((sum, { estimatedCost }) => sum + (estimatedCost ?? 0), 0)).toBeCloseTo(
+        shown ?? 0,
+    )
+})
+
 test('what the provider says it charged is passed on, and so is that it may have charged', async () => {
     vi.mocked(runGeneration).mockImplementationOnce(({ onCharged }) => {
         onCharged?.(0.12)
@@ -241,6 +260,21 @@ test('what the provider says it charged is passed on, and so is that it may have
     expect(
         await serveMcp({ id: 'job', action: 'generate', input: videoRequest }, keys, generation),
     ).toMatchObject({ ok: false, message: expect.any(String), charged: 'maybe' })
+})
+
+// The maker names a price for the image that landed, or names none at all.
+test.each([0.5, null])('a failed image that may be billed counts too (%s)', async (said) => {
+    const { estimatedCost } = await call('estimate', request)
+    const each = estimatedCost ?? 0
+    vi.mocked(runGeneration).mockImplementationOnce(({ onAttemptFailed, onCharged }) => {
+        if (said !== null) onCharged?.(said)
+        onAttemptFailed?.('Umber could not reach the maker.', 'maybe')
+        return Promise.resolve([testMedia('one')])
+    })
+    expect(await call('generate', request)).toMatchObject({
+        chargedCost: null,
+        estimatedTotalCost: expect.closeTo((said ?? each) + each),
+    })
 })
 
 test('a model without a connected provider is refused with the way to fix it', async () => {

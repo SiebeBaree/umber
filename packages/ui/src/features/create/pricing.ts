@@ -75,6 +75,17 @@ export function estimateCost(model: Model, settings: ModeSettings, references = 
 }
 
 /**
+ * What one output of a run costs. Shared out from the whole run, because some
+ * makers bill the references once however many images come back: priced as a run
+ * of its own, each image would pay for them again.
+ */
+export function estimateEach(model: Model, settings: ModeSettings, references = 0): number | null {
+    const total = estimateCost(model, settings, references)
+
+    return total === null || !isImageModel(model) ? total : total / settings.outputCount
+}
+
+/**
  * Cents, with a `~` whenever the rounding actually hides something.
  *
  * Three images at $0.476 is shown as `~$1.43` while one at $0.14 is shown as a

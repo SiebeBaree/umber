@@ -123,14 +123,17 @@ async function generate(
     const cost = costOf(input)
     const result = await generation.start(input)
     if ('error' in result) throw new AgentError(result.error, result.charged)
-    const { outcome, records } = result
+    const { maybeCharged, outcome, records } = result
     const charges = records.flatMap((record) => record.cost ?? [])
+    const charged = charges.length === 0 ? null : charges.reduce((sum, usd) => sum + usd, 0)
+    const each = cost.estimatedCost
+    const landed = charged ?? (each === null ? null : each * records.length)
     return {
         ...cost,
-        chargedCost: charges.length === 0 ? null : charges.reduce((sum, usd) => sum + usd, 0),
-        // Fewer outputs than requested may land, and only those count as spend.
-        estimatedTotalCost:
-            cost.estimatedCost === null ? null : cost.estimatedCost * records.length,
+        // Next to an image that may still be billed, the price of the others is not the bill.
+        chargedCost: maybeCharged === 0 ? charged : null,
+        // Fewer outputs than requested may land. The rest counts only where it may be billed.
+        estimatedTotalCost: landed === null ? null : landed + (each ?? 0) * maybeCharged,
         details: {
             modelId: outcome.modelId,
             modelName: outcome.modelName,

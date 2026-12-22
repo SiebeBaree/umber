@@ -57,7 +57,6 @@ function launch(
     return launchRun(input, () => Promise.resolve(key), {
         wanted: () => wanted,
         accepted: vi.fn(),
-        adopt: vi.fn(),
         settle: vi.fn(),
         fail: vi.fn(),
         onPersisted: vi.fn(),

@@ -95,7 +95,7 @@ async function generateOneImage(request: EngineRequest): Promise<Blob> {
 }
 
 export function generateRunwayImages(request: EngineRequest): Promise<Blob[]> {
-    return fanOut(request, () => generateOneImage(request))
+    return fanOut(request, generateOneImage)
 }
 
 async function genVideoBody(request: EngineRequest): Promise<RunwayBody> {

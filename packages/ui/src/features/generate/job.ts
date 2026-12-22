@@ -1,5 +1,5 @@
 import { isImageModel, type AspectRatio, type Offer } from '../create/catalog'
-import { estimateCost } from '../create/pricing'
+import { estimateEach } from '../create/pricing'
 import type { ModeSettings } from '../create/settings/schema'
 import type { Creation } from '../gallery/records'
 
@@ -22,7 +22,7 @@ interface JobBase {
     readonly version?: number | undefined
     /** Shared by the runs of one comparison: one prompt sent to several models. */
     readonly compareId?: string | undefined
-    /** Estimate captured at generation time, in USD. Null means unknown. */
+    /** Estimate per output, captured at generation time, in USD. Null means unknown. */
     readonly estimatedCost?: number | null | undefined
 
     readonly id: string
@@ -107,9 +107,9 @@ export function newJob(input: StartInput): RunningJob {
         rootId: input.rootId,
         version: input.version,
         compareId: input.compareId,
-        estimatedCost: estimateCost(
+        estimatedCost: estimateEach(
             input.model,
-            { ...input.settings, outputCount: 1 },
+            input.settings,
             input.references.length + (input.firstFrame === undefined ? 0 : 1),
         ),
         kind: input.model.kind,

@@ -2,7 +2,7 @@ import { saveCreations, saveFailure } from '../gallery/creations-db'
 import { toCreation, type CreationRecord } from '../gallery/records'
 import { runGeneration, type EngineRequest } from './engine'
 import { AccessError, GenerationError, LostTouchError, messageOf } from './errors'
-import type { FinishedJob, GenerationJob, RunFiles, RunningJob } from './job'
+import type { FinishedJob, RunFiles, RunningJob } from './job'
 import { removePendingRun, savePendingRun } from './pending-runs'
 
 /**
@@ -23,6 +23,8 @@ interface RunResult {
      * least one did. Empty for a run that delivered everything.
      */
     readonly failures: readonly string[]
+    /** How many of those the provider may bill for without having named a price. */
+    readonly maybeCharged: number
 }
 
 export interface RunInput {
@@ -154,17 +156,17 @@ async function performRun(
         throw new AccessError('No key is connected for this provider. Add one in Settings.')
     }
 
-    // Runs that make several images at once make them with several independent
-    // calls, and one of those failing is not the run failing. The ones that
-    // landed are still wanted; what the rest hit is collected here and told
-    // separately.
+    // One image of several failing is not the run failing. The ones that landed
+    // are still wanted; what the rest hit is collected here and told separately.
     const failures: string[] = []
+    let maybeCharged = 0
     let charged: number | null = null
 
     const blobs = await runGeneration({
         ...toRequest(input, credentials),
-        onAttemptFailed: (message) => {
+        onAttemptFailed: (message, mayBill) => {
             failures.push(message)
+            maybeCharged += mayBill === 'maybe' ? 1 : 0
         },
         onCharged: (usd) => {
             charged = (charged ?? 0) + usd
@@ -184,16 +186,14 @@ async function performRun(
         failures.push(`${job.modelName} sent back fewer images than you asked for.`)
     }
 
-    return { ...(await land(job, blobs, charged, wanted)), failures }
+    return { ...(await land(job, blobs, charged, wanted)), failures, maybeCharged }
 }
 
 interface RunEffects {
     /** The provider took the job and its ticket is stored, so a restart can pick it up. */
     readonly accepted: (ticket: string) => void
-    /** Hands the run's object URLs to the store, which owns them from there. */
-    readonly adopt: (jobId: string, urls: readonly string[]) => void
-    /** The run landed. `failures` names whatever it was asked for and missed. */
-    readonly settle: (outcome: GenerationJob, failures: readonly string[]) => void
+    /** The run landed. Its object URLs belong to the store from here. */
+    readonly settle: (result: RunResult) => void
     /** The run made nothing at all, for this reason. */
     readonly fail: (reason: string) => void
     /** The results are in the gallery, exactly as given here. */
@@ -271,19 +271,19 @@ export async function launchRun(
                 }
             },
         })
-        const { failures, outcome, persisted, records } = result
+        const { persisted, records } = result
 
         if (persisted) {
             effects.onPersisted(records)
         }
 
-        // Last, so a crash in between finds the clip again rather than losing it.
-        quietly(removePendingRun(job.id))
-        effects.adopt(
-            job.id,
-            outcome.outputs.map((output) => output.url),
-        )
-        effects.settle(outcome, failures)
+        // Last, so a crash in between finds the clip again rather than losing it. One
+        // the gallery could not take keeps its ticket, to be asked for at the next start.
+        if (persisted || !effects.wanted()) {
+            quietly(removePendingRun(job.id))
+        }
+
+        effects.settle(result)
         return result
     } catch (error: unknown) {
         const lost = error instanceof LostTouchError

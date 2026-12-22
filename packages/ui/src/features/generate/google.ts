@@ -126,9 +126,9 @@ async function generateInteractionImage(request: EngineRequest, model: string): 
 export function generateGoogleImages(request: EngineRequest): Promise<Blob[]> {
     // One image per API call, so a multi-image run is parallel calls.
     const interactionModel = INTERACTION_MODEL_IDS[request.modelId]
-    return fanOut(request, () =>
+    return fanOut(request, (one) =>
         interactionModel === undefined
-            ? generateOneImage(request)
-            : generateInteractionImage(request, interactionModel),
+            ? generateOneImage(one)
+            : generateInteractionImage(one, interactionModel),
     )
 }

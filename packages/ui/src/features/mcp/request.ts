@@ -9,7 +9,7 @@ import {
     type VideoModel,
 } from '../create/catalog'
 import { firstImageRatio } from '../create/first-image-ratio'
-import { estimateCost } from '../create/pricing'
+import { estimateCost, estimateEach } from '../create/pricing'
 import { reconcileToModel } from '../create/settings/reconcile'
 import type { StartInput } from '../generate/job'
 import {
@@ -193,7 +193,7 @@ export function costOf(input: StartInput): CostEstimate {
     const references = input.references.length + (input.firstFrame === undefined ? 0 : 1)
     return {
         currency: 'USD',
-        estimatedCost: estimateCost(input.model, { ...input.settings, outputCount: 1 }, references),
+        estimatedCost: estimateEach(input.model, input.settings, references),
         estimatedTotalCost: estimateCost(input.model, input.settings, references),
         note: 'Catalog estimate, not a provider bill. Input charges may be excluded. Null means unknown.',
     }

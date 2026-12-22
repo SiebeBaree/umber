@@ -124,6 +124,13 @@ function reasonsOf(failures: readonly string[]): string {
     return [...new Set(failures)].join(' ')
 }
 
+/** What to do about results the gallery could not take. Only a clip with a ticket comes back. */
+function unsavedAdvice(job: GenerationJob): string {
+    return job.status === 'running' && job.resumable === true
+        ? 'The clip comes back when you reopen Umber.'
+        : 'Download what you want to keep before you close Umber.'
+}
+
 /**
  * The stage once a run has landed. Templates keeps the files it was handed and
  * shows them itself, so its runs leave. A run cleared while it worked has no
@@ -155,18 +162,27 @@ function useLaunch({ adopt, commit, jobsRef }: Omit<ReturnType<typeof useJobs>, 
             commit(pruned([...jobsRef.current, job]))
 
             return launchRun(input, keys.credentials, {
-                adopt,
                 accepted: () => {
                     commit(accepted(jobsRef.current, job.id))
                 },
-                settle: (outcome, failures) => {
+                settle: ({ failures, outcome, persisted }) => {
+                    const ended = jobsRef.current.find(({ id }) => id === job.id)
+                    adopt(
+                        job.id,
+                        outcome.outputs.map((output) => output.url),
+                    )
                     commit(landed(jobsRef.current, outcome))
 
                     // Some of what was asked for landed and some did not. The
                     // stage shows what there is — one picture where two were
                     // asked for — and the notice accounts for the difference.
-                    if (failures.length > 0 && outcome.status === 'done') {
+                    if (failures.length > 0) {
                         notify(shortfallTitle(job, outcome.outputs.length), reasonsOf(failures))
+                    }
+
+                    // A run that was erased while it worked is not meant to be there.
+                    if (!persisted && ended !== undefined) {
+                        notify('Not saved to your gallery', unsavedAdvice(ended))
                     }
                 },
                 // Nothing came of it, so the run leaves the stage rather than

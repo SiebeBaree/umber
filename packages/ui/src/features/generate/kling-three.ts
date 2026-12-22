@@ -1,5 +1,5 @@
 import { httpFetch } from '../../lib/http'
-import { AccessError, GenerationError, offlineError } from './errors'
+import { AccessError, GenerationError, nothingToFollowError, offlineError } from './errors'
 import {
     generateKlingLegacyImages,
     generateKlingLegacyVideo,
@@ -8,7 +8,7 @@ import {
     unwrapKling,
 } from './kling'
 import type { EngineRequest } from './request'
-import { awaitJob, encodeBase64, fetchBinary, submitOrResume } from './shared'
+import { awaitJob, downloadAll, encodeBase64, fetchBinary, submitOrResume } from './shared'
 
 /**
  * Kling 3.0, 4.0 and 4.5 Preview on the API 2.0 surface, split from the legacy module
@@ -126,7 +126,7 @@ async function createKlingThreeTask(request: EngineRequest): Promise<string> {
     const job = await unwrapKling<KlingV2Task>(created, 'start the run')
 
     if (typeof job.id !== 'string' || job.id === '') {
-        throw new GenerationError('Kling accepted the run but returned no task to follow.')
+        throw nothingToFollowError('Kling')
     }
 
     return job.id
@@ -232,7 +232,7 @@ async function generateKlingFourImages(request: EngineRequest): Promise<Blob[]> 
     const job = await unwrapKling<KlingV2Task>(created, 'start the run')
 
     if (typeof job.id !== 'string' || job.id === '') {
-        throw new GenerationError('Kling accepted the run but returned no task to follow.')
+        throw nothingToFollowError('Kling')
     }
 
     request.onAccepted?.()
@@ -246,7 +246,7 @@ async function generateKlingFourImages(request: EngineRequest): Promise<Blob[]> 
         throw new GenerationError('Kling finished the run but returned no images.')
     }
 
-    return Promise.all(urls.map((url) => fetchBinary('Kling', url, 'image/png')))
+    return downloadAll(request, 'Kling', urls, 'image/png')
 }
 
 async function generateKlingThreeVideo(request: EngineRequest): Promise<Blob[]> {

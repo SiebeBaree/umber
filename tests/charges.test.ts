@@ -7,6 +7,7 @@ import {
     type ImageModel,
 } from '../packages/ui/src/features/create/catalog'
 import { runGeneration } from '../packages/ui/src/features/generate/engine'
+import { LostTouchError } from '../packages/ui/src/features/generate/errors'
 import { newJob } from '../packages/ui/src/features/generate/job'
 import type { EngineRequest } from '../packages/ui/src/features/generate/request'
 import { httpFetch } from '../packages/ui/src/lib/http'
@@ -166,4 +167,25 @@ test('a refused picture was never taken', async () => {
     const onAccepted = vi.fn<(ticket?: string) => void>()
     await expect(runGeneration(modelRequest('flux-2-pro', { onAccepted }))).rejects.toThrow()
     expect(onAccepted).not.toHaveBeenCalled()
+})
+
+/** Every maker that hands out a job, saying yes to a run and nothing else. */
+test.each<[string, unknown, Partial<EngineRequest>?]>([
+    ['kling-2-6', { code: 0, data: {} }],
+    ['kling-3-0', { code: 0, data: {} }],
+    ['kling-image-4', { code: 0 }],
+    ['kling-image-3', null],
+    ['flux-2-pro', {}],
+    ['flux-3-video', {}],
+    ['gen-4-5', {}],
+    ['imagineart-2-0', {}],
+    ['seedance-2-6', {}],
+    ['gemini-omni-flash', {}],
+    ['wan-3', {}],
+    ['minimax-h3', {}],
+    ['grok-imagine-video-1-5', {}],
+    ['seedance-2-6', {}, { providerId: 'openrouter', listingId: 'bytedance/seedance-2.6' }],
+])('%s taking a run without saying where it is may still bill it', async (modelId, answer, via) => {
+    vi.mocked(httpFetch).mockResolvedValueOnce(Response.json(answer))
+    await expect(runGeneration(modelRequest(modelId, via))).rejects.toBeInstanceOf(LostTouchError)
 })

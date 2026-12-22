@@ -1,5 +1,7 @@
 import { expect, test } from 'vitest'
 
+import { offersOf } from '../packages/ui/src/features/create/catalog'
+import { IMAGE_MODELS } from '../packages/ui/src/features/create/catalog/image-models'
 import { costOf, image, resold, video } from './catalog-cost'
 
 // What the vendors that bill by token, tier or reference publish for a run.
@@ -115,4 +117,18 @@ test('a reseller is priced at its own rate', () => {
         8,
     )
     expect(costOf(resold(image('ideogram-v4-5'), 'runway'), { quality: 'high' })).toBe(0.25)
+})
+
+test('a reseller gets one request per image, and each one pays for its own source images', () => {
+    const listed = IMAGE_MODELS.flatMap((model) =>
+        offersOf(model).filter(({ listingId }) => listingId !== undefined),
+    )
+    expect(listed).not.toHaveLength(0)
+    for (const { model, via } of listed) {
+        const settings = { resolution: model.resolutions[0], quality: 'high' }
+        expect(
+            costOf(model, { ...settings, outputCount: 4 }, 2),
+            `${model.name} via ${via}`,
+        ).toBeCloseTo(4 * costOf(model, settings, 2), 8)
+    }
 })

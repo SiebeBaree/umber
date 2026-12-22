@@ -2,7 +2,7 @@ import { httpFetch } from '../../lib/http'
 import { pixelSize } from '../create/catalog'
 import { GenerationError, offlineError, unexpectedError } from './errors'
 import type { EngineRequest } from './request'
-import { fanOut, fetchBinary, readJson } from './shared'
+import { downloadAll, fanOut, fetchBinary, readJson } from './shared'
 
 /**
  * The Ideogram API: synchronous generation returning short-lived signed URLs.
@@ -163,7 +163,7 @@ function generateV4(request: EngineRequest): Promise<Blob[]> {
         )
     }
 
-    return fanOut(request, () => generateOneV4(request))
+    return fanOut(request, generateOneV4)
 }
 
 /**
@@ -221,5 +221,5 @@ export async function generateIdeogramImages(request: EngineRequest): Promise<Bl
     const urls = v2 ? await generateV2(request) : await generateV3(request)
     request.onAccepted?.()
 
-    return Promise.all(urls.map((url) => fetchBinary('Ideogram', url, 'image/png')))
+    return downloadAll(request, 'Ideogram', urls, 'image/png')
 }

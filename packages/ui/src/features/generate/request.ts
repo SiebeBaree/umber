@@ -29,10 +29,11 @@ export interface EngineRequest {
     readonly lastFrame?: File | undefined
     /**
      * Where a run that fans out into several independent calls reports one of
-     * them failing while its siblings land. Absent for anything that is a
-     * single call, which either works or throws.
+     * them failing while its siblings land. `charged` is whether that one may be
+     * billed without the provider having named a price. Absent for anything that
+     * is a single call, which either works or throws.
      */
-    readonly onAttemptFailed?: (message: string) => void
+    readonly onAttemptFailed?: (message: string, charged: 'no' | 'maybe') => void
     /**
      * Where a provider that says what it charged is heard, in USD. May be called
      * once per call of a fanned-out run; the amounts add up.

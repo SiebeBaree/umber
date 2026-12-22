@@ -4,6 +4,7 @@ import {
     AccessError,
     GenerationError,
     moderationError,
+    nothingToFollowError,
     offlineError,
     unexpectedError,
 } from './errors'
@@ -89,9 +90,7 @@ export async function submitBfl(
     const task = (await readJson(created)) as BflTask | null
 
     if (typeof task?.polling_url !== 'string' || task.polling_url === '') {
-        throw new GenerationError(
-            'Black Forest Labs accepted the run but returned no job to follow.',
-        )
+        throw nothingToFollowError('Black Forest Labs')
     }
 
     return { pollingUrl: task.polling_url, credits: task.cost }
@@ -155,7 +154,7 @@ async function generateOneImage(request: EngineRequest): Promise<Blob> {
 }
 
 export function generateBflImages(request: EngineRequest): Promise<Blob[]> {
-    return fanOut(request, () => generateOneImage(request))
+    return fanOut(request, generateOneImage)
 }
 
 /** A free authenticated call: the account's credit balance. */

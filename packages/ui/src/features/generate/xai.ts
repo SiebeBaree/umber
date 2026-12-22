@@ -1,5 +1,11 @@
 import { httpFetch } from '../../lib/http'
-import { AccessError, GenerationError, offlineError, unexpectedError } from './errors'
+import {
+    AccessError,
+    GenerationError,
+    nothingToFollowError,
+    offlineError,
+    unexpectedError,
+} from './errors'
 import type { KeyVerification } from './openai'
 import type { EngineRequest } from './request'
 import {
@@ -190,7 +196,7 @@ async function createVideoRequest(request: EngineRequest): Promise<string> {
     const body = (await readJson(created)) as XaiVideoState | null
 
     if (typeof body?.request_id !== 'string' || body.request_id === '') {
-        throw new GenerationError('xAI accepted the run but returned no job to follow.')
+        throw nothingToFollowError('xAI')
     }
 
     return body.request_id

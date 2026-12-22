@@ -1,5 +1,5 @@
 import { FLUX_2_SIZE, GPT_IMAGE_2_SIZE, pixelSize, type SizeRule } from '../create/catalog'
-import { GenerationError, moderationError } from './errors'
+import { GenerationError, moderationError, nothingToFollowError } from './errors'
 import {
     isAboutContent,
     openRouterError,
@@ -100,7 +100,7 @@ async function generateOneImage(request: EngineRequest): Promise<Blob> {
 }
 
 export function generateOpenRouterImages(request: EngineRequest): Promise<Blob[]> {
-    return fanOut(request, () => generateOneImage(request))
+    return fanOut(request, generateOneImage)
 }
 
 async function framesOf({ firstFrame, lastFrame }: EngineRequest): Promise<Fields> {
@@ -149,7 +149,7 @@ async function startVideo(request: EngineRequest): Promise<string> {
     })) as OpenRouterVideo | null
 
     if (typeof job?.polling_url !== 'string' || job.polling_url === '') {
-        throw new GenerationError('OpenRouter accepted the run but returned no job to follow.')
+        throw nothingToFollowError('OpenRouter')
     }
 
     return job.polling_url

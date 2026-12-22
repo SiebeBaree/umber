@@ -10,7 +10,10 @@ import { fanOut } from '../packages/ui/src/features/generate/shared'
  * asked for, and the gap is reported rather than thrown.
  */
 
-function requestFor(count: number, onAttemptFailed?: (message: string) => void): EngineRequest {
+function requestFor(
+    count: number,
+    onAttemptFailed?: EngineRequest['onAttemptFailed'],
+): EngineRequest {
     return {
         mode: 'image',
         providerId: 'recraft',
@@ -80,3 +83,38 @@ test('an attempt that got lost halfway speaks for the run, because it may cost m
 
     await expect(fanOut(requestFor(2), () => Promise.reject(errors.shift()))).rejects.toBe(lost)
 })
+
+test.each<[string, 'maybe' | 'no', (request: EngineRequest) => Promise<Blob>]>([
+    ['was refused', 'no', () => Promise.reject(new GenerationError('Not this one.'))],
+    ['got lost halfway', 'maybe', () => Promise.reject(new LostTouchError('Gone.'))],
+    [
+        'failed after the maker took it',
+        'maybe',
+        (request) => {
+            request.onAccepted?.()
+
+            return Promise.reject(new GenerationError('It broke.'))
+        },
+    ],
+    [
+        // Its price is in the bill of the run already.
+        'failed after the maker named its price',
+        'no',
+        (request) => {
+            request.onAccepted?.()
+            request.onCharged?.(0.04)
+
+            return Promise.reject(new GenerationError('It broke.'))
+        },
+    ],
+])(
+    'an attempt that %s next to one that landed may still be billed: %s',
+    async (_, charged, bad) => {
+        const attempts = [bad, () => Promise.resolve(png())]
+        const reported: unknown[] = []
+        const request = requestFor(2, (_message, mayBill) => reported.push(mayBill))
+        await fanOut(request, (own) => (attempts.shift() ?? bad)(own))
+
+        expect(reported).toEqual([charged])
+    },
+)

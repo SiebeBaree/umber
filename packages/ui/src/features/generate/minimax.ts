@@ -3,11 +3,19 @@ import {
     AccessError,
     GenerationError,
     moderationError,
+    nothingToFollowError,
     offlineError,
     unexpectedError,
 } from './errors'
 import type { EngineRequest } from './request'
-import { awaitJob, encodeDataUri, fetchBinary, readJson, submitOrResume } from './shared'
+import {
+    awaitJob,
+    downloadAll,
+    encodeDataUri,
+    fetchBinary,
+    readJson,
+    submitOrResume,
+} from './shared'
 
 /**
  * MiniMax's two APIs. Video is the v2 API, which is Hailuo 3: a multimodal
@@ -167,7 +175,7 @@ async function createTask(request: EngineRequest): Promise<string> {
     }
 
     if (typeof body?.task_id !== 'string' || body.task_id === '') {
-        throw new GenerationError('MiniMax accepted the run but returned no task to follow.')
+        throw nothingToFollowError('MiniMax')
     }
 
     return body.task_id
@@ -287,5 +295,5 @@ export async function generateMinimaxImages(request: EngineRequest): Promise<Blo
 
     request.onAccepted?.()
 
-    return Promise.all(urls.map((url) => fetchBinary('MiniMax', url, 'image/jpeg')))
+    return downloadAll(request, 'MiniMax', urls, 'image/jpeg')
 }
