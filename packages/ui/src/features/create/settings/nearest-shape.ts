@@ -13,8 +13,8 @@ import type { ModeSettings } from './schema'
 /** Smallest first, so the distance between two tiers is a number. */
 const RESOLUTIONS: readonly ImageResolution[] = ['1K', '2K', '4K', '8K']
 
-/** The very shape on a model that can make it, also when it is not on its list, and else the closest listed one. */
-export function nearestRatio(ratio: string, model: Model): AspectRatio {
+/** The closest shape on the model's list, which is the shape itself when it is there. */
+export function nearestListed(ratio: string, { aspectRatios }: Model): AspectRatio {
     const [width = 1, height = 1] = ratio.split(':').map(Number)
     const off = (option: AspectRatio) => {
         const parts = ratioParts(option)
@@ -22,9 +22,16 @@ export function nearestRatio(ratio: string, model: Model): AspectRatio {
         return Math.abs(Math.log((parts.width * height) / (parts.height * width)))
     }
 
+    return aspectRatios.reduce((best, option) => (off(option) < off(best) ? option : best))
+}
+
+/** The very shape on a model that can make it, also when it is not on its list, and else the closest listed one. */
+export function nearestRatio(ratio: string, model: Model): AspectRatio {
+    const [width = 1, height = 1] = ratio.split(':').map(Number)
+
     return (
         (isImageModel(model) ? exactRatio(width, height, model) : undefined) ??
-        model.aspectRatios.reduce((best, option) => (off(option) < off(best) ? option : best))
+        nearestListed(ratio, model)
     )
 }
 
