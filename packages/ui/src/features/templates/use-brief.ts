@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 
-import { useNotifications } from '../notifications/notifications-context'
+import { PASSING_MS, useNotifications } from '../notifications/notifications-context'
 import { fitPhoto } from './fit-photo'
 import { pickedPhoto, usePhotoList, type PhotoList, type PickedPhoto } from './use-photo-list'
 
@@ -57,6 +57,7 @@ function useAddPhoto({ commit, photosRef }: PhotoList, max: number) {
                 notify(
                     'This picture was not added',
                     reason instanceof Error ? reason.message : 'Umber could not read it.',
+                    { lifetime: PASSING_MS },
                 )
             }
 
@@ -81,7 +82,9 @@ function useAddPhotos(list: PhotoList, max: number) {
             }, Promise.resolve(0))
 
             if (leftOut > 0) {
-                notify(`Up to ${max} pictures fit`, `Umber left out ${leftOut}.`)
+                notify(`Up to ${max} pictures fit`, `Umber left out ${leftOut}.`, {
+                    lifetime: PASSING_MS,
+                })
             }
         },
         [addOne, max, notify],

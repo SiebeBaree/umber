@@ -8,7 +8,9 @@ import { EMPTY_KIT } from '../packages/ui/src/features/launch-kit/kit'
 import { usePictures } from '../packages/ui/src/features/launch-kit/use-pictures'
 import {
     NotificationsProvider,
+    PASSING_MS,
     useNotifications,
+    type AppNotification,
 } from '../packages/ui/src/features/notifications/notifications-context'
 
 // jsdom reads no pictures.
@@ -28,14 +30,14 @@ const SCREENSHOTS: AssetCapabilities = {
 }
 
 let boards = 0
-let notices: readonly (readonly [string, string | null | undefined])[] = []
+let notices: readonly AppNotification[] = []
 
 function Probe() {
     const [kit, setKit] = useState(EMPTY_KIT)
     const { input } = useAssetFilePicker(SCREENSHOTS, usePictures(kit, setKit))
 
     boards = kit.boards.length
-    notices = useNotifications().notifications.map(({ body, title }) => [title, body])
+    notices = useNotifications().notifications
 
     return input
 }
@@ -81,5 +83,7 @@ test('says how many screenshots from the file dialog did not fit', async () => {
     )
 
     expect(boards).toBe(8)
-    expect(notices).toEqual([['Up to 8 screenshots fit', 'Umber left out 4.']])
+    expect(notices).toMatchObject([
+        { title: 'Up to 8 screenshots fit', body: 'Umber left out 4.', lifetime: PASSING_MS },
+    ])
 })

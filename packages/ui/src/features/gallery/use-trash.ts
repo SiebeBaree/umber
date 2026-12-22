@@ -2,12 +2,9 @@ import { useCallback, useMemo, useRef } from 'react'
 
 import { useHost } from '../host/host-context'
 import { saveToLibrary } from '../library/save-to-library'
-import { useNotifications } from '../notifications/notifications-context'
+import { PASSING_MS, useNotifications } from '../notifications/notifications-context'
 import { getCreation } from './creations-db'
 import { useGalleryWrites } from './use-gallery-writes'
-
-/** How long the notice offers to undo. The trash keeps everything for thirty days after that. */
-const UNDO_MS = 8000
 
 interface Deletion {
     readonly ids: readonly string[]
@@ -76,7 +73,10 @@ function useMoveToTrash() {
     )
 }
 
-/** Deleting without a question in front of it, because every deletion can be taken back. */
+/**
+ * Deleting without a question in front of it, because every deletion can be
+ * taken back: from its notice at first, and from the trash for thirty days.
+ */
 export function useTrash(): Trash {
     const { dismiss, notify } = useNotifications()
     const moveToTrash = useMoveToTrash()
@@ -106,7 +106,7 @@ export function useTrash(): Trash {
 
             const notice = notify(ids.length === 1 ? 'Deleted' : `${ids.length} deleted`, null, {
                 action: { label: 'Undo', run: () => void undo() },
-                lifetime: UNDO_MS,
+                lifetime: PASSING_MS,
             })
             const file = async () => {
                 if (!(await moveToTrash(ids))) {

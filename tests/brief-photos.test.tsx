@@ -4,7 +4,9 @@ import { beforeEach, expect, test, vi } from 'vitest'
 
 import {
     NotificationsProvider,
+    PASSING_MS,
     useNotifications,
+    type AppNotification,
 } from '../packages/ui/src/features/notifications/notifications-context'
 import { useBrief } from '../packages/ui/src/features/templates/use-brief'
 
@@ -25,11 +27,11 @@ vi.mock('../packages/ui/src/features/templates/fit-photo', () => ({
 }))
 
 let brief: ReturnType<typeof useBrief>
-let notices: readonly (readonly [string, string | null | undefined])[]
+let notices: readonly AppNotification[]
 
 function Probe() {
     brief = useBrief(3)
-    notices = useNotifications().notifications.map(({ body, title }) => [title, body])
+    notices = useNotifications().notifications
 
     return null
 }
@@ -69,17 +71,25 @@ beforeEach(() => {
 test('says how many pictures did not fit', async () => {
     await add(pictures('1.png', '2.png', '3.png', '4.png', '5.png'))
     expect(brief.photos).toHaveLength(3)
-    expect(notices).toEqual([['Up to 3 pictures fit', 'Umber left out 2.']])
+    expect(notices).toMatchObject([
+        { title: 'Up to 3 pictures fit', body: 'Umber left out 2.', lifetime: PASSING_MS },
+    ])
 })
 
 test('a file it cannot read takes no room from the next one', async () => {
     await add(pictures('1.png', 'broken.png', '2.png', '3.png'))
     expect(brief.photos).toHaveLength(3)
-    expect(notices.map(([title]) => title)).toEqual(['This picture was not added'])
+    expect(notices).toMatchObject([
+        {
+            title: 'This picture was not added',
+            body: 'Umber couldn’t read broken.png.',
+            lifetime: PASSING_MS,
+        },
+    ])
 })
 
 test('two lots added at once are counted together', async () => {
     await add(pictures('1.png', '2.png'), pictures('3.png', '4.png'))
     expect(brief.photos).toHaveLength(3)
-    expect(notices).toEqual([['Up to 3 pictures fit', 'Umber left out 1.']])
+    expect(notices).toMatchObject([{ body: 'Umber left out 1.' }])
 })
