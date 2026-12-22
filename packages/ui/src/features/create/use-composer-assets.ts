@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { fitAssets, placed, plural, type AssetSlot, type ComposerAsset } from './asset-fit'
-import { assetCapabilitiesOf, type AssetCapabilities, type Model } from './catalog'
+import { fitAssets, placed, plural, toAsset, type AssetSlot, type ComposerAsset } from './asset-fit'
+import type { Model } from './catalog'
+import { roomFor, type AssetRoom, type ComposerSource } from './source'
 
 /**
  * The files attached to the current prompt, each in a slot: plain reference
@@ -14,10 +15,12 @@ export { fitAssets, type AssetFit, type AssetSlot, type ComposerAsset } from './
 
 export interface ComposerAssets {
     readonly assets: readonly ComposerAsset[]
-    readonly capabilities: AssetCapabilities
+    readonly capabilities: AssetRoom
     /** One short line about what the last change did to the set, if anything. */
     readonly notice: string | null
     readonly add: (files: FileList, slot: AssetSlot) => void
+    /** Replaces the whole set, for a draft that brings its own pictures. */
+    readonly load: (files: readonly File[]) => void
     readonly remove: (id: string) => void
 }
 
@@ -47,8 +50,8 @@ function useNotice() {
 
 /**
  * The attached list and the one door into changing it. `commit` keeps a ref in
- * step with the state — so `add` and the model refit can read the current list
- * synchronously — and revokes the object URLs of whatever just left the set.
+ * step with the state — so `add` can read the current list synchronously —
+ * and revokes the object URLs of whatever just left the set.
  */
 function useAssetList() {
     const [assets, setAssets] = useState<readonly ComposerAsset[]>([])
@@ -74,39 +77,58 @@ function useAssetList() {
         [],
     )
 
-    return { assets, assetsRef, commit }
+    const remove = useCallback(
+        (id: string) => {
+            commit(assetsRef.current.filter((asset) => asset.id !== id))
+        },
+        [assetsRef, commit],
+    )
+
+    const load = useCallback(
+        (files: readonly File[]) => {
+            commit(files.map((file) => toAsset(file, 'reference')))
+        },
+        [commit],
+    )
+
+    return { assets, assetsRef, commit, load, remove }
 }
 
 type AssetList = ReturnType<typeof useAssetList>
 
 /**
- * Switching models refits what is already attached, telling the user about
- * anything the new model made us let go of. Catalog entries are singletons,
- * so `model` only changes identity on a real switch.
+ * Switching models refits what is already attached, and a loaded set is fitted
+ * the same way, telling the user about anything the model made us let go of.
  */
-function useModelRefit(model: Model, list: AssetList, setNotice: (notice: string) => void) {
-    const { assetsRef, commit } = list
-
+function useModelRefit(
+    model: Model,
+    room: AssetRoom,
+    { assets, commit }: AssetList,
+    setNotice: (notice: string) => void,
+) {
     useEffect(() => {
-        const fit = fitAssets(assetsRef.current, assetCapabilitiesOf(model), model.name)
+        const fit = fitAssets(assets, room, model.name)
 
-        if (fit.kept !== assetsRef.current) {
+        if (fit.kept !== assets) {
             commit(fit.kept)
         }
 
         if (fit.notice !== null) {
             setNotice(fit.notice)
         }
-    }, [model, assetsRef, commit, setNotice])
+    }, [model.name, room, assets, commit, setNotice])
 }
 
-export function useComposerAssets(model: Model): ComposerAssets {
-    const capabilities = useMemo(() => assetCapabilitiesOf(model), [model])
+export function useComposerAssets(
+    model: Model,
+    source: ComposerSource | undefined,
+): ComposerAssets {
+    const capabilities = useMemo(() => roomFor(model, source), [model, source])
     const { notice, setNotice } = useNotice()
     const list = useAssetList()
-    const { assets, assetsRef, commit } = list
+    const { assets, assetsRef, commit, load, remove } = list
 
-    useModelRefit(model, list, setNotice)
+    useModelRefit(model, capabilities, list, setNotice)
 
     const add = useCallback(
         (files: FileList, slot: AssetSlot) => {
@@ -136,12 +158,5 @@ export function useComposerAssets(model: Model): ComposerAssets {
         [assetsRef, capabilities, commit, model.name, setNotice],
     )
 
-    const remove = useCallback(
-        (id: string) => {
-            commit(assetsRef.current.filter((asset) => asset.id !== id))
-        },
-        [assetsRef, commit],
-    )
-
-    return { assets, capabilities, notice, add, remove }
+    return { assets, capabilities, notice, add, load, remove }
 }

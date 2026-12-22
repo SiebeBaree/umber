@@ -36,6 +36,7 @@ const store: { api: GalleryApi | null } = { api: null }
 const LIBRARY: LibraryBridge = {
     folder: () => Promise.resolve('/Pictures/Umber'),
     chooseFolder: () => Promise.resolve('/Pictures/Umber'),
+    openFolder: () => Promise.resolve(),
     reveal: () => Promise.resolve(true),
     save: ({ id }) => {
         disk.push(`save ${id}`)

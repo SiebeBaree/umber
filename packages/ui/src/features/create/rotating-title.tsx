@@ -32,7 +32,8 @@ const CENTRE = { y: 0, opacity: 1, filter: 'blur(0px)', transition: ENTER_TRANSI
 const EXIT = { y: -TRAVEL, opacity: 0, filter: 'blur(10px)', transition: TRANSITION }
 
 /**
- * The greeting at the top of the create page, cycling between two lines.
+ * The greeting at the top of the create page, cycling between two lines for
+ * anyone who gave a name in Settings.
  *
  * The wrapper is a fixed height so the page never reflows as lines swap, and
  * `popLayout` takes the outgoing line out of flow so both move at once.
@@ -42,8 +43,7 @@ export function RotatingTitle() {
     const profile = useProfile()
     const [index, setIndex] = useState(0)
 
-    // The greeting needs the onboarding name; while it is briefly absent —
-    // the create page renders under the flow itself — the question stands alone.
+    // A name is optional. Without one the question stands alone.
     const titles = useMemo(
         () =>
             profile.name === null

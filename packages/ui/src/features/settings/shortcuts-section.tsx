@@ -1,75 +1,98 @@
 import { Keyboard } from 'lucide-react'
-import type { ReactNode } from 'react'
 
 import { Button } from '../../components/ui/button'
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '../../components/ui/dialog'
 
 /**
- * The keyboard shortcuts section: a button that opens the full reference in a
- * dialog.
- *
- * Every binding listed here is wired up, and each one lives with the state it
- * drives — navigation in the app shell, the composer's in the composer, the
- * gallery's in the gallery. Nothing goes on this list that does not work.
+ * Every shortcut in the app, behind one button. Each is wired up next to the
+ * state it drives: navigation in the app shell, the composer's in the composer,
+ * the gallery's in the gallery and a picture's in the viewer. One that changes
+ * there changes here.
  */
-
-interface Shortcut {
-    readonly label: string
-    readonly keys: readonly string[]
-}
 
 interface ShortcutGroup {
     readonly title: string
-    readonly shortcuts: readonly Shortcut[]
+    /** What it does, and the keys as a Mac writes them. */
+    readonly shortcuts: readonly (readonly [does: string, keys: string])[]
 }
 
 const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     {
-        title: 'Navigation',
+        title: 'Create',
         shortcuts: [
-            { label: 'Go to Create', keys: ['⌘', '1'] },
-            { label: 'Go to Gallery', keys: ['⌘', '2'] },
-            { label: 'Go to Templates', keys: ['⌘', '3'] },
-            { label: 'Open Settings', keys: ['⌘', ','] },
-        ],
-    },
-    {
-        title: 'Composer',
-        shortcuts: [
-            { label: 'Focus the prompt', keys: ['/'] },
-            { label: 'Switch image ↔ video', keys: ['⌘', '⇧', 'M'] },
-            { label: 'Clear finished runs', keys: ['⌘', '⇧', '⌫'] },
+            ['Go to the prompt', '/'],
+            ['Previous prompt', '↑'],
+            ['Send', '⌘↵'],
+            ['Choose a model', '⌘P'],
+            ['Compare models', '⌘ click'],
+            ['Switch image and video', '⇧⌘M'],
+            ['Clear finished runs', '⇧⌘⌫'],
         ],
     },
     {
         title: 'Gallery',
         shortcuts: [
-            { label: 'Delete creation or selection', keys: ['⌘', '⌫'] },
-            { label: 'Select all', keys: ['⌘', 'A'] },
-            { label: 'Clear selection', keys: ['Esc'] },
+            ['Search', '/ or ⌘F'],
+            ['Open or play', 'Space'],
+            ['Delete', '⌘⌫'],
+            ['Undo delete', '⌘Z'],
+            ['Select all', '⌘A'],
+            ['Clear selection', 'Esc'],
+        ],
+    },
+    {
+        title: 'Picture',
+        shortcuts: [
+            ['Previous and next', '← →'],
+            ['Versions', '↑ ↓'],
+            ['Compared results', '1 to 4'],
+            ['See the original', 'hold M'],
+            ['Favourite', 'F'],
+            ['Reuse', 'R'],
+            ['Edit', 'E'],
+            ['Use this video frame', 'S'],
+        ],
+    },
+    {
+        title: 'Anywhere',
+        shortcuts: [
+            ['Create', '⌘1'],
+            ['Gallery', '⌘2'],
+            ['Templates', '⌘3'],
+            ['Settings', '⌘,'],
         ],
     },
 ]
 
-/** One keycap, sized so single glyphs are square and words stay pill-shaped. */
-function Key({ children }: { readonly children: ReactNode }) {
-    return (
-        <kbd className="glass-raised inline-flex h-6 min-w-6 items-center justify-center rounded-md px-1.5 font-sans text-[12px] font-medium text-ink">
-            {children}
-        </kbd>
-    )
+const ON_A_MAC = /mac/iu.test(navigator.platform)
+
+/** "⇧⌘M", or "Ctrl+Shift+M" where the keys have names instead of signs. */
+function keysHere(keys: string): string {
+    return ON_A_MAC
+        ? keys
+        : keys
+              .replace('⇧⌘', 'Ctrl+Shift+')
+              .replace(/⌘ ?/u, 'Ctrl+')
+              .replace('⌫', 'Backspace')
+              .replace('↵', 'Enter')
 }
 
-function ShortcutRow({ shortcut }: { readonly shortcut: Shortcut }) {
+function Group({ shortcuts, title }: ShortcutGroup) {
     return (
-        <li className="flex items-center justify-between gap-4 py-1.5">
-            <span className="text-sm">{shortcut.label}</span>
-            <span className="flex items-center gap-1">
-                {shortcut.keys.map((key) => (
-                    <Key key={key}>{key}</Key>
+        <div className="mb-6 break-inside-avoid">
+            <h3 className="pb-1 text-sm font-semibold">{title}</h3>
+            <dl>
+                {shortcuts.map(([does, keys]) => (
+                    <div
+                        className="flex items-baseline justify-between gap-4 py-1 text-sm"
+                        key={does}
+                    >
+                        <dt>{does}</dt>
+                        <dd className="whitespace-nowrap text-muted">{keysHere(keys)}</dd>
+                    </div>
                 ))}
-            </span>
-        </li>
+            </dl>
+        </div>
     )
 }
 
@@ -85,24 +108,15 @@ export function ShortcutsSection() {
                     <DialogTrigger asChild>
                         <Button size="sm" variant="glass">
                             <Keyboard aria-hidden />
-                            View shortcuts
+                            View
                         </Button>
                     </DialogTrigger>
-                    <DialogContent aria-describedby={undefined}>
+                    <DialogContent aria-describedby={undefined} className="max-w-[38rem]">
                         <DialogTitle>Keyboard shortcuts</DialogTitle>
 
-                        <div className="-mx-1 mt-4 min-h-0 flex-1 overflow-y-auto px-1">
+                        <div className="mt-5 min-h-0 flex-1 columns-2 gap-x-12 overflow-y-auto">
                             {SHORTCUT_GROUPS.map((group) => (
-                                <div className="not-first:mt-5" key={group.title}>
-                                    <p className="pb-1.5 text-[11px] font-semibold tracking-wide text-muted uppercase">
-                                        {group.title}
-                                    </p>
-                                    <ul className="divide-y divide-ink/[0.05]">
-                                        {group.shortcuts.map((shortcut) => (
-                                            <ShortcutRow key={shortcut.label} shortcut={shortcut} />
-                                        ))}
-                                    </ul>
-                                </div>
+                                <Group key={group.title} {...group} />
                             ))}
                         </div>
                     </DialogContent>

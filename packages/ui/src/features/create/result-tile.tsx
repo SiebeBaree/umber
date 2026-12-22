@@ -105,7 +105,7 @@ export function ResultTile({ index, job, mediaType, onOpen, url }: ResultTilePro
                 type="button"
             >
                 <motion.img
-                    alt={`${job.prompt} — image ${index + 1}`}
+                    alt={`${job.prompt}, picture ${index + 1}`}
                     animate={IMAGE_SETTLED}
                     className="block w-full rounded-2xl object-cover shadow-[0_16px_40px_-18px_var(--umber-glass-shadow)] inset-ring inset-ring-ink/10"
                     draggable={false}

@@ -13,6 +13,8 @@ export interface TooltipProps {
     readonly children: ReactNode
     /** Wrap the trigger in a span — needed when the child is a disabled control. */
     readonly wrapTrigger?: boolean | undefined
+    /** Above by default. To the right for the rows of a list, whose neighbours it would cover. */
+    readonly side?: 'right' | undefined
 }
 
 /**
@@ -23,14 +25,18 @@ export interface TooltipProps {
  * explaining — a control that cannot be used — would be the one case with no
  * tooltip.
  */
-export function Tooltip({ children, label, wrapTrigger = false }: TooltipProps) {
+export function Tooltip({ children, label, side, wrapTrigger = false }: TooltipProps) {
     return (
         <TooltipPrimitive.Root>
             <TooltipPrimitive.Trigger asChild>
                 {wrapTrigger ? <span className="inline-flex">{children}</span> : children}
             </TooltipPrimitive.Trigger>
             <TooltipPrimitive.Portal>
-                <TooltipPrimitive.Content className={CONTENT_CLASSES} sideOffset={8}>
+                <TooltipPrimitive.Content
+                    className={CONTENT_CLASSES}
+                    side={side ?? 'top'}
+                    sideOffset={8}
+                >
                     {label}
                 </TooltipPrimitive.Content>
             </TooltipPrimitive.Portal>

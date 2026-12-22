@@ -3,6 +3,9 @@ import {
     durationOptions,
     findModel,
     isImageModel,
+    MODELS_BY_MODE,
+    offerFor,
+    PICKS,
     type GenerationMode,
     type Model,
 } from '../catalog'
@@ -72,6 +75,32 @@ export function reconcileToModel(settings: ModeSettings, model: Model): ModeSett
 /** Resolves a remembered model id, falling back to the mode's default model. */
 export function resolveModel(mode: GenerationMode, modelId: string): Model {
     return findModel(mode, modelId) ?? defaultModel(mode)
+}
+
+/**
+ * The model to work with: the chosen one, unless the connected keys run other
+ * models and not that one. Then it is the first pick they do run, or their
+ * newest model, because a model that works beats a remembered one that cannot.
+ * The choice itself stays stored, so it is back the moment its key is.
+ */
+export function modelFor(
+    mode: GenerationMode,
+    modelId: string,
+    connected: ReadonlySet<string>,
+    fits: (model: Model) => boolean = () => true,
+): Model {
+    const chosen = resolveModel(mode, modelId)
+    const runs = (model: Model) =>
+        fits(model) && (connected.size === 0 || offerFor(model, connected) !== undefined)
+
+    if (runs(chosen)) {
+        return chosen
+    }
+
+    const picks = PICKS[mode].ids.flatMap((id) => findModel(mode, id) ?? [])
+    const newest = MODELS_BY_MODE[mode].toSorted((a, b) => b.releasedOn.localeCompare(a.releasedOn))
+
+    return [...picks, ...newest].find((model) => runs(model)) ?? chosen
 }
 
 /** A mode's settings from scratch, used on first launch and as the parse fallback. */

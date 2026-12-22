@@ -1,0 +1,60 @@
+import { useCallback, useState } from 'react'
+
+import { GenerationDetailDialog } from '../gallery/generation-detail-dialog'
+import type { Creation } from '../gallery/records'
+import type { GenerationJob } from '../generate/generation-context'
+import { RenderingTile } from '../generate/rendering-tile'
+import { formatCost } from './pricing'
+import { ResultTile } from './result-tile'
+import { useElapsed } from './use-elapsed'
+
+/** The one picture a compared run makes, once it is there. */
+export function pictureOf(job: GenerationJob): Creation | undefined {
+    return job.status === 'done' ? job.outputs[0] : undefined
+}
+
+/** What the run was charged, or will be as far as anybody can tell. Null when nobody can. */
+function costOf(job: GenerationJob): number | null {
+    return pictureOf(job)?.cost ?? job.estimatedCost ?? null
+}
+
+/** "$0.04 · 12s", without the price when it is not known. */
+export function detailOf(job: GenerationJob, seconds: number): string {
+    const cost = costOf(job)
+
+    return `${cost === null ? '' : `${formatCost(cost)} · `}${seconds}s`
+}
+
+/** One model's answer to the prompt, with nothing under it but its name, price and time. */
+export function ComparedRun({ job }: { readonly job: GenerationJob }) {
+    const [open, setOpen] = useState(false)
+    const seconds = useElapsed(job)
+    const output = pictureOf(job)
+
+    const show = useCallback(() => setOpen(true), [])
+    const close = useCallback(() => setOpen(false), [])
+
+    return (
+        <figure className="min-w-0">
+            {output === undefined ? (
+                <RenderingTile providerId={job.providerId} ratio={job.ratio} />
+            ) : (
+                <ResultTile
+                    index={0}
+                    job={job}
+                    mediaType={output.mediaType}
+                    onOpen={show}
+                    url={output.url}
+                />
+            )}
+            <figcaption className="mt-3 text-center text-[13px] text-muted tabular-nums">
+                <span className="block truncate font-medium">{job.modelName}</span>
+                {detailOf(job, seconds)}
+            </figcaption>
+
+            {open && output !== undefined ? (
+                <GenerationDetailDialog image={output} onClose={close} />
+            ) : null}
+        </figure>
+    )
+}

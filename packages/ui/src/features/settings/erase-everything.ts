@@ -1,3 +1,5 @@
+/* eslint-disable import/max-dependencies -- Erasing everything has to know every place that keeps something. */
+import { useNavigate } from '@tanstack/react-router'
 import { useCallback } from 'react'
 
 import { clearPersistedState } from '../../lib/persisted-state'
@@ -12,16 +14,15 @@ import { useTemplates } from '../templates/templates-context'
 
 /**
  * Everything Umber keeps on this device, erased in one go: the gallery, the
- * provider keys, the composer's remembered choices, the photos and choices
- * Templates keeps, and the name from onboarding. Nothing is sent anywhere and
- * nothing is kept elsewhere, so this really is the whole of it. The copies in
- * the folder go to the system trash, like any file someone deletes.
+ * keys, the composer's remembered choices, the photos and choices Templates
+ * keeps, and the name. Nothing is sent anywhere and nothing is kept elsewhere,
+ * so this really is the whole of it. The copies in the folder go to the system
+ * trash, like any file someone deletes. It ends on Create, where a new install
+ * starts.
  *
  * Stop agent requests and clear the stage before clearing storage: a run still
  * rendering saves only while it is on the stage, so neither an agent request nor
- * a render already in flight can refill the gallery. The profile goes last:
- * its absence is what drops the app back into onboarding, so by the time the
- * flow appears the erase is already complete.
+ * a render already in flight can refill the gallery.
  */
 export function useEraseEverything(): () => Promise<void> {
     const mcp = useMcp()
@@ -30,6 +31,7 @@ export function useEraseEverything(): () => Promise<void> {
     const generation = useGeneration()
     const profile = useProfile()
     const templates = useTemplates()
+    const navigate = useNavigate()
 
     return useCallback(async () => {
         await mcp.reset()
@@ -51,5 +53,6 @@ export function useEraseEverything(): () => Promise<void> {
         // that refuses must not keep the rest from being erased.
         await library?.trash(creations.map(({ id }) => id))
         profile.clear()
-    }, [keys, generation, library, profile, mcp, templates])
+        await navigate({ to: '/' })
+    }, [keys, generation, library, profile, mcp, navigate, templates])
 }

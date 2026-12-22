@@ -26,7 +26,7 @@ export function EraseDataSection() {
                         Erase all data
                     </h2>
                     <p className="mt-1 text-sm leading-relaxed text-muted">
-                        Deletes every creation, provider key and saved setting from this device.
+                        Deletes every creation, key and saved setting from this computer.
                     </p>
                 </div>
 
