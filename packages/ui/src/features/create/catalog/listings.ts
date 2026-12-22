@@ -145,18 +145,18 @@ export const RUNWAY_LISTINGS: Readonly<Record<string, Listing>> = {
         id: 'kling_4_flash',
         video: { aspectRatios: ['16:9', '9:16', '1:1', '21:9'] },
     },
-    // Runway has one id per tier for Kling 3.0 and turns sound on by default,
-    // which is the price here. Omni takes references only next to a first frame.
+    // Runway has one id per resolution for both, and the integration picks it.
+    // Kling 3.0 runs without sound, as on Kling's own key. Omni always has
+    // sound and takes references only next to a first frame.
     'kling-3-0': {
         id: 'kling3.0_pro',
-        video: { resolutions: ['1080p'], pricePerSecond: 0.17 },
+        video: { pricePerSecond: { '720p': 0.09, '1080p': 0.12, '4K': 0.43 } },
     },
     'kling-3-0-omni': {
         id: 'klingO3_pro',
         video: {
-            resolutions: ['1080p'],
             assets: { lastFrame: true, referenceImages: 0, types: ['image/jpeg', 'image/png'] },
-            pricePerSecond: 0.17,
+            pricePerSecond: { '720p': 0.13, '1080p': 0.17, '4K': 0.43 },
         },
     },
     'kling-2-5-turbo': {

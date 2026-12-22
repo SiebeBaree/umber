@@ -109,8 +109,9 @@ test('a reseller is priced at its own rate', () => {
     // ByteDance gives the first Seedream 5.0 Pro reference away. OpenRouter does not.
     expect(costOf(image('seedream-5-pro'), {}, 1)).toBeCloseTo(0.045, 8)
     expect(costOf(resold(image('seedream-5-pro'), 'openrouter'), {}, 1)).toBeCloseTo(0.048, 8)
+    // Kling 3.0 runs without sound, for which Runway asks a third less.
     expect(costOf(resold(video('kling-3-0'), 'runway'), { resolution: '1080p' })).toBeCloseTo(
-        0.85,
+        0.6,
         8,
     )
     expect(costOf(resold(image('ideogram-v4-5'), 'runway'), { quality: 'high' })).toBe(0.25)
