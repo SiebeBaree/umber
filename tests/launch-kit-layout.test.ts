@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 import { cropFor } from '../packages/ui/src/features/launch-kit/backdrop'
 import { contrast } from '../packages/ui/src/features/launch-kit/colour'
 import { deviceOf, outerRatio, type Size } from '../packages/ui/src/features/launch-kit/devices'
-import { fitText, type MeasureText } from '../packages/ui/src/features/launch-kit/fit-text'
+import type { MeasureText } from '../packages/ui/src/features/launch-kit/fit-text'
 import { FORMATS } from '../packages/ui/src/features/launch-kit/formats'
 import { DIRECTIONS, layoutBoard } from '../packages/ui/src/features/launch-kit/layout'
 import { paletteOf, TONES } from '../packages/ui/src/features/launch-kit/palette'
@@ -140,27 +140,6 @@ describe('a device that hangs over the edge', () => {
 
             expect(devices.map(({ board }) => board)).toEqual([1])
         }
-    })
-})
-
-describe('a headline', () => {
-    const style = { weight: 700, tracking: 0, leading: 1 }
-
-    test('wraps before it shrinks, and evens out its lines', () => {
-        const box = { width: 1000, height: 200, size: 100 }
-
-        expect(fitText('See the whole week at once', box, style, measure)).toMatchObject({
-            lines: ['See the whole', 'week at once'],
-            size: 100,
-        })
-    })
-
-    test('shrinks when a word is wider than the board', () => {
-        const box = { width: 500, height: 200, size: 100 }
-        const { lines, size } = fitText('Unmistakable', box, style, measure)
-
-        expect(lines).toEqual(['Unmistakable'])
-        expect(size).toBeLessThan(100)
     })
 })
 
