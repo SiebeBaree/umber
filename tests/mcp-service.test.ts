@@ -1,7 +1,11 @@
 /* eslint-disable import/max-dependencies -- Exercises the shared engine, catalog and persisted records together. */
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-import { IMAGE_MODELS, VIDEO_MODELS } from '../packages/ui/src/features/create/catalog'
+import {
+    IMAGE_MODELS,
+    PROVIDER_IDS,
+    VIDEO_MODELS,
+} from '../packages/ui/src/features/create/catalog'
 import { estimateCost } from '../packages/ui/src/features/create/pricing'
 import * as gallery from '../packages/ui/src/features/gallery/creations-db'
 import { runGeneration } from '../packages/ui/src/features/generate/engine'
@@ -33,9 +37,7 @@ const credentials = vi.fn(() => Promise.resolve({ apiKey: 'private-provider-key'
 const keys: KeysApi = {
     ready: true,
     connections: [],
-    connectedProviders: new Set(
-        [...IMAGE_MODELS, ...VIDEO_MODELS].map((candidate) => candidate.provider),
-    ),
+    connectedProviders: new Set(PROVIDER_IDS),
     credentials,
     connect: vi.fn(),
     remove: vi.fn(),

@@ -29,6 +29,7 @@ const WIRE_MODEL_IDS: Readonly<Record<string, string>> = {
     'seedream-4-5': 'seedream-4-5-251128',
     'seedream-4': 'seedream-4-0-250828',
     'seedance-2-6': 'dreamina-seedance-2-6-261215',
+    'seedance-2-6-flash': 'dreamina-seedance-2-6-flash-261215',
     'seedance-2-5-flash': 'dreamina-seedance-2-5-flash-261115',
     'seedance-2-5': 'dreamina-seedance-2-5-260628',
     'seedance-2-0': 'dreamina-seedance-2-0-260128',
@@ -112,6 +113,7 @@ export function generateBytedanceImages(request: EngineRequest): Promise<Blob[]>
 
 const REFERENCE_CAPS: Readonly<Record<string, number>> = {
     'seedance-2-6': 30,
+    'seedance-2-6-flash': 10,
     'seedance-2-5': 30,
     'seedance-2-5-flash': 10,
 }
@@ -119,6 +121,7 @@ const REFERENCE_CAPS: Readonly<Record<string, number>> = {
 /** The 2.5 generation and later: native audio, and frames or references but not both. */
 const OMNI_SEEDANCE: ReadonlySet<string> = new Set([
     'seedance-2-6',
+    'seedance-2-6-flash',
     'seedance-2-5',
     'seedance-2-5-flash',
 ])
@@ -153,7 +156,7 @@ async function seedanceContent(request: EngineRequest): Promise<Record<string, u
 
     const content: Record<string, unknown>[] = [{ type: 'text', text: request.prompt }]
 
-    // Seedance 2.5 and 2.6 raised the reference-image ceiling from 9 to 30; 2.5 Flash takes 10.
+    // Seedance 2.5 and 2.6 raised the reference-image ceiling from 9 to 30; Flash takes 10.
     const referenceCap = REFERENCE_CAPS[request.modelId] ?? 9
     const stills: readonly (readonly [File | undefined, string])[] = [
         [request.firstFrame, 'first_frame'],

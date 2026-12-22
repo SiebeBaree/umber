@@ -1,14 +1,7 @@
-import type { VideoAssetRule, VideoModel } from './types'
+import type { VideoModel } from './types'
 
 /** What nearly every vendor documents: JPEG, PNG and WebP. */
 const COMMON_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const
-
-/** First and last frame, no reference images beyond them. */
-const BOTH_FRAMES: VideoAssetRule = {
-    lastFrame: true,
-    referenceImages: 0,
-    types: COMMON_IMAGE_TYPES,
-}
 
 /**
  * The video models Umber can drive. Same rules as the image catalog: clip
@@ -24,6 +17,7 @@ export const VIDEO_MODELS: readonly VideoModel[] = [
         name: 'Gemini Omni Flash 1.2',
         provider: 'google',
         kind: 'video',
+        bestFor: '1080p and 4K clips',
         releasedOn: '2026-11-05',
         aspectRatios: ['16:9', '9:16'],
         resolutions: ['720p', '1080p', '4K'],
@@ -104,7 +98,7 @@ export const VIDEO_MODELS: readonly VideoModel[] = [
         resolutions: ['720p', '1080p'],
         durations: { kind: 'range', min: 5, max: 20, step: 1 },
         assets: { lastFrame: true, referenceImages: 0, types: COMMON_IMAGE_TYPES },
-        pricePerSecond: { '720p': 0.17, '1080p': 0.29 },
+        pricePerSecond: { '720p': 0.15, '1080p': 0.24 },
     },
     // A beta on API 2.0: start and end frames, no references. 480p is Kling's
     // draft tier, billed and returned like any other clip. List prices; the
@@ -226,6 +220,20 @@ export const VIDEO_MODELS: readonly VideoModel[] = [
         assets: { lastFrame: true, referenceImages: 30, types: COMMON_IMAGE_TYPES },
         pricePerSecond: { '720p': 0.253, '1080p': 0.622, '4K': 1.011 },
     },
+    // 2.6 at less than half the token price, without 4K and with ten references.
+    // List prices; the launch offer is not applied.
+    {
+        id: 'seedance-2-6-flash',
+        name: 'Seedance 2.6 Flash',
+        provider: 'bytedance',
+        kind: 'video',
+        releasedOn: '2026-12-22',
+        aspectRatios: ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9'],
+        resolutions: ['480p', '720p', '1080p'],
+        durations: { kind: 'range', min: 4, max: 30, step: 1 },
+        assets: { lastFrame: true, referenceImages: 10, types: COMMON_IMAGE_TYPES },
+        pricePerSecond: { '480p': 0.05, '720p': 0.102, '1080p': 0.204 },
+    },
     // Flash is 2.5 at $7 per million tokens instead of $10.70, with ten
     // reference images instead of thirty. These are BytePlus's 16:9 figures.
     {
@@ -238,7 +246,7 @@ export const VIDEO_MODELS: readonly VideoModel[] = [
         resolutions: ['480p', '720p'],
         durations: { kind: 'range', min: 4, max: 30, step: 1 },
         assets: { lastFrame: true, referenceImages: 10, types: COMMON_IMAGE_TYPES },
-        pricePerSecond: { '480p': 0.07, '720p': 0.15 },
+        pricePerSecond: { '480p': 0.0673, '720p': 0.1512 },
     },
     // Seedance 2.5 adds 30-second clips and a far bigger reference budget;
     // ByteDance bills it by output tokens, and these are the 16:9 figures its
@@ -253,8 +261,10 @@ export const VIDEO_MODELS: readonly VideoModel[] = [
         resolutions: ['480p', '720p', '1080p', '4K'],
         durations: { kind: 'range', min: 4, max: 30, step: 1 },
         assets: { lastFrame: true, referenceImages: 30, types: COMMON_IMAGE_TYPES },
-        pricePerSecond: { '480p': 0.1, '720p': 0.23, '1080p': 0.569, '4K': 0.914 },
+        pricePerSecond: { '480p': 0.103, '720p': 0.231, '1080p': 0.569, '4K': 0.914 },
     },
+    // BytePlus prints the 2.0 series in whole cents. These are the tokens behind
+    // them at its list rate: 10,044 a second at 480p and 21,600 at 720p.
     {
         id: 'seedance-2-0-mini',
         name: 'Seedance 2.0 Mini',
@@ -265,7 +275,7 @@ export const VIDEO_MODELS: readonly VideoModel[] = [
         resolutions: ['480p', '720p'],
         durations: { kind: 'range', min: 4, max: 15, step: 1 },
         assets: { lastFrame: true, referenceImages: 9, types: COMMON_IMAGE_TYPES },
-        pricePerSecond: null,
+        pricePerSecond: { '480p': 0.0352, '720p': 0.0756 },
     },
     {
         id: 'seedance-2-0-fast',
@@ -277,7 +287,7 @@ export const VIDEO_MODELS: readonly VideoModel[] = [
         resolutions: ['480p', '720p'],
         durations: { kind: 'range', min: 4, max: 15, step: 1 },
         assets: { lastFrame: true, referenceImages: 9, types: COMMON_IMAGE_TYPES },
-        pricePerSecond: null,
+        pricePerSecond: { '480p': 0.0562, '720p': 0.121 },
     },
     {
         id: 'seedance-2-0',
@@ -289,7 +299,7 @@ export const VIDEO_MODELS: readonly VideoModel[] = [
         resolutions: ['480p', '720p', '1080p', '4K'],
         durations: { kind: 'range', min: 4, max: 15, step: 1 },
         assets: { lastFrame: true, referenceImages: 9, types: COMMON_IMAGE_TYPES },
-        pricePerSecond: { '480p': 0.07, '720p': 0.15, '1080p': 0.37, '4K': 0.78 },
+        pricePerSecond: { '480p': 0.0703, '720p': 0.1512, '1080p': 0.3742, '4K': 0.7776 },
     },
     {
         id: 'seedance-1-pro',
@@ -300,7 +310,7 @@ export const VIDEO_MODELS: readonly VideoModel[] = [
         aspectRatios: ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9'],
         resolutions: ['480p', '720p', '1080p'],
         durations: { kind: 'range', min: 2, max: 12, step: 1 },
-        assets: BOTH_FRAMES,
+        assets: { lastFrame: true, referenceImages: 0, types: COMMON_IMAGE_TYPES },
         pricePerSecond: { '480p': 0.024, '720p': 0.052, '1080p': 0.122 },
     },
     // HappyWan takes the Wan 3 body with longer clips and 50 references.
@@ -309,6 +319,7 @@ export const VIDEO_MODELS: readonly VideoModel[] = [
         name: 'HappyWan',
         provider: 'alibaba',
         kind: 'video',
+        bestFor: 'Long clips with speech',
         releasedOn: '2026-12-08',
         aspectRatios: ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9'],
         resolutions: ['480p', '720p', '1080p'],
@@ -394,7 +405,8 @@ export const VIDEO_MODELS: readonly VideoModel[] = [
         aspectRatios: ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9'],
         resolutions: ['720p'],
         durations: { kind: 'list', seconds: [5, 8, 10] },
-        assets: BOTH_FRAMES,
+        // Like Gen-4 Turbo, it animates a first frame and takes no other still.
+        assets: { lastFrame: false, referenceImages: 0, types: COMMON_IMAGE_TYPES },
         pricePerSecond: 0.12,
     },
     {
@@ -406,7 +418,7 @@ export const VIDEO_MODELS: readonly VideoModel[] = [
         aspectRatios: ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9'],
         resolutions: ['720p'],
         durations: { kind: 'list', seconds: [5, 10] },
-        assets: BOTH_FRAMES,
+        assets: { lastFrame: false, referenceImages: 0, types: COMMON_IMAGE_TYPES },
         pricePerSecond: 0.05,
     },
     // MiniMax's API refuses frames and reference images in the same request,
@@ -476,6 +488,7 @@ export const VIDEO_MODELS: readonly VideoModel[] = [
         durations: { kind: 'range', min: 1, max: 15, step: 1 },
         assets: { lastFrame: false, referenceImages: 0, types: COMMON_IMAGE_TYPES },
         pricePerSecond: { '480p': 0.02, '720p': 0.03, '1080p': 0.14 },
+        inputImagePrice: { free: 0, each: 0.01 },
     },
     {
         id: 'grok-imagine-video-1-5',
@@ -487,6 +500,57 @@ export const VIDEO_MODELS: readonly VideoModel[] = [
         resolutions: ['480p', '720p', '1080p'],
         durations: { kind: 'range', min: 1, max: 15, step: 1 },
         assets: { lastFrame: false, referenceImages: 3, types: COMMON_IMAGE_TYPES },
+        pricePerSecond: { '480p': 0.08, '720p': 0.14, '1080p': 0.25 },
+        inputImagePrice: { free: 0, each: 0.01 },
+    },
+    // No frame slots at Meta or its resellers: a still goes in as a reference
+    // that the prompt points at. References are free.
+    {
+        id: 'muse-video-2',
+        name: 'Muse Video 2',
+        provider: 'meta',
+        kind: 'video',
+        bestFor: 'Speech and sound',
+        restriction: 'Meta does not allow this model in Illinois and Texas.',
+        releasedOn: '2026-12-16',
+        aspectRatios: ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9'],
+        resolutions: ['720p'],
+        durations: { kind: 'range', min: 4, max: 30, step: 1 },
+        assets: {
+            firstFrame: false,
+            lastFrame: false,
+            referenceImages: 20,
+            types: COMMON_IMAGE_TYPES,
+        },
         pricePerSecond: 0.08,
+    },
+    // Runs on a Runway key. References are free, but not next to a first frame.
+    {
+        id: 'pixverse-v7',
+        name: 'PixVerse V7',
+        provider: 'pixverse',
+        kind: 'video',
+        bestFor: 'Animating a picture',
+        releasedOn: '2026-12-15',
+        aspectRatios: ['16:9', '9:16', '1:1', '4:3', '3:4', '3:2', '2:3', '21:9'],
+        resolutions: ['480p', '720p', '1080p', '2K'],
+        durations: { kind: 'range', min: 3, max: 60, step: 1 },
+        assets: { lastFrame: false, referenceImages: 30, types: COMMON_IMAGE_TYPES },
+        pricePerSecond: { '480p': 0.03552, '720p': 0.07104, '1080p': 0.14208, '2K': 0.2664 },
+    },
+    // 1080p and 2K render in these two shapes only. References bill at another
+    // rate that an estimate cannot tell from a first frame, so they are left out.
+    {
+        id: 'heygen-video-1',
+        name: 'HeyGen Video 1',
+        provider: 'heygen',
+        kind: 'video',
+        bestFor: 'Cheap video drafts',
+        releasedOn: '2026-09-30',
+        aspectRatios: ['16:9', '9:16'],
+        resolutions: ['480p', '768p', '1080p', '2K'],
+        durations: { kind: 'range', min: 5, max: 30, step: 1 },
+        assets: { lastFrame: false, referenceImages: 0, types: COMMON_IMAGE_TYPES },
+        pricePerSecond: { '480p': 0.02, '768p': 0.035, '1080p': 0.075, '2K': 0.075 },
     },
 ]
