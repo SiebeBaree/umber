@@ -97,9 +97,17 @@ function keepScrolling(event: KeyboardEvent) {
 }
 
 /** How the creation on show was made: the whole prompt, then what is known about the run. */
-export function Details({ creation }: { readonly creation: Creation }) {
+export function Details({
+    creation,
+    onOpenChange,
+    open,
+}: {
+    readonly creation: Creation
+    readonly onOpenChange: (open: boolean) => void
+    readonly open: boolean
+}) {
     return (
-        <Popover.Root>
+        <Popover.Root onOpenChange={onOpenChange} open={open}>
             <Tooltip label="Details">
                 <Popover.Trigger asChild>
                     <Button aria-label="Details" size="icon" variant="ghost">

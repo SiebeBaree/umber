@@ -72,7 +72,11 @@ export function TopBar({
                     </Button>
                 </Tooltip>
                 <DownloadButton creation={current} />
-                <Details creation={current} />
+                <Details
+                    creation={current}
+                    onOpenChange={viewing.setDetailsOpen}
+                    open={viewing.detailsOpen}
+                />
                 <MoreMenu onReuse={actions.reuse} place={viewing} />
             </div>
         </header>

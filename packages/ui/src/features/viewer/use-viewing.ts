@@ -36,6 +36,8 @@ export interface Viewing extends Place {
     /** Set while the composer is there, and about the picture on show. */
     readonly source: ComposerSource | null
     readonly stopEditing: () => void
+    readonly detailsOpen: boolean
+    readonly setDetailsOpen: (open: boolean) => void
     readonly actions: ViewerActions
 }
 
@@ -43,6 +45,7 @@ export interface Viewing extends Place {
 export function useViewing(opened: Opened, stage: RefObject<HTMLElement | null>): Viewing {
     const { undo } = useGallery()
     const [begun, setBegun] = useState<ComposerSource | null>(null)
+    const [detailsOpen, setDetailsOpen] = useState(false)
     const place = usePlace(opened, begun !== null)
     const { current, go, remove, row, turn, walk } = place
     // A composer is about one picture. Going to another one puts it away.
@@ -82,5 +85,5 @@ export function useViewing(opened: Opened, stage: RefObject<HTMLElement | null>)
         [current, edit, go, remove, reuse, row.compared, stage, turn, undo, walk],
     )
 
-    return { ...place, source, stopEditing, actions }
+    return { ...place, source, stopEditing, detailsOpen, setDetailsOpen, actions }
 }

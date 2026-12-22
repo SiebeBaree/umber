@@ -40,24 +40,36 @@ function isTaken({ defaultPrevented, key, target }: KeyboardEvent): boolean {
     return defaultPrevented || (key === ' ' && target instanceof HTMLButtonElement)
 }
 
+/** One step back per press: out of the details, then the composer, then the viewer. */
+function useStepBack({ detailsOpen, setDetailsOpen, source, stopEditing }: Viewing) {
+    const { close } = useViewer()
+
+    return useCallback(() => {
+        if (detailsOpen) {
+            setDetailsOpen(false)
+        } else if (source === null) {
+            close()
+        } else {
+            stopEditing()
+        }
+    }, [close, detailsOpen, setDetailsOpen, source, stopEditing])
+}
+
 /**
  * The viewer's keyboard. It listens on the window like every other shortcut, so
  * it still answers when nothing in particular has the focus. While a prompt is
  * being written, Escape is the only key it takes.
  *
- * Returns the dialog's own way out, which is one step back per press: out of the
- * composer, then out of the viewer.
+ * Returns the dialog's own way out.
  */
-export function useViewerKeys(
-    windowRef: RefObject<HTMLElement | null>,
-    { actions, source, stopEditing }: Viewing,
-) {
-    const { close, isOpen } = useViewer()
-    const leave = source === null ? close : stopEditing
-    const latest = useRef({ actions, isOpen, leave, source })
+export function useViewerKeys(windowRef: RefObject<HTMLElement | null>, viewing: Viewing) {
+    const { isOpen } = useViewer()
+    const { actions, source } = viewing
+    const stepBack = useStepBack(viewing)
+    const latest = useRef({ actions, isOpen, source, stepBack })
 
     useEffect(() => {
-        latest.current = { actions, isOpen, leave, source }
+        latest.current = { actions, isOpen, source, stepBack }
     })
 
     useEffect(() => {
@@ -69,9 +81,9 @@ export function useViewerKeys(
             }
 
             // The dialog itself handles Escape. One that comes by here closed a
-            // tooltip on its way, and one press has to be enough to leave.
+            // tooltip on its way, and one press has to be enough to step back.
             if (matchesShortcut(event, ESCAPE)) {
-                now.leave()
+                now.stepBack()
             } else if (now.source === null && !isTaken(event)) {
                 const act = KEYS.find(([shortcut]) => matchesShortcut(event, shortcut))?.[1]
 
@@ -93,9 +105,9 @@ export function useViewerKeys(
         (event: KeyboardEvent) => {
             keepFromShortcuts(event)
             event.preventDefault()
-            leave()
+            stepBack()
         },
-        [leave],
+        [stepBack],
     )
 }
 

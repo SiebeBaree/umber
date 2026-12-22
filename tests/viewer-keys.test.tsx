@@ -134,3 +134,18 @@ test('deleting faster than the gallery answers never ends on a deleted picture',
         expect(shown()).toBeUndefined()
     })
 })
+
+test('Escape closes the details before the viewer, also from under a tooltip', async () => {
+    act(() => find('[data-creation-id="new"] button').click())
+    act(() => find('[aria-label="Details"]').click())
+    // Having the focus brings the tooltip up, and that one hears Escape first.
+    act(() => find('[aria-label="Copy prompt"]').focus())
+    expect(find('[role="tooltip"]').textContent).toBe('Copy prompt')
+
+    await press('Escape')
+    expect(find('button[aria-label="Details"]').ariaExpanded).toBe('false')
+    expect(shown()).toBe('new')
+
+    await press('Escape')
+    expect(shown()).toBeUndefined()
+})
