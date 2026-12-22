@@ -36,6 +36,7 @@ const HEADLINES = [
     'Know when the sea lets you cross',
     'One\nline\nafter\nanother',
     'Donaudampfschifffahrtsgesellschaft',
+    '海が渡れるときを知るためのアプリです',
     'Everything you need to plan a walk along the coast, from the first tide of the day to the last',
 ]
 

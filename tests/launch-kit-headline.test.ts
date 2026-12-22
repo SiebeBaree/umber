@@ -59,10 +59,12 @@ describe('a headline in a language without spaces', () => {
         expect(lines.join('')).toBe(text)
     })
 
-    test('starts no line with a mark that belongs to the one before', () => {
-        const lines = everyWrap('もう行っちゃった、「スーパー・ムーン」を（また）見よう！').flat()
+    test('starts no line with a mark or a particle that belongs to the one before', () => {
+        const lines = everyWrap(
+            '行っちゃった、「スーパー・ムーン」を（また）写真でexample.comに',
+        ).flat()
 
-        expect(lines.filter((line) => /^[っゃ、ー・」）！]|[「（]$/u.test(line))).toEqual([])
+        expect(lines.filter((line) => /^[っゃ、ー・」）をでに]|[「（]$/u.test(line))).toEqual([])
     })
 
     test('keeps the Latin words, links, numbers and emoji in it whole', () => {

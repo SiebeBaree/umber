@@ -43,9 +43,12 @@ const GAP = /^[ \u3000]+/u
 /** Ends no line: brackets and quotes that open, and a gap. */
 const OPENS = /[\p{Ps}\p{Pi}"' \u3000]$/u
 
-/** Starts no line: other punctuation, repeat and length marks, and the small kana. */
+/**
+ * Starts no line: other punctuation, repeat and length marks, the small kana, and
+ * a word of one hiragana, which is a particle of the word before it.
+ */
 const FOLLOWS =
-    /^(?:(?![\p{Ps}\p{Pi}])[\p{P}\p{Lm}]|[ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ])/u
+    /^(?:(?![\p{Ps}\p{Pi}])[\p{P}\p{Lm}]|[ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ]|[ぁ-ん]$)/u
 
 function mayBreak(before: string, after: string): boolean {
     return (
