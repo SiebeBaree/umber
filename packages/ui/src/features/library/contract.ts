@@ -37,6 +37,6 @@ export interface LibraryBridge {
     save(file: LibraryFile): Promise<void>
     /** Moves the files to the system trash. Ids without a file are skipped. */
     trash(ids: readonly string[]): Promise<void>
-    /** Shows the file in Finder or Explorer. */
-    reveal(id: string): Promise<void>
+    /** Shows the file in Finder or Explorer. Resolves with false when the creation has no file. */
+    reveal(id: string): Promise<boolean>
 }

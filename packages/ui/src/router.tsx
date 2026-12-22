@@ -10,6 +10,7 @@ import { AppShell } from './components/layout/app-shell'
 import { Button } from './components/ui/button'
 import { CreatePage } from './features/create/create-page'
 import { GalleryPage } from './features/gallery/gallery-page'
+import { LaunchKitPage } from './features/launch-kit/launch-kit-page'
 import { SettingsPage } from './features/settings/settings-page'
 import { TemplatesPage } from './features/templates/templates-page'
 import { UsagePage } from './features/usage/usage-page'
@@ -68,6 +69,12 @@ const templatesRoute = createRoute({
     component: TemplatesPage,
 })
 
+const launchKitRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/templates/app',
+    component: LaunchKitPage,
+})
+
 const usageRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/usage',
@@ -77,6 +84,7 @@ const routeTree = rootRoute.addChildren([
     createRouteDefinition,
     galleryRoute,
     templatesRoute,
+    launchKitRoute,
     settingsRoute,
     usageRoute,
 ])
