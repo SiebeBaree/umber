@@ -89,6 +89,7 @@ async function generateOneImage(request: EngineRequest): Promise<Blob> {
             ? await genImageBody(request)
             : await listedImageBody(request, request.listingId),
     )
+    request.onAccepted?.()
 
     return collectRunwayTask(request, taskId, { minutes: 5, type: 'image/png' })
 }

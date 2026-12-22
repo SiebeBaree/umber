@@ -1,7 +1,8 @@
 // @vitest-environment node
-import { beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { runGeneration } from '../packages/ui/src/features/generate/engine'
+import { LostTouchError } from '../packages/ui/src/features/generate/errors'
 import { verifyOpenRouterKey } from '../packages/ui/src/features/generate/openrouter-api'
 import type { EngineRequest } from '../packages/ui/src/features/generate/request'
 import { httpFetch } from '../packages/ui/src/lib/http'
@@ -15,6 +16,10 @@ const DATA_URL = /^data:image\/png;base64,/u
 
 beforeEach(() => {
     vi.mocked(httpFetch).mockReset()
+})
+
+afterEach(() => {
+    vi.useRealTimers()
 })
 
 function image(cost: number | null = null): Response {
@@ -125,7 +130,7 @@ test('a video is submitted once, followed on its own region and charged when it 
             }),
         )
         .mockResolvedValueOnce(new Response('clip', { headers: { 'Content-Type': 'video/mp4' } }))
-    const onAccepted = vi.fn<(ticket: string) => void>()
+    const onAccepted = vi.fn<(ticket?: string) => void>()
     const onCharged = vi.fn<(usd: number) => void>()
     const [clip] = await runGeneration(
         through('seedance-2-6', 'bytedance/seedance-2.6', {
@@ -159,6 +164,24 @@ test('a video is submitted once, followed on its own region and charged when it 
     }
 })
 
+test('a finished clip that is not stored yet is asked for again, and one that is gone is not', async () => {
+    vi.useFakeTimers()
+    const finished = () => Response.json({ status: 'completed', unsigned_urls: [CLIP_URL] })
+    const request = through('seedance-2-6', 'bytedance/seedance-2.6', { ticket: POLLING_URL })
+    vi.mocked(httpFetch)
+        .mockResolvedValueOnce(finished())
+        .mockResolvedValueOnce(Response.json({}, { status: 404 }))
+        .mockResolvedValueOnce(new Response('clip'))
+    const run = expect(runGeneration(request)).resolves.toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(10_000)
+    await run
+
+    vi.mocked(httpFetch)
+        .mockResolvedValueOnce(finished())
+        .mockResolvedValueOnce(Response.json({}, { status: 410 }))
+    await expect(runGeneration(request)).rejects.toThrow('no longer has this one')
+})
+
 test('a blocked clip reads as refused content', async () => {
     vi.mocked(httpFetch).mockResolvedValueOnce(
         Response.json({
@@ -185,9 +208,9 @@ test('frames next to references are refused before anything is sent', async () =
 
 test('an unclear answer to a video submit never says to just try again', async () => {
     vi.mocked(httpFetch).mockResolvedValueOnce(new Response(null, { status: 503 }))
-    await expect(runGeneration(through('seedance-2-6', 'bytedance/seedance-2.6'))).rejects.toThrow(
-        'Look at your activity',
-    )
+    const run = runGeneration(through('seedance-2-6', 'bytedance/seedance-2.6'))
+    await expect(run).rejects.toThrow('Look at your activity')
+    await expect(run).rejects.toBeInstanceOf(LostTouchError)
     expect(httpFetch).toHaveBeenCalledTimes(1)
 })
 

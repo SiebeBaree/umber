@@ -170,7 +170,7 @@ export type McpReply<Action extends McpAction = McpAction> =
 export class AgentError extends Error {
     constructor(
         message: string,
-        /** `maybe` once a provider had accepted the work, so it still counts as spent. */
+        /** `maybe` when a provider took the work or never answered, so it still counts as spent. */
         readonly charged: 'no' | 'maybe' = 'no',
     ) {
         super(message)

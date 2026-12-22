@@ -1,6 +1,12 @@
 import { httpFetch } from '../../lib/http'
 import type { GenerationMode } from '../create/catalog'
-import { GenerationError, moderationError, offlineError, unexpectedError } from './errors'
+import {
+    AccessError,
+    GenerationError,
+    moderationError,
+    offlineError,
+    unexpectedError,
+} from './errors'
 import type { KeyVerification } from './openai'
 import type { EngineRequest } from './request'
 import { readJson, wait } from './shared'
@@ -95,17 +101,17 @@ export async function toGoogleError(
     const detail = JSON.stringify(await readJson(response))
 
     if (response.status === 401 || (response.status === 400 && /API.?key/iu.test(detail))) {
-        return new GenerationError('Google rejected the key. Check it in Settings.')
+        return new AccessError('Google rejected the key. Check it in Settings.')
     }
 
     if (response.status === 402) {
-        return new GenerationError(
+        return new AccessError(
             'Your Google AI Studio credit is used up. Add some there and try again.',
         )
     }
 
     if (response.status === 403) {
-        return new GenerationError(
+        return new AccessError(
             'Google does not let this key make this. Check the project and its billing in Google AI Studio.',
         )
     }

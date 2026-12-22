@@ -1,5 +1,11 @@
 import { httpFetch } from '../../lib/http'
-import { GenerationError, moderationError, offlineError, unexpectedError } from './errors'
+import {
+    AccessError,
+    GenerationError,
+    moderationError,
+    offlineError,
+    unexpectedError,
+} from './errors'
 import type { EngineRequest } from './request'
 import { awaitJob, encodeDataUri, fetchBinary, readJson, submitOrResume } from './shared'
 
@@ -56,35 +62,43 @@ function headersOf(request: EngineRequest): Readonly<Record<string, string>> {
 /** The codes MiniMax answers with, on a 200, when it is busy or failed to look something up. */
 const PASSING_CODES: ReadonlySet<number | undefined> = new Set([1000, 1001, 1002, 1024, 1033])
 
-/** Translates the `base_resp` codes MiniMax uses instead of HTTP statuses. */
-function checkBaseResp(base: BaseResp | undefined): void {
-    const code = base?.status_code
-
-    if (code === undefined || code === 0) {
-        return
-    }
-
-    if (code === 1004 || code === 2049) {
-        throw new GenerationError('MiniMax rejected the API key. Check it in Settings.')
-    }
-
-    if (code === 1002) {
-        throw new GenerationError(
-            'MiniMax is rate limiting this key. Give it a moment and try again.',
-        )
-    }
-
-    if (code === 1008) {
-        throw new GenerationError(
+/** What a refusal means, whichever of the two APIs it came from. */
+function statusError(status: number): GenerationError {
+    if (status === 402) {
+        return new AccessError(
             'Your MiniMax account is out of credit. Top up in the MiniMax platform.',
         )
     }
 
-    if (code === 1026) {
-        throw moderationError('MiniMax')
+    if (status === 422) {
+        return moderationError('MiniMax')
     }
 
-    throw new GenerationError('MiniMax could not make this one. Try again.')
+    if (status === 429) {
+        return new GenerationError(
+            'MiniMax is rate limiting this key. Give it a moment and try again.',
+        )
+    }
+
+    return unexpectedError('MiniMax', status)
+}
+
+/** The `base_resp` codes MiniMax answers with, as the HTTP status each one stands for. */
+const STATUS_OF_CODE: Readonly<Record<number, number>> = {
+    1002: 429,
+    1004: 401,
+    1008: 402,
+    1026: 422,
+    2049: 401,
+}
+
+/** Throws what a `base_resp` complains about. One without a status here is a plain failure. */
+function checkBaseResp(base: BaseResp | undefined): void {
+    const code = base?.status_code
+
+    if (code !== undefined && code !== 0) {
+        throw statusError(STATUS_OF_CODE[code] ?? 0)
+    }
 }
 
 /**
@@ -206,31 +220,6 @@ interface MinimaxImagesResponse {
     readonly base_resp?: BaseResp
 }
 
-/** The image API reports whole-run failures by HTTP status, not `base_resp`. */
-function imageStatusError(status: number): GenerationError {
-    if (status === 401 || status === 403) {
-        return new GenerationError('MiniMax rejected the API key. Check it in Settings.')
-    }
-
-    if (status === 402) {
-        return new GenerationError(
-            'Your MiniMax account is out of credit. Top up in the MiniMax platform.',
-        )
-    }
-
-    if (status === 422) {
-        return moderationError('MiniMax')
-    }
-
-    if (status === 429) {
-        return new GenerationError(
-            'MiniMax is rate limiting this key. Give it a moment and try again.',
-        )
-    }
-
-    return unexpectedError('MiniMax', status)
-}
-
 /**
  * The edit references as data URIs, refused up front when they would push the
  * body past MiniMax's cap. Base64 grows every file by a third.
@@ -285,7 +274,7 @@ export async function generateMinimaxImages(request: EngineRequest): Promise<Blo
     checkBaseResp(body?.base_resp)
 
     if (!response.ok) {
-        throw imageStatusError(response.status)
+        throw statusError(response.status)
     }
 
     const urls = (body?.data ?? [])
@@ -295,6 +284,8 @@ export async function generateMinimaxImages(request: EngineRequest): Promise<Blo
     if (urls.length === 0) {
         throw new GenerationError('MiniMax returned no images for this prompt.')
     }
+
+    request.onAccepted?.()
 
     return Promise.all(urls.map((url) => fetchBinary('MiniMax', url, 'image/jpeg')))
 }

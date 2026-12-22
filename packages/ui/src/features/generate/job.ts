@@ -44,7 +44,8 @@ interface JobBase {
     readonly count: number
     /** Clip length in seconds; zero for images or a model-selected duration. */
     readonly durationSeconds: number
-    readonly startedAt: number
+    /** Unset on a clip picked up after a restart: nobody knows how long it was really worked on. */
+    readonly startedAt?: number | undefined
 }
 
 /**
@@ -66,8 +67,8 @@ export type GenerationJob =
            * The store owns their object URLs and revokes them.
            */
           readonly outputs: readonly Creation[]
-          /** How long the run took, in milliseconds. */
-          readonly generationMs: number
+          /** How long the run took, in milliseconds. Unknown where `startedAt` is. */
+          readonly generationMs?: number | undefined
       })
 
 export type RunningJob = Extract<GenerationJob, { readonly status: 'running' }>

@@ -1,5 +1,5 @@
 import { httpFetch } from '../../lib/http'
-import { GenerationError, offlineError } from './errors'
+import { AccessError, GenerationError, offlineError } from './errors'
 import type { EngineRequest } from './request'
 import { awaitJob, encodeBase64, fetchBinary, readJson, submitOrResume } from './shared'
 
@@ -90,7 +90,7 @@ interface KlingTask {
 
 async function unwrap<T>(response: Response, providerAction: string): Promise<T> {
     if (response.status === 401) {
-        throw new GenerationError('Kling rejected the key pair. Check both keys in Settings.')
+        throw new AccessError('Kling rejected the key pair. Check both keys in Settings.')
     }
 
     const body = (await readJson(response)) as KlingEnvelope<T> | null
@@ -118,15 +118,11 @@ async function readTask(response: Response): Promise<KlingTask | null> {
 }
 
 /** A task can only be asked about on the path that took it, so `path` is both. */
-async function awaitTask(
-    request: EngineRequest,
-    path: string,
-    minutes: number,
-): Promise<KlingTask> {
+function awaitTask(request: EngineRequest, path: string, minutes: number): Promise<KlingTask> {
     return awaitJob({
         provider: 'Kling',
         url: `${API_ROOT}/${path}`,
-        headers: await headersOf(request),
+        headers: () => headersOf(request),
         intervalMs: 5000,
         minutes,
         read: readTask,
@@ -220,6 +216,7 @@ export async function generateKlingLegacyImages(request: EngineRequest): Promise
         aspect_ratio: request.ratio,
         ...(await klingImageInputs(request)),
     })
+    request.onAccepted?.()
     const finished = await awaitTask(request, path, 5)
     const urls = (finished.task_result?.images ?? [])
         .map((image) => image.url)

@@ -47,6 +47,12 @@ test('failed runs are never put together', () => {
     expect(runsOf([row('a', { failure }), row('b', { failure }), row('c')])).toHaveLength(3)
 })
 
+test('two runs of which nobody knows how long they took stay two runs', () => {
+    const generationMs = undefined
+
+    expect(runsOf([row('a', { generationMs }), row('b', { generationMs })])).toHaveLength(2)
+})
+
 test.each([
     [{ cost: 0.0387, estimatedCost: 0.05 }, '$0.04'],
     [{ estimatedCost: 0.04 }, '~$0.04'],

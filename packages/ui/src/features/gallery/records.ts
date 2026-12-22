@@ -33,7 +33,8 @@ export interface CreationRecord {
     readonly durationSeconds?: number | undefined
     /**
      * How long the run took, in milliseconds, from pressing send to the file
-     * arriving. Absent on rows stored before it was recorded.
+     * arriving. Absent on rows stored before it was recorded and on a clip that
+     * Umber was closed for.
      */
     readonly generationMs?: number | undefined
     /** Epoch milliseconds; the gallery sorts newest first on this. */
@@ -101,7 +102,7 @@ export type UsageRecord = Pick<
     /** Set on a run that made nothing. */
     readonly failure?: {
         readonly reason: string
-        /** `maybe` once the provider had accepted the job: Umber cannot see their bill. */
+        /** `maybe` when the provider took the job or never answered: Umber cannot see their bill. */
         readonly charged: 'no' | 'maybe'
     }
 }

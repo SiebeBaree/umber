@@ -1,6 +1,12 @@
 import { httpFetch } from '../../lib/http'
 import { bflImagePayload } from './bfl-image-payload'
-import { GenerationError, moderationError, offlineError, unexpectedError } from './errors'
+import {
+    AccessError,
+    GenerationError,
+    moderationError,
+    offlineError,
+    unexpectedError,
+} from './errors'
 import type { KeyVerification } from './openai'
 import type { EngineRequest } from './request'
 import { awaitJob, fanOut, fetchBinary, readJson } from './shared'
@@ -40,12 +46,8 @@ function headersOf(request: EngineRequest): Readonly<Record<string, string>> {
 }
 
 function toGenerationError(response: Response): GenerationError {
-    if (response.status === 401 || response.status === 403) {
-        return new GenerationError('Black Forest Labs rejected the API key. Check it in Settings.')
-    }
-
     if (response.status === 402) {
-        return new GenerationError(
+        return new AccessError(
             'Your Black Forest Labs account is out of credits. Top up in the BFL portal.',
         )
     }
@@ -147,6 +149,7 @@ export async function collectBfl(
 async function generateOneImage(request: EngineRequest): Promise<Blob> {
     const path = WIRE_MODEL_IDS[request.modelId] ?? request.modelId
     const job = await submitBfl(request, path, await bflImagePayload(request))
+    request.onAccepted?.()
 
     return collectBfl(request, job, { minutes: 5, type: 'image/png' })
 }

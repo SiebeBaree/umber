@@ -183,27 +183,40 @@ function useLaunch({ adopt, commit, jobsRef }: Omit<ReturnType<typeof useJobs>, 
     )
 }
 
-/** Picks up the clips that were still rendering when Umber last quit. Once, when the keys are in. */
-function useResume(launch: (input: RunInput) => unknown) {
-    const { ready } = useKeys()
-    const resumed = useRef(false)
+/**
+ * Picks up the clips that were still rendering when Umber last quit. Each key
+ * brings back its own, when Umber starts and when it is connected later on.
+ */
+function useResume(
+    launch: (input: RunInput) => unknown,
+    jobsRef: ReturnType<typeof useJobs>['jobsRef'],
+) {
+    const { connections } = useKeys()
+    const seen = useRef<typeof connections>([])
 
     useEffect(() => {
-        if (!ready || resumed.current) {
+        const added = connections.filter((connection) => !seen.current.includes(connection))
+        seen.current = connections
+
+        if (added.length === 0) {
             return
         }
 
-        resumed.current = true
-
         const resume = async () => {
-            for (const { job, ticket } of await listPendingRuns()) {
-                launch({ job: { ...job, resumable: true }, files: { references: [] }, ticket })
+            for (const { id, job, ticket } of await listPendingRuns()) {
+                const payable = added.some(({ providerId }) => providerId === job.via)
+
+                // One that is on the stage is already being waited for.
+                if (payable && !jobsRef.current.some((current) => current.id === id)) {
+                    const resumed = { ...job, startedAt: undefined, resumable: true }
+                    launch({ job: resumed, files: { references: [] }, ticket })
+                }
             }
         }
 
         // An unreadable database has nothing to pick up.
         void resume().catch(() => null)
-    }, [launch, ready])
+    }, [connections, jobsRef, launch])
 }
 
 /** Keeps the shell informed of the runs that quitting would lose. */
@@ -219,7 +232,7 @@ function useReportRunsAtRisk(jobs: readonly GenerationJob[]) {
 export function GenerationProvider({ children }: { readonly children: ReactNode }) {
     const { adopt, commit, jobs, jobsRef } = useJobs()
     const launch = useLaunch({ adopt, commit, jobsRef })
-    useResume(launch)
+    useResume(launch, jobsRef)
     useReportRunsAtRisk(jobs)
 
     const start = useCallback(

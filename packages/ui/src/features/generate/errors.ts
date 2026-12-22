@@ -1,4 +1,4 @@
-/* eslint-disable eslint/max-classes-per-file -- The second class is the first one with a different fate. */
+/* eslint-disable eslint/max-classes-per-file -- The others are the first one with a different fate. */
 /**
  * Thrown for anything the user can act on; `message` is display-ready. Shared
  * by every provider integration, so the composer can tell an actionable
@@ -13,10 +13,17 @@ export class GenerationError extends Error {}
 
 /**
  * Umber lost sight of a run without the provider saying it failed: the network
- * dropped, or it took too long. A video job that was already accepted may still
- * finish over there, so its ticket is kept and asked about again.
+ * dropped, or it took too long. The provider may still make it and charge for it.
+ * A video job that was already accepted keeps its ticket and is asked about again.
  */
 export class LostTouchError extends GenerationError {}
+
+/**
+ * There is no key, or the provider refuses the key or the account behind it.
+ * That says nothing about a video job it already took, so that one keeps its
+ * ticket too, and is asked about again once a key that pays for it is connected.
+ */
+export class AccessError extends GenerationError {}
 
 /** One network-failure sentence, phrased the same for every provider. */
 export function offlineError(providerName: string): LostTouchError {
@@ -40,6 +47,10 @@ export function unexpectedError(providerName: string, status: number): Generatio
         )
     }
 
+    if (status === 401 || status === 403) {
+        return new AccessError(`${providerName} rejected the API key. Check it in Settings.`)
+    }
+
     if (status === 404) {
         return new GenerationError(
             `${providerName} no longer offers this model. Pick another one and try again.`,
@@ -47,7 +58,7 @@ export function unexpectedError(providerName: string, status: number): Generatio
     }
 
     if (status === 408 || status === 504) {
-        return new GenerationError(`${providerName} took too long to answer. Try again.`)
+        return new LostTouchError(`${providerName} took too long to answer. Try again.`)
     }
 
     if (status >= 500) {

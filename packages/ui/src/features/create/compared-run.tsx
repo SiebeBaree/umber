@@ -18,11 +18,13 @@ function costOf(job: GenerationJob): number | null {
     return pictureOf(job)?.cost ?? job.estimatedCost ?? null
 }
 
-/** "$0.04 · 12s", without the price when it is not known. */
-export function detailOf(job: GenerationJob, seconds: number): string {
+/** "$0.04 · 12s", without what is not known. */
+export function detailOf(job: GenerationJob, seconds: number | undefined): string {
     const cost = costOf(job)
 
-    return `${cost === null ? '' : `${formatCost(cost)} · `}${seconds}s`
+    return [cost === null ? null : formatCost(cost), seconds === undefined ? null : `${seconds}s`]
+        .filter((fact) => fact !== null)
+        .join(' · ')
 }
 
 /** One model's answer to the prompt, with nothing under it but its name, price and time. */

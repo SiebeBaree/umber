@@ -149,6 +149,8 @@ async function generateOneV4(request: EngineRequest): Promise<Blob> {
         throw new GenerationError('Ideogram returned no images for this prompt.')
     }
 
+    request.onAccepted?.()
+
     return fetchBinary('Ideogram', url, 'image/png')
 }
 
@@ -217,6 +219,7 @@ export async function generateIdeogramImages(request: EngineRequest): Promise<Bl
 
     const v2 = request.modelId === 'ideogram-v4-5' || request.modelId === 'ideogram-v4-6'
     const urls = v2 ? await generateV2(request) : await generateV3(request)
+    request.onAccepted?.()
 
     return Promise.all(urls.map((url) => fetchBinary('Ideogram', url, 'image/png')))
 }

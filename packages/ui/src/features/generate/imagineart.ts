@@ -120,6 +120,7 @@ async function generateOneImage(request: EngineRequest): Promise<Blob> {
     }
 
     const id = await submitJob(request)
+    request.onAccepted?.()
     const url = await awaitJob({
         provider: 'ImagineArt',
         url: `${API_ROOT}/generations/${encodeURIComponent(id)}/status`,

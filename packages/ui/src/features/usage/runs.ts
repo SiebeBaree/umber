@@ -3,9 +3,14 @@ import type { UsageRecord } from '../gallery/creations-db'
 /** Files of one run are saved together, so their rows are never further apart than this. */
 const SAVED_TOGETHER_MS = 1000
 
-/** What the rows of one run have in common. A run that failed has only the one row. */
+/**
+ * What the rows of one run have in common. A run that failed has only the one row,
+ * and so has a clip without a time, which was picked up after a restart.
+ */
 function runKey({ failure, generationMs, id, modelId, via }: UsageRecord): string {
-    return failure === undefined ? `${modelId} ${via} ${generationMs}` : id
+    return failure !== undefined || generationMs === undefined
+        ? id
+        : `${modelId} ${via} ${generationMs}`
 }
 
 /** An amount nobody knows makes the sum unknown too. */

@@ -19,14 +19,19 @@ function isPassing(status: number): boolean {
     return status === 408 || status === 409 || status === 429 || status >= 500
 }
 
+type JobHeaders = Readonly<Record<string, string>>
+
 /** A job a provider has taken, and how to ask about it. */
 interface JobWatch<T> {
     /** The name to use in the sentence when Umber stops waiting. */
     readonly provider: string
     readonly url: string
-    readonly headers: Readonly<Record<string, string>>
+    /** A function where they can expire during the wait, so that each question gets new ones. */
+    readonly headers: JobHeaders | (() => Promise<JobHeaders>)
     readonly intervalMs: number
     readonly minutes: number
+    /** Set where a 404 says that the thing is not there yet. Elsewhere it is gone for good. */
+    readonly mayComeLater?: boolean
     /** Reads one answer. Null means the job is still going, a failed job throws. */
     readonly read: (response: Response) => Promise<T | null>
 }
@@ -46,15 +51,20 @@ export async function awaitJob<T>(job: JobWatch<T>): Promise<T> {
             await wait(job.intervalMs)
         }
 
-        const response = await httpFetch(job.url, { headers: job.headers }).catch(() => null)
+        const headers = typeof job.headers === 'function' ? await job.headers() : job.headers
+        const response = await httpFetch(job.url, { headers }).catch(() => null)
+
+        const missing = response?.status === 404
 
         // Makers keep a finished file for a day or so, and then the job is gone.
-        if (response?.status === 404 || response?.status === 410) {
+        if (response?.status === 410 || (missing && job.mayComeLater !== true)) {
             throw new GenerationError(`${job.provider} no longer has this one.`)
         }
 
         const result =
-            response === null || isPassing(response.status) ? null : await job.read(response)
+            response === null || missing || isPassing(response.status)
+                ? null
+                : await job.read(response)
 
         if (result !== null) {
             return result
@@ -91,7 +101,8 @@ export async function submitOrResume(
  * A run of four where one call fails is still three pictures the user asked
  * for, so a lone failure is reported back through the request instead of
  * throwing the other three away with it. Every attempt failing is an ordinary
- * failure, and the first reason is the one worth telling.
+ * failure, told in the first reason, unless one got lost halfway: that one may
+ * have been made and charged for all the same.
  */
 export async function fanOut(
     request: EngineRequest,
@@ -108,7 +119,11 @@ export async function fanOut(
         .map((result) => result.reason as unknown)
 
     if (blobs.length === 0) {
-        throw failures[0] ?? new GenerationError('Nothing came back from this run. Try again.')
+        throw (
+            failures.find((failure) => failure instanceof LostTouchError) ??
+            failures[0] ??
+            new GenerationError('Nothing came back from this run. Try again.')
+        )
     }
 
     for (const failure of failures) {

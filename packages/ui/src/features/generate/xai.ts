@@ -1,5 +1,5 @@
 import { httpFetch } from '../../lib/http'
-import { GenerationError, offlineError, unexpectedError } from './errors'
+import { AccessError, GenerationError, offlineError, unexpectedError } from './errors'
 import type { KeyVerification } from './openai'
 import type { EngineRequest } from './request'
 import {
@@ -48,13 +48,15 @@ async function xaiDetailOf(response: Response): Promise<string | undefined> {
  * `invalid-argument`, 401 means no key reached them at all, and 403 is the
  * key's *team* being out of usable credits — never the key itself.
  */
-function toGenerationError(response: Response): GenerationError {
-    if (response.status === 401) {
-        return new GenerationError('xAI rejected the API key. Check it in Settings.')
+async function toGenerationError(response: Response): Promise<GenerationError> {
+    const detail = await xaiDetailOf(response)
+
+    if (response.status === 400 && /API.?key/iu.test(detail ?? '')) {
+        return new AccessError('xAI rejected the API key. Check it in Settings.')
     }
 
     if (response.status === 403) {
-        return new GenerationError(
+        return new AccessError(
             'xAI blocked this run: the key’s team has no usable credits. Check billing in the xAI console.',
         )
     }
@@ -129,7 +131,7 @@ export async function generateXaiImages(request: EngineRequest): Promise<Blob[]>
     }
 
     if (!response.ok) {
-        throw toGenerationError(response)
+        throw await toGenerationError(response)
     }
 
     const parsed = (await readJson(response)) as XaiImagesResponse | null
@@ -182,7 +184,7 @@ async function createVideoRequest(request: EngineRequest): Promise<string> {
     }
 
     if (!created.ok) {
-        throw toGenerationError(created)
+        throw await toGenerationError(created)
     }
 
     const body = (await readJson(created)) as XaiVideoState | null
@@ -197,7 +199,7 @@ async function createVideoRequest(request: EngineRequest): Promise<string> {
 /** One answer about a video: the finished state, or null while it renders. */
 async function readVideo(response: Response): Promise<XaiVideoState | null> {
     if (!response.ok) {
-        throw toGenerationError(response)
+        throw await toGenerationError(response)
     }
 
     const state = (await readJson(response)) as XaiVideoState | null

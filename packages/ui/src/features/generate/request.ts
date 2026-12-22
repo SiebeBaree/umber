@@ -44,6 +44,10 @@ export interface EngineRequest {
      * submit and goes straight to waiting for the clip.
      */
     readonly ticket?: string | undefined
-    /** Hands over that id the moment the provider accepts the job, so it can be written down. */
-    readonly onAccepted?: (ticket: string) => void
+    /**
+     * Called once the provider has taken the run, because from then on it may
+     * charge for it. A video hands over its id, so that it can be written down.
+     * A picture has none: it is not picked up again after a restart.
+     */
+    readonly onAccepted?: (ticket?: string) => void
 }
