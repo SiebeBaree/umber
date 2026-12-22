@@ -87,7 +87,7 @@ export const KEY_PROVIDERS: readonly KeyProvider[] = [
     {
         id: 'openrouter',
         name: PROVIDERS.openrouter.name,
-        unlocks: 'Almost every model with one key',
+        unlocks: 'Most models with one key',
         console: { label: 'OpenRouter', url: 'https://openrouter.ai/settings/keys' },
         setup: [
             {

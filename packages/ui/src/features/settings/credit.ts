@@ -35,6 +35,6 @@ export function creditSentence(model?: Model, settings?: ModeSettings): string {
     const count = price === null || price <= 0 ? 0 : roughly(USABLE / price + 1e-6)
 
     return count < 2
-        ? `${CREDIT} and runs almost every model.`
+        ? `${CREDIT} and runs most models.`
         : `${CREDIT} and is enough for about ${count} ${model?.kind === 'video' ? 'clips' : 'pictures'}.`
 }
