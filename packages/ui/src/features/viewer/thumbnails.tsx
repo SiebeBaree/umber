@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, type MouseEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 
 import { Tooltip } from '../../components/ui/tooltip'
 import { cn } from '../../lib/cn'
@@ -8,11 +8,6 @@ import { useGeneration } from '../generate/generation-context'
 import type { RunningJob } from '../generate/job'
 import { runningFor } from './place'
 import type { Place } from './use-place'
-
-/** The keyboard stays with the viewer, where Space plays a clip and does not press a thumbnail again. */
-function keepFocus(event: MouseEvent) {
-    event.preventDefault()
-}
 
 function Miniature({ creation: { kind, url } }: { readonly creation: Creation }) {
     const classes = 'size-full object-cover'
@@ -57,7 +52,6 @@ function Thumbnail({
                     current && 'ring-2 ring-accent',
                 )}
                 onClick={go}
-                onMouseDown={keepFocus}
                 ref={ref}
                 type="button"
             >

@@ -24,7 +24,7 @@ export function ViewerWindow({ opened }: { readonly opened: Opened }) {
     const editing = source !== null
 
     const onEscapeKeyDown = useViewerKeys(windowRef, viewing)
-    const focus = useWindowFocus(windowRef, opened.creation.id, editing)
+    const focus = useWindowFocus(opened.creation.id, current.id)
     const holding = useHoldingM(windowRef)
     const original = holding && !editing && parent?.kind === 'image' ? parent : undefined
 

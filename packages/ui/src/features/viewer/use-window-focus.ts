@@ -1,4 +1,4 @@
-import { useCallback, useEffect, type RefObject } from 'react'
+import { useCallback, type MouseEvent } from 'react'
 
 import { useReturnFocus } from '../../components/ui/dialog'
 
@@ -11,38 +11,39 @@ function focusWindow(event: Event) {
     }
 }
 
-/**
- * Who has the keyboard: the viewer as it opens and after its composer, and what
- * it was opened from once it closes. Spread the result on the dialog's content.
- */
-export function useWindowFocus(
-    windowRef: RefObject<HTMLElement | null>,
-    openedId: string,
-    editing: boolean,
-) {
-    useEffect(() => {
-        if (!editing && document.activeElement === document.body) {
-            windowRef.current?.focus()
-        }
-    }, [editing, windowRef])
+/** A click leaves the keyboard where it was, so Space still plays the clip after one on the heart. */
+function keepFocus(event: MouseEvent) {
+    if (event.target instanceof Element && event.target.closest('a, button') !== null) {
+        event.preventDefault()
+    }
+}
 
+/**
+ * Who has the keyboard: the viewer while it is open, and what it was opened from
+ * once it closes. Spread the result on the dialog's content.
+ */
+export function useWindowFocus(openedId: string, currentId: string) {
     const giveBack = useCallback(
         (event: Event) => {
-            // The wall may have been laid out anew since, with another tile for the same picture.
-            const tile = document.querySelector<HTMLElement>(
-                `[data-creation-id="${openedId}"] button`,
-            )
+            // The wall may have been laid out anew since, with another tile for the same
+            // picture, or with none for one that was deleted.
+            const tile = [openedId, currentId]
+                .map((id) => document.querySelector(`[data-creation-id="${id}"] button`))
+                .find((button) => button instanceof HTMLElement)
 
             // After Reuse the prompt has the keyboard already, and keeps it.
             if (document.activeElement !== document.body) {
                 event.preventDefault()
-            } else if (tile !== null) {
+            } else if (tile !== undefined) {
                 event.preventDefault()
                 tile.focus()
             }
         },
-        [openedId],
+        [currentId, openedId],
     )
 
-    return useReturnFocus({ onCloseAutoFocus: giveBack, onOpenAutoFocus: focusWindow })
+    return {
+        ...useReturnFocus({ onCloseAutoFocus: giveBack, onOpenAutoFocus: focusWindow }),
+        onMouseDown: keepFocus,
+    }
 }

@@ -84,7 +84,7 @@ function CopyPrompt({ prompt }: { readonly prompt: string }) {
     )
 }
 
-/** Where the keyboard was, so the arrows go on turning pictures while the details are open. */
+/** Leaves the keyboard where it was, so the keys go on turning pictures with the details open and after. */
 function keepFocus(event: Event) {
     event.preventDefault()
 }
@@ -113,6 +113,7 @@ export function Details({ creation }: { readonly creation: Creation }) {
                 aria-label="Details"
                 className={PANEL_CLASSES}
                 collisionPadding={12}
+                onCloseAutoFocus={keepFocus}
                 onEscapeKeyDown={keepFromShortcuts}
                 onKeyDown={keepScrolling}
                 onOpenAutoFocus={keepFocus}
