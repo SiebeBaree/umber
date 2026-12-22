@@ -28,26 +28,32 @@ async function setup(renderer: FakeRenderer, limits: McpSettings['limits'] = [])
         () => rm(directory, { recursive: true, maxRetries: 5, retryDelay: 20 }),
     )
     const ledger = await SpendLedger.open(join(directory, 'spend.json'))
-    const state = { enabled: true }
+    const settings = { enabled: true, access: 'both' as const, limits }
     const jobs = new GenerationJobs({
         dispatch: renderer.dispatch,
         ledger,
         files: new CreationFiles(join(directory, 'files')),
-        settings: () => ({ enabled: state.enabled, access: 'both', limits }),
-        settled: () => {},
+        settings: () => settings,
+        updated: () => {},
     })
-    return { directory, jobs, ledger, state }
+    return { directory, jobs, ledger, settings }
 }
 
-const request = (kind: MediaKind, prompt = 'A vase'): GenerationRequest =>
+const request = (kind: MediaKind, model = 'test'): GenerationRequest =>
     kind === 'image'
-        ? { kind, model: 'test', prompt, count: 1, references: [] }
-        : { kind, model: 'test', prompt, references: [] }
+        ? { kind, model, prompt: 'A vase', count: 1, references: [] }
+        : { kind, model, prompt: 'A vase', references: [] }
+
+const one = (kind: MediaKind) => ({ agent: 'Claude Code', kind, requests: [request(kind)] })
+
+/** Four of a kind: three to run, and one that has to wait its turn. */
+const four = (jobs: GenerationJobs) =>
+    Promise.all(Array.from({ length: 4 }, () => jobs.submit(one('image'))))
 
 test('a job runs until its files are on disk and can be read again after it settled', async () => {
     const renderer = fakeRenderer({ blocked: ['image'] })
     const { jobs, ledger } = await setup(renderer)
-    const { jobId } = await jobs.submit(request('image'))
+    const { jobId } = await jobs.submit(one('image'))
     expect(await jobs.wait(jobId, 5)).toEqual({ jobId, kind: 'image', status: 'running' })
     renderer.release()
     const settled = await jobs.wait(jobId)
@@ -62,56 +68,93 @@ test('a job runs until its files are on disk and can be read again after it sett
     expect(ledger.spent(null)).toBe(0.1)
 })
 
-test('an image and a video run side by side, and a second of a kind is told which job to wait for', async () => {
-    const { jobs } = await setup(fakeRenderer({ blocked: ['image', 'video'] }))
-    const image = await jobs.submit(request('image'))
-    await expect(jobs.submit(request('video'))).resolves.toMatchObject({ status: 'running' })
-    await expect(jobs.submit(request('image', 'Another'))).rejects.toThrow(image.jobId)
+test('jobs beyond the first three of a kind wait their turn, and other kinds do not', async () => {
+    const renderer = fakeRenderer({ blocked: ['image', 'video'] })
+    const { jobs } = await setup(renderer)
+    const images = await four(jobs)
+    expect(images.map(({ status }) => status)).toEqual(['running', 'running', 'running', 'queued'])
+    await expect(jobs.submit(one('video'))).resolves.toMatchObject({ status: 'running' })
+    const last = images.at(-1)?.jobId ?? ''
+    expect(await jobs.wait(last, 5)).toEqual({ jobId: last, kind: 'image', status: 'queued' })
+    renderer.release()
+    expect(await jobs.wait(last)).toMatchObject({ status: 'succeeded' })
+    expect(renderer.generated()).toBe(5)
 })
 
-test('a refusal counts no spend, while a run that went missing counts the estimate', async () => {
-    const refused = await setup(fakeRenderer({ failure: 'refused' }))
-    const first = await refused.jobs.submit(request('image'))
-    expect(await refused.jobs.wait(first.jobId)).toMatchObject({
+test.each([
+    { change: { enabled: false }, reason: 'turned MCP off' },
+    { change: { limits: [{ usd: 0.3, days: 1 as const }] }, reason: 'Your limit of $0.30' },
+])('a queued job is refused when its turn comes after $change', async ({ change, reason }) => {
+    const renderer = fakeRenderer({ blocked: ['image'] })
+    const { jobs, ledger, settings } = await setup(renderer, [{ usd: 5, days: 1 }])
+    const last = (await four(jobs)).at(-1)?.jobId ?? ''
+    Object.assign(settings, change)
+    renderer.release()
+    expect(await jobs.wait(last)).toMatchObject({
         status: 'failed',
-        error: 'The provider said no.',
+        error: expect.stringContaining(reason),
     })
-    expect(refused.ledger.spent(null)).toBe(0)
+    expect(renderer.generated()).toBe(3)
+    expect(ledger.today()).toBeCloseTo(0.3)
+})
 
-    const lost = await setup(fakeRenderer({ failure: 'lost' }))
-    const second = await lost.jobs.submit(request('image'))
-    expect(await lost.jobs.wait(second.jobId)).toMatchObject({
-        status: 'failed',
-        error: expect.stringContaining('may have charged'),
+test('only what may have been charged counts as spent', async () => {
+    const outcome = async (failure: 'refused' | 'late' | 'lost') => {
+        const { jobs, ledger } = await setup(fakeRenderer({ failure }))
+        const { jobId } = await jobs.submit(one('image'))
+        const { status } = await jobs.wait(jobId)
+        return { status, spent: ledger.spent(null) }
+    }
+    expect(await outcome('refused')).toEqual({ status: 'failed', spent: 0 })
+    expect(await outcome('late')).toEqual({ status: 'failed', spent: 0.1 })
+    expect(await outcome('lost')).toEqual({ status: 'failed', spent: 0.1 })
+})
+
+test('a comparison is one job with one price, and survives a model that fails', async () => {
+    const renderer = fakeRenderer({ failure: 'refused', failing: 'b' })
+    const { jobs, ledger } = await setup(renderer)
+    const { estimatedTotalCost, jobId } = await jobs.submit({
+        agent: 'Codex',
+        kind: 'image',
+        requests: [request('image', 'a'), request('image', 'b'), request('image', 'c')],
     })
-    expect(lost.ledger.spent(null)).toBe(0.1)
+    expect(estimatedTotalCost).toBeCloseTo(0.3)
+    expect(await jobs.wait(jobId)).toMatchObject({
+        status: 'succeeded',
+        results: [
+            { modelId: 'a', status: 'succeeded', outputs: [{ id: 'saved' }] },
+            { modelId: 'b', status: 'failed', error: 'The provider said no.' },
+            { modelId: 'c', status: 'succeeded' },
+        ],
+    })
+    expect(ledger.spent(null)).toBeCloseTo(0.2)
 })
 
 test('two submissions at once cannot both fit under one limit', async () => {
     const renderer = fakeRenderer({ blocked: ['image', 'video'], cost: 0.6 })
     const { jobs } = await setup(renderer, [{ usd: 1, days: 7 }])
-    const results = await Promise.allSettled([
-        jobs.submit(request('image')),
-        jobs.submit(request('video')),
-    ])
+    const results = await Promise.allSettled([jobs.submit(one('image')), jobs.submit(one('video'))])
     expect(results.map((result) => result.status)).toEqual(['fulfilled', 'rejected'])
     expect(renderer.generated()).toBe(1)
 })
 
-test('an unpriced request cannot run while any limit is set', async () => {
-    const renderer = fakeRenderer({ cost: null })
-    const { jobs } = await setup(renderer, [{ usd: 5, days: null }])
-    await expect(jobs.submit(request('image'))).rejects.toThrow('no cost estimate')
-    expect(renderer.generated()).toBe(0)
+test('what cannot be paid or priced is refused before anything runs', async () => {
+    const unpriced = fakeRenderer({ cost: null })
+    const limited = await setup(unpriced, [{ usd: 5, days: null }])
+    await expect(limited.jobs.submit(one('image'))).rejects.toThrow('no cost estimate')
+    const keyless = fakeRenderer({ connected: false })
+    const { jobs } = await setup(keyless)
+    await expect(jobs.submit(one('image'))).rejects.toThrow('No key in Umber sells Model test')
+    expect(unpriced.generated() + keyless.generated()).toBe(0)
 })
 
-test('a burst of settling video jobs never evicts a running image job', async () => {
+test('a burst of settling jobs never evicts a running one', async () => {
     const { jobs } = await setup(fakeRenderer({ blocked: ['image'] }))
-    const image = await jobs.submit(request('image'))
-    for (let index = 0; index < 32; index += 1) {
+    const image = await jobs.submit(one('image'))
+    for (let index = 0; index < 101; index += 1) {
         // Each video must settle before the next one is admitted.
         // oxlint-disable-next-line eslint/no-await-in-loop
-        const video = await jobs.submit(request('video', `video ${index}`))
+        const video = await jobs.submit(one('video'))
         // oxlint-disable-next-line eslint/no-await-in-loop
         await jobs.wait(video.jobId)
     }
@@ -120,9 +163,9 @@ test('a burst of settling video jobs never evicts a running image job', async ()
 
 test('a request still being priced does not start once the user turns MCP off', async () => {
     const renderer = fakeRenderer()
-    const { jobs, state } = await setup(renderer)
-    const submitted = jobs.submit(request('image'))
-    state.enabled = false
+    const { jobs, settings } = await setup(renderer)
+    const submitted = jobs.submit(one('image'))
+    settings.enabled = false
     await expect(submitted).rejects.toThrow('turned MCP off')
     expect(renderer.generated()).toBe(0)
 })
@@ -131,7 +174,7 @@ test('a file the disk refuses is still reported, with where the user can find it
     const { directory, jobs } = await setup(fakeRenderer())
     // A file where the folder should be makes every write fail.
     await writeFile(join(directory, 'files'), '')
-    const { jobId } = await jobs.submit(request('image'))
+    const { jobId } = await jobs.submit(one('image'))
     expect(await jobs.wait(jobId)).toMatchObject({
         status: 'succeeded',
         outputs: [{ id: 'saved', path: null, note: expect.stringContaining('Create page') }],

@@ -4,12 +4,19 @@ import {
     AgentError,
     type LimitPeriod,
     type AgentAccess,
+    type AnsweredQuestion,
     type MediaKind,
     type McpSettings,
+    type SpendAnswer,
     type SpendingLimit,
 } from '@umber/ui/mcp'
 
-export const DEFAULT_SETTINGS: McpSettings = { enabled: false, access: 'images', limits: [] }
+/** What a new install starts with. An agent can loop, so there is a cap from the first day. */
+export const DEFAULT_SETTINGS: McpSettings = {
+    enabled: false,
+    access: 'images',
+    limits: [{ usd: 5, days: 1 }],
+}
 
 const ACCESS: readonly AgentAccess[] = ['images', 'videos', 'both']
 /** Display order too: shortest window first, all time last. */
@@ -62,10 +69,31 @@ export function parseSettingsPatch(value: unknown): Partial<McpSettings> {
     return patch
 }
 
+const ANSWERS: readonly SpendAnswer[] = ['once', 'today', 'no']
+
+/** Checks an answer from the renderer. Throws on anything the dialog cannot have sent. */
+export function parseAnswer(question: unknown, value: unknown): [AnsweredQuestion, SpendAnswer] {
+    const answer = ANSWERS.find((candidate) => candidate === value)
+    if (
+        answer === undefined ||
+        typeof question !== 'object' ||
+        question === null ||
+        !('jobs' in question) ||
+        !('untilUsd' in question) ||
+        !Array.isArray(question.jobs) ||
+        typeof question.untilUsd !== 'number'
+    )
+        throw new Error('Malformed answer')
+    const jobs: readonly string[] = question.jobs.filter((id) => typeof id === 'string')
+    return [{ jobs, untilUsd: question.untilUsd }, answer]
+}
+
 export async function readSettings(path: string): Promise<McpSettings> {
     try {
         return {
             ...DEFAULT_SETTINGS,
+            // Settings saved before limits existed mean none. Only a new install gets the default.
+            limits: [],
             ...parseSettingsPatch(JSON.parse(await readFile(path, 'utf8'))),
         }
     } catch {

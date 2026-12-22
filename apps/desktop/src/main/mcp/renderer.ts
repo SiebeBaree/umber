@@ -5,6 +5,9 @@ import type { WebContents } from 'electron'
 
 import { MCP_CHANNELS } from '../../shared/mcp'
 
+/** More than every queue together can have running: three image comparisons and three videos. */
+const MAX_PENDING = 32
+
 /** Event-driven RPC to the already running renderer, with no polling when idle. */
 export class McpRenderer {
     private target: WebContents | undefined
@@ -57,7 +60,7 @@ export class McpRenderer {
         const target = this.target
         if (target === undefined || target.isDestroyed())
             return Promise.reject(new AgentError('Open the Umber window and try again.'))
-        if (this.pending.size >= 16)
+        if (this.pending.size >= MAX_PENDING)
             return Promise.reject(
                 new AgentError('Umber is handling too many requests. Try again in a moment.'),
             )
@@ -76,7 +79,7 @@ export class McpRenderer {
                 // The id ties this reply to `action`, which IPC cannot express in types.
                 if (reply.ok) resolve(reply.value as McpCalls[Action]['output'])
                 else if (reply.message === null) reject(new Error('The Umber renderer failed'))
-                else reject(new AgentError(reply.message))
+                else reject(new AgentError(reply.message, reply.charged))
             }
             this.pending.set(id, { settle, reject, timer })
             target.setBackgroundThrottling(false)

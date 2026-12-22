@@ -160,8 +160,28 @@ test('catalog and estimates use current capabilities and never contact a provide
     })
     expect(await call('estimate', videoRequest)).toMatchObject({
         settings: { modelId: videoModel.id },
+        modelName: videoModel.name,
+        connected: true,
     })
     expect(runGeneration).not.toHaveBeenCalled()
+})
+
+test('a model is listed with its price per image or per second at the defaults', async () => {
+    const listed = async (kind: 'image' | 'video', id: string) => {
+        const { connected } = await call('models', kind)
+        return connected.find((candidate) => candidate['id'] === id)
+    }
+    const image = await call('estimate', { ...request, count: 1 })
+    expect(await listed('image', model.id)).toMatchObject({
+        paidThrough: model.provider,
+        defaultPrice: { usd: expect.closeTo(image.estimatedCost ?? 0, 3), per: 'image' },
+    })
+    const video = await call('estimate', videoRequest)
+    const { settings } = await parseRequest(videoRequest, keys.connectedProviders)
+    const perSecond = (video.estimatedCost ?? 0) / settings.durationSeconds
+    expect(await listed('video', videoModel.id)).toMatchObject({
+        defaultPrice: { usd: expect.closeTo(perSecond, 3), per: 'second' },
+    })
 })
 
 test.each<Partial<ImageRequest>>([
@@ -227,6 +247,27 @@ test('video frames map to the composer slots and clips keep their own type', asy
     expect(outputs).toMatchObject([
         { fileName: expect.stringMatching(/\.mp4$/u), mediaType: 'video/mp4' },
     ])
+})
+
+test('the images of one comparison are filed under its id', async () => {
+    await call('generate', { ...request, count: 1, compareId: 'four-models' })
+    expect(await gallery.listCreations()).toMatchObject([{ compareId: 'four-models' }])
+})
+
+test('what the provider says it charged is passed on, and so is that it may have charged', async () => {
+    vi.mocked(runGeneration).mockImplementationOnce(({ onCharged }) => {
+        onCharged?.(0.12)
+        return Promise.resolve([testMedia('one'), testMedia('two')])
+    })
+    const { chargedCost } = await call('generate', request)
+    expect(chargedCost).toBeCloseTo(0.12)
+    vi.mocked(runGeneration).mockImplementationOnce(({ onAccepted }) => {
+        onAccepted?.('ticket')
+        return Promise.reject(new Error('The clip failed.'))
+    })
+    expect(
+        await serveMcp({ id: 'job', action: 'generate', input: videoRequest }, keys, generation),
+    ).toMatchObject({ ok: false, message: expect.any(String), charged: 'maybe' })
 })
 
 test('a model without a connected provider is refused with the way to fix it', async () => {

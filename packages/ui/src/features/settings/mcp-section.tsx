@@ -1,4 +1,4 @@
-import { Check, Copy, Plus, X } from 'lucide-react'
+import { Plus, X } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
 
 import { Button } from '../../components/ui/button'
@@ -6,6 +6,7 @@ import {
     SegmentedControl,
     type SegmentedControlOption,
 } from '../../components/ui/segmented-control'
+import { Tooltip } from '../../components/ui/tooltip'
 import { cn } from '../../lib/cn'
 import type {
     LimitUsage,
@@ -15,13 +16,13 @@ import type {
     SpendingLimit,
 } from '../mcp/contract'
 import { useMcp } from '../mcp/mcp-context'
-import { useCopyText } from '../mcp/use-copy-text'
 import { AddLimitDialog, periodLabel } from './add-limit-dialog'
+import { McpApps } from './mcp-apps'
 
 /**
- * MCP for agents: one switch, what agents may generate, and how much they may
- * spend. The shell owns the listener and enforces all three; this section only
- * reads and writes the settings.
+ * MCP for agents: one switch, the apps that use Umber, what agents may make and
+ * how much they may spend. The shell owns the listener and enforces the rest;
+ * this section only reads and writes the settings.
  */
 
 const ACCESS_OPTIONS: readonly SegmentedControlOption<AgentAccess>[] = [
@@ -29,17 +30,6 @@ const ACCESS_OPTIONS: readonly SegmentedControlOption<AgentAccess>[] = [
     { value: 'videos', label: 'Videos' },
     { value: 'both', label: 'Both' },
 ]
-
-/** Enough for an agent to register Umber in whichever app it runs in. */
-function connectInstructions(url: string): string {
-    return `Add Umber, the image and video app on this computer, as an MCP server named "umber". It is a Streamable HTTP server at ${url} and needs no authentication.
-
-T3 Code: use your t3_mcp_server_update tool, or add the URL in Settings > Tools.
-Claude Code: claude mcp add --transport http --scope user umber ${url}
-Codex: codex mcp add umber --url ${url}
-
-New sessions get the tools.`
-}
 
 /** Whole dollars stay whole, so a limit reads "$10" rather than "$10.00". */
 function formatUsd(amount: number): string {
@@ -79,34 +69,6 @@ function EnabledSwitch({
     )
 }
 
-function CopyForAgent({ status }: { readonly status: McpStatus }) {
-    const { copied, failed, copy, reset } = useCopyText(connectInstructions(status.url))
-    return (
-        <Button onBlur={reset} onClick={copy} size="sm" variant="glass">
-            {copied ? <Check aria-hidden className="text-accent" /> : <Copy aria-hidden />}
-            {copied ? 'Copied' : failed ? 'Could not copy' : 'Copy for agent'}
-        </Button>
-    )
-}
-
-/** Running, starting or failed, in the line under the title. */
-function StatusLine({
-    status,
-    error,
-}: {
-    readonly status: McpStatus
-    readonly error: string | null
-}) {
-    const problem = error ?? status.error
-    if (problem !== null) return <p className="mt-0.5 text-[13px] text-rose-600">{problem}</p>
-    if (!status.enabled) return null
-    return (
-        <p className="mt-0.5 text-[13px] text-muted">
-            {status.listening ? `Running at ${status.url}` : 'Starting...'}
-        </p>
-    )
-}
-
 function LimitRow({
     limit,
     onRemove,
@@ -117,22 +79,16 @@ function LimitRow({
     const reached = limit.spent >= limit.usd
     const name = `${formatUsd(limit.usd)} ${periodLabel(limit.days)}`
     const remove = useCallback(() => onRemove(limit), [limit, onRemove])
-    const fill = useMemo(
-        () => ({ width: `${Math.min(100, (limit.spent / limit.usd) * 100)}%` }),
-        [limit.spent, limit.usd],
-    )
+
     return (
-        <li className="py-3">
-            <div className="flex items-center gap-3">
-                <span className="flex-1 text-sm font-medium">{name}</span>
-                <span
-                    className={cn(
-                        'text-[13px] tabular-nums',
-                        reached ? 'text-rose-600' : 'text-muted',
-                    )}
-                >
-                    ${limit.spent.toFixed(2)} spent
-                </span>
+        <li className="flex h-11 items-center gap-3">
+            <span className="flex-1 text-sm tabular-nums">{name}</span>
+            <span
+                className={cn('text-[13px] tabular-nums', reached ? 'text-rose-600' : 'text-muted')}
+            >
+                ${limit.spent.toFixed(2)} spent
+            </span>
+            <Tooltip label="Remove this limit">
                 <Button
                     aria-label={`Remove the ${name} limit`}
                     className="-me-2"
@@ -142,16 +98,7 @@ function LimitRow({
                 >
                     <X aria-hidden />
                 </Button>
-            </div>
-            <div
-                aria-hidden
-                className="me-9 mt-2 h-[3px] overflow-hidden rounded-full bg-ink/[0.08]"
-            >
-                <div
-                    className={cn('h-full rounded-full', reached ? 'bg-rose-600' : 'bg-accent')}
-                    style={fill}
-                />
-            </div>
+            </Tooltip>
         </li>
     )
 }
@@ -174,26 +121,24 @@ function SpendingLimits({
         (limit: SpendingLimit) => onChange(settings.filter((kept) => kept.days !== limit.days)),
         [settings, onChange],
     )
+
     return (
-        <div className="mt-5 border-t border-ink/[0.07] pt-4">
-            <div className="flex items-center justify-between gap-3">
-                <h3 className="text-[13px] font-semibold">Spending limits</h3>
-                <Button className="-me-2.5" onClick={open} size="sm" variant="ghost">
+        <>
+            <div className="flex h-11 items-center gap-3">
+                <h3 className="flex-1 text-sm font-medium">Spending limits</h3>
+                {limits.length === 0 ? <span className="text-[13px] text-muted">None</span> : null}
+                <Button className="-me-3.5" onClick={open} size="sm" variant="ghost">
                     <Plus aria-hidden />
                     Add limit
                 </Button>
             </div>
-            {limits.length === 0 ? (
-                <p className="mt-1 text-[13px] text-muted">None. Agents can spend without a cap.</p>
-            ) : (
-                <ul className="mt-1 divide-y divide-ink/[0.06]">
-                    {limits.map((limit) => (
-                        <LimitRow key={String(limit.days)} limit={limit} onRemove={remove} />
-                    ))}
-                </ul>
-            )}
+            <ul>
+                {limits.map((limit) => (
+                    <LimitRow key={String(limit.days)} limit={limit} onRemove={remove} />
+                ))}
+            </ul>
             <AddLimitDialog onAdd={add} onOpenChange={setAdding} open={adding} />
-        </div>
+        </>
     )
 }
 
@@ -214,38 +159,43 @@ function useSettingsActions(
 }
 
 export function McpSection() {
-    const { available, busy, error, status, update } = useMcp()
+    const { bridge, busy, error, status, update } = useMcp()
     const { setAccess, setLimits, toggle } = useSettingsActions(status, update)
-    if (!available) return null
+    if (bridge === undefined) return null
+
+    const problem = error ?? status?.error ?? null
+
     return (
         <section aria-labelledby="settings-mcp" className="glass rounded-3xl p-6">
-            <div className="flex items-center gap-3">
-                <div className="min-w-0 flex-1">
-                    <h2 className="font-semibold" id="settings-mcp">
-                        MCP
-                    </h2>
-                    {status === null ? null : <StatusLine error={error} status={status} />}
-                </div>
-                {status?.listening ? <CopyForAgent status={status} /> : null}
+            <div className="flex items-center justify-between gap-4">
+                <h2 className="font-semibold" id="settings-mcp">
+                    MCP
+                </h2>
                 <EnabledSwitch
                     checked={status?.enabled ?? false}
                     disabled={busy || status === null}
                     onChange={toggle}
                 />
             </div>
+            {problem === null ? null : (
+                <p className="mt-2 text-[13px] text-rose-600" role="alert">
+                    {problem}
+                </p>
+            )}
             {status?.enabled ? (
-                <>
-                    <div className="mt-5 flex items-center justify-between gap-3 border-t border-ink/[0.07] pt-4">
-                        <h3 className="text-[13px] font-semibold">Agents can generate</h3>
+                <div className="mt-3 -mb-2">
+                    {status.listening ? <McpApps url={status.url} /> : null}
+                    <div className="mt-4 flex h-11 items-center justify-between gap-3">
+                        <h3 className="text-sm font-medium">Agents can make</h3>
                         <SegmentedControl
-                            aria-label="What agents can generate"
+                            aria-label="What agents can make"
                             onValueChange={setAccess}
                             options={ACCESS_OPTIONS}
                             value={status.access}
                         />
                     </div>
                     <SpendingLimits limits={status.limits} onChange={setLimits} />
-                </>
+                </div>
             ) : null}
         </section>
     )

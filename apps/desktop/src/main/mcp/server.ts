@@ -2,16 +2,16 @@ import { createServer, type IncomingMessage, type Server } from 'node:http'
 
 import { toNodeHandler } from '@modelcontextprotocol/node'
 import { createMcpHandler } from '@modelcontextprotocol/server'
+import type { AnsweredQuestion, SpendAnswer, SpendQuestion } from '@umber/ui/mcp'
 
-import { GenerationJobs } from './jobs'
+import { GenerationJobs, type JobsOptions } from './jobs'
 import { createTools, type ToolsOptions } from './tools'
 
 const PATH = '/mcp'
 
-export interface McpListenerOptions extends Omit<ToolsOptions, 'jobs'> {
+export interface McpListenerOptions
+    extends Omit<ToolsOptions, 'jobs'>, Pick<JobsOptions, 'updated'> {
     readonly port: number
-    /** Called once a generation settles and its spend is counted. */
-    readonly settled: () => void
 }
 
 /**
@@ -71,6 +71,15 @@ export class McpListener {
 
     get busy(): boolean {
         return this.jobs.busy
+    }
+
+    /** What the person has to decide before an agent's jobs go on. */
+    get question(): SpendQuestion | null {
+        return this.jobs.approvals.question
+    }
+
+    answer = (question: AnsweredQuestion, answer: SpendAnswer): void => {
+        this.jobs.approvals.answer(question, answer)
     }
 
     /** Forgets settled jobs and deletes the copies agents were given. */

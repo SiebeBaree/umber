@@ -11,11 +11,13 @@ import {
 
 import { useGeneration } from '../generate/generation-context'
 import { useKeys } from '../keys/keys-context'
-import type { McpBridge, McpSettings, McpStatus } from './contract'
+import type { AnsweredQuestion, McpBridge, McpSettings, McpStatus, SpendAnswer } from './contract'
 import { serveMcp } from './service'
+import { SpendQuestionDialog } from './spend-question-dialog'
 
 interface McpContextValue {
-    readonly available: boolean
+    /** Undefined outside the desktop app, where agents have nothing to connect to. */
+    readonly bridge: McpBridge | undefined
     readonly status: McpStatus | null
     readonly busy: boolean
     readonly error: string | null
@@ -92,11 +94,23 @@ export function McpProvider({
     const reset = useCallback(async () => {
         if (bridge !== undefined) setStatus(await bridge.reset())
     }, [bridge, setStatus])
+    const answer = useCallback(
+        (question: AnsweredQuestion, value: SpendAnswer) => {
+            // Unanswered, the question stays up and turns into a no by itself.
+            void bridge?.answer(question, value).catch(() => null)
+        },
+        [bridge],
+    )
     const value = useMemo(
-        () => ({ available: bridge !== undefined, status, busy, error, update, reset }),
+        () => ({ bridge, status, busy, error, update, reset }),
         [bridge, status, busy, error, update, reset],
     )
-    return <McpContext.Provider value={value}>{children}</McpContext.Provider>
+    return (
+        <McpContext.Provider value={value}>
+            {children}
+            <SpendQuestionDialog onAnswer={answer} question={status?.question ?? null} />
+        </McpContext.Provider>
+    )
 }
 
 export function useMcp() {
