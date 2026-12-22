@@ -1,0 +1,135 @@
+import { outerRatio } from './devices'
+import type { MeasureText, TextStyle } from './fit-text'
+import {
+    deviceAt,
+    isBeside,
+    placeText,
+    rowsOf,
+    typeSize,
+    type BoardContent,
+    type BoardLayout,
+    type LayoutInput,
+    type PlacedDevice,
+    type PlacedText,
+    type TextBox,
+} from './layout-parts'
+
+/** Full colour: heavy type over leaning devices that run on from one board into the next. */
+
+const STYLE: TextStyle = { weight: 800, tracking: -0.032, leading: 0.95 }
+
+const LEAN = (12 * Math.PI) / 180
+
+function headline(
+    text: string,
+    box: Omit<TextBox, 'align' | 'growth' | 'style'>,
+    measure: MeasureText,
+): PlacedText | null {
+    return text === ''
+        ? null
+        : placeText(text, { ...box, style: STYLE, align: 'left', growth: 1.5 }, measure)
+}
+
+/**
+ * A leaning device by its centre and the height its highest corner reaches. One
+ * that ends before the board does hangs in the middle of what is left.
+ */
+function leaning(
+    board: number,
+    shot: BoardContent,
+    place: { readonly centre: number; readonly top: number; readonly width: number },
+    floor: number,
+): PlacedDevice {
+    const height = place.width * outerRatio(shot)
+    const reach = (height * Math.cos(LEAN) + place.width * Math.sin(LEAN)) / 2
+    const spare = Math.max(0, floor - place.top - 2 * reach)
+
+    return {
+        ...deviceAt(board, shot, {
+            x: place.centre - place.width / 2,
+            y: place.top + reach - height / 2 + spare / 2,
+            width: place.width,
+        }),
+        angle: LEAN,
+    }
+}
+
+function stacked(input: LayoutInput, shot: BoardContent): BoardLayout {
+    const { boards, index, measure, size } = input
+    const { height, width } = size
+    const type = typeSize(size, 0.108)
+    const pad = height * 0.05
+    const zone = rowsOf(size) * type * STYLE.leading
+    const top = shot.headline === '' ? height * 0.08 : pad + zone + height * 0.015
+    const ratio = outerRatio(shot)
+    const outer = Math.min(width * 0.8, ((height - top) * 1.6) / ratio)
+    const reach = (outer * (Math.cos(LEAN) + ratio * Math.sin(LEAN))) / 2
+    // Far enough over the edge to be seen on the next board. Less would look like a mistake there.
+    const centre = Math.max(width * 0.62, width * 1.14 - reach)
+    const place = { centre, top, width: outer }
+    const before = boards[index - 1]
+
+    return {
+        size,
+        headline: headline(
+            shot.headline,
+            {
+                x: width * 0.075,
+                y: pad,
+                width: width * 0.86,
+                height: zone,
+                size: type,
+                anchor: 'top',
+            },
+            measure,
+        ),
+        devices: [
+            ...(before === undefined
+                ? []
+                : [leaning(index - 1, before, { ...place, centre: place.centre - width }, height)]),
+            leaning(index, shot, place, height),
+        ],
+    }
+}
+
+/** How many devices fit in the half of a wide board that the text leaves free. */
+const IN_A_ROW = 3
+
+function beside({ boards, index, measure, size }: LayoutInput, shot: BoardContent): BoardLayout {
+    const { height, width } = size
+    const outer = Math.min(width * 0.32, (height * 1.2) / outerRatio(shot))
+    const first = shot.headline === '' ? 0.36 : 0.7
+    const following = [...boards.slice(index), ...boards.slice(0, index)].slice(0, IN_A_ROW)
+
+    return {
+        size,
+        headline: headline(
+            shot.headline,
+            {
+                x: width * 0.06,
+                y: height * 0.09,
+                width: width * 0.42,
+                height: height * 0.82,
+                size: typeSize(size, 0.107),
+                anchor: 'middle',
+            },
+            measure,
+        ),
+        devices: following.map((next, step) =>
+            leaning(
+                (index + step) % boards.length,
+                next,
+                {
+                    centre: width * first + step * outer * 1.14,
+                    top: height * (0.08 * step - 0.12),
+                    width: outer,
+                },
+                height,
+            ),
+        ),
+    }
+}
+
+export function layoutBold(input: LayoutInput, shot: BoardContent): BoardLayout {
+    return isBeside(input.size, shot) ? beside(input, shot) : stacked(input, shot)
+}
