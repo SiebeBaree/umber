@@ -115,7 +115,7 @@ export class Library {
 
     private constructor(
         private readonly options: LibraryOptions,
-        private chosenFolder?: string,
+        private chosenFolder?: string | undefined,
         private readonly files = new Map<string, string>(),
     ) {}
 
@@ -158,9 +158,16 @@ export class Library {
         return this.serialize(() => this.trashEach(ids))
     }
 
-    /** Everything it ever wrote. Files that would not go are still listed for the next try. */
+    /**
+     * Everything it ever wrote, and then the choice of folder. With files that
+     * would not go it rejects first, and both are still there for the next try.
+     */
     trashAll(): Promise<void> {
-        return this.serialize(() => this.trashEach([...this.files.keys()]))
+        return this.serialize(async () => {
+            await this.trashEach([...this.files.keys()])
+            this.chosenFolder = undefined
+            await this.persist()
+        })
     }
 
     /** The path of the creation's file, unless there is none any more. */

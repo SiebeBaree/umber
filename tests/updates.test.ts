@@ -250,6 +250,8 @@ test('a failed installation returns to a recoverable state that still guards the
     nativeUpdater.emit('update-downloaded')
     await Promise.resolve()
     mocks.install.mockImplementationOnce(() => {
+        nativeUpdater.emit('before-quit-for-update')
+        expect(quitGuard.leaving).toBe(true)
         autoUpdater.emit('error', new Error('Permission denied'))
     })
     quitGuard.report(2)
@@ -257,6 +259,8 @@ test('a failed installation returns to a recoverable state that still guards the
     await invoke(UPDATE_CHANNELS.install)
     await vi.advanceTimersByTimeAsync(0)
     expect(quitGuard.holds).toBe(true)
+    // Or the next window would close for good, runs and all.
+    expect(quitGuard.leaving).toBe(false)
     quitGuard.report(0)
     expect(invoke(UPDATE_CHANNELS.status)).toMatchObject({
         state: 'error',

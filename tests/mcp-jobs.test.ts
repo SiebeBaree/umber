@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 
 import { CreationFiles } from '../apps/desktop/src/main/mcp/files'
 import { GenerationJobs } from '../apps/desktop/src/main/mcp/jobs'
@@ -94,7 +94,7 @@ test.each([
         status: 'failed',
         error: expect.stringContaining(reason),
     })
-    expect(renderer.generated()).toBe(3)
+    await vi.waitFor(() => expect(renderer.generated()).toBe(3))
     expect(ledger.today()).toBeCloseTo(0.3)
 })
 
@@ -108,6 +108,27 @@ test('only what may have been charged counts as spent', async () => {
     expect(await outcome('refused')).toEqual({ status: 'failed', spent: 0 })
     expect(await outcome('late')).toEqual({ status: 'failed', spent: 0.1 })
     expect(await outcome('lost')).toEqual({ status: 'failed', spent: 0.1 })
+})
+
+test('a job that is running already counts when Umber stops, and one that waits does not', async () => {
+    const renderer = fakeRenderer({ blocked: ['image'], failure: 'refused' })
+    const { directory, jobs, ledger } = await setup(renderer, [{ usd: 5, days: 1 }])
+    const last = (await four(jobs)).at(-1)?.jobId ?? ''
+    await vi.waitFor(() => expect(renderer.generated()).toBe(3))
+    // What the next start finds after a quit or a crash right now.
+    const restarted = await SpendLedger.open(join(directory, 'spend.json'))
+    expect(restarted.spent(1)).toBeCloseTo(0.3)
+    // Settings says the same, and the job in the queue only takes from what is left.
+    expect(ledger.remaining([{ usd: 5, days: 1 }])[0]?.spent).toBeCloseTo(0.3)
+    expect(ledger.remaining([{ usd: 5, days: 1 }])[0]?.remaining).toBeCloseTo(4.6)
+
+    // A refusal gives it back.
+    renderer.release()
+    await jobs.wait(last)
+    expect(ledger.spent(1)).toBe(0)
+    await vi.waitFor(async () => {
+        expect((await SpendLedger.open(join(directory, 'spend.json'))).spent(null)).toBe(0)
+    })
 })
 
 test('a comparison is one job with one price, and survives a model that fails', async () => {
@@ -135,7 +156,7 @@ test('two submissions at once cannot both fit under one limit', async () => {
     const { jobs } = await setup(renderer, [{ usd: 1, days: 7 }])
     const results = await Promise.allSettled([jobs.submit(one('image')), jobs.submit(one('video'))])
     expect(results.map((result) => result.status)).toEqual(['fulfilled', 'rejected'])
-    expect(renderer.generated()).toBe(1)
+    await vi.waitFor(() => expect(renderer.generated()).toBe(1))
 })
 
 test('what cannot be paid or priced is refused before anything runs', async () => {

@@ -44,9 +44,9 @@ export interface LibraryBridge {
      */
     trash(ids: readonly string[]): Promise<void>
     /**
-     * The same for every file Umber wrote, for Erase all data. The shell goes by
-     * its own list, so files that would not go can be tried again when the
-     * gallery no longer knows them.
+     * The same for every file Umber wrote, for Erase all data, and later files go
+     * to the usual folder again. The shell goes by its own list, so files that
+     * would not go can be tried again when the gallery no longer knows them.
      */
     trashAll(): Promise<void>
     /** Shows the file in Finder or Explorer. Resolves with false when the creation has no file. */

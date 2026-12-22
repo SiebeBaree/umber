@@ -133,7 +133,7 @@ test('updates validate every field, keep one limit per period and reset clears s
         { usd: 2, days: 7 },
         { usd: 10, days: null },
     ])
-    await ledger.record(1.5)
+    await ledger.settle(ledger.reserve([], 1.5), 1.5)
     expect(mcp.status().limits).toEqual([
         { usd: 2, days: 7, spent: 1.5 },
         { usd: 10, days: null, spent: 1.5 },
@@ -161,8 +161,8 @@ test('the ledger rolls windows, survives a restart and refuses what a limit cann
     const ledger = await SpendLedger.open(path)
     const day = 86_400_000
     const now = Date.now()
-    await ledger.record(4, now - 10 * day)
-    await ledger.record(1, now - day / 2)
+    await ledger.settle(ledger.reserve([], 4), 4, now - 10 * day)
+    await ledger.settle(ledger.reserve([], 1), 1, now - day / 2)
     expect(ledger.spent(1)).toBe(1)
     expect(ledger.spent(7)).toBe(1)
     expect(ledger.spent(30)).toBe(5)
@@ -170,10 +170,10 @@ test('the ledger rolls windows, survives a restart and refuses what a limit cann
     expect((await SpendLedger.open(path)).spent(null)).toBe(5)
 
     const limits = [{ usd: 2, days: 7 as const }]
-    const release = ledger.reserve(limits, 0.6)
+    const hold = ledger.reserve(limits, 0.6)
     // The first request's hold counts against the second until it settles.
     expect(() => ledger.reserve(limits, 0.6)).toThrow('$0.40 left')
-    release()
+    ledger.release(hold)
     expect(() => ledger.reserve(limits, 0.6)).not.toThrow()
     expect(() => ledger.reserve(limits, null)).toThrow('no cost estimate')
     expect(() => ledger.reserve([], null)).not.toThrow()
