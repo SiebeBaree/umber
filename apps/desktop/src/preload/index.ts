@@ -25,6 +25,9 @@ const bridge: UmberBridge = {
         status: () => ipcRenderer.invoke(MCP_CHANNELS.status),
         update: (patch) => ipcRenderer.invoke(MCP_CHANNELS.update, patch),
         reset: () => ipcRenderer.invoke(MCP_CHANNELS.reset),
+        answer: (question, answer) => ipcRenderer.invoke(MCP_CHANNELS.answer, question, answer),
+        apps: () => ipcRenderer.invoke(MCP_CHANNELS.apps),
+        connect: (app) => ipcRenderer.invoke(MCP_CHANNELS.connect, app),
         onStatus: (listener) => {
             const receive = (_event: IpcRendererEvent, status: McpStatus) => listener(status)
             ipcRenderer.on(MCP_CHANNELS.changed, receive)

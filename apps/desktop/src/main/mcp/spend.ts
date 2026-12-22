@@ -45,7 +45,20 @@ function parseLedger(value: unknown): Ledger {
     return EMPTY
 }
 
-const money = (amount: number) => `$${amount.toFixed(2)}`
+export function money(amount: number): string {
+    return amount > 0 && amount < 0.005 ? 'less than $0.01' : `$${amount.toFixed(2)}`
+}
+
+/** The costs together, or null when one of them is unknown. */
+export function totalOf(costs: readonly (number | null)[]): number | null {
+    return costs.reduce<number | null>(
+        (sum, cost) => (sum === null || cost === null ? null : sum + cost),
+        0,
+    )
+}
+
+/** A tenth of a cent of slack absorbs floating point sums. */
+export const SLACK = 0.001
 
 function periodText(days: LimitPeriod): string {
     if (days === null) return 'in total'
@@ -83,6 +96,11 @@ export class SpendLedger {
         )
     }
 
+    /** What agents spent in the last day, plus what they are already allowed to spend. */
+    today(): number {
+        return this.spent(1) + this.reserved
+    }
+
     usage(limits: readonly SpendingLimit[]): readonly LimitUsage[] {
         return limits.map(({ days, usd }) => ({ usd, days, spent: this.spent(days) }))
     }
@@ -109,8 +127,7 @@ export class SpendLedger {
             )
         const amount = cost ?? 0
         for (const limit of this.remaining(limits)) {
-            // A tenth of a cent of slack absorbs floating point sums.
-            if (amount > limit.remaining + 0.001)
+            if (amount > limit.remaining + SLACK)
                 throw new AgentError(
                     `This request costs about ${money(amount)}. Your limit of ${money(limit.usd)} ${periodText(limit.days)} has ${money(limit.remaining)} left.`,
                 )

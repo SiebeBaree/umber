@@ -8,7 +8,9 @@ import {
     type Model,
     type VideoModel,
 } from '../create/catalog'
-import { getCreation, type CreationRecord } from '../gallery/creations-db'
+import { estimateCost } from '../create/pricing'
+import { getCreation } from '../gallery/creations-db'
+import type { CreationRecord } from '../gallery/records'
 import type { GenerationApi } from '../generate/generation-context'
 import type { KeysApi } from '../keys/keys-context'
 import {
@@ -22,44 +24,51 @@ import {
 } from './contract'
 import { costOf, defaultSettings, parseRequest } from './request'
 
-function describeImageModel(model: ImageModel, paidThrough: string) {
-    const settings = defaultSettings(model)
+/** What one image or one second costs with the defaults, for an agent to choose by. */
+function defaultPrice(model: Model) {
+    const usd = estimateCost(model, { ...defaultSettings(model), durationSeconds: 1 })
+    if (usd === null) return null
+    // The catalog's decimals do not survive floating point, and nobody needs 0.30000000000000004.
+    return { usd: Number(usd.toFixed(4)), per: model.kind === 'image' ? 'image' : 'second' }
+}
+
+function describeModel(model: Model, paidThrough: string) {
     return {
         id: model.id,
         name: model.name,
         providerId: model.provider,
         paidThrough,
+        bestFor: model.bestFor,
+        restriction: model.restriction,
+        defaultPrice: defaultPrice(model),
         aspectRatios: model.aspectRatios,
         resolutions: model.resolutions,
+        ...(model.kind === 'image' ? imageOptions(model) : videoOptions(model)),
+    }
+}
+
+function imageOptions(model: ImageModel) {
+    const { aspectRatio, quality, resolution } = defaultSettings(model)
+    return {
         qualities: model.quality?.options ?? [],
         maxOutputs: Math.min(4, model.maxOutputs),
         references: model.references,
         defaults: {
-            aspectRatio: settings.aspectRatio,
-            resolution: settings.resolution,
-            quality: model.quality === undefined ? null : settings.quality,
+            aspectRatio,
+            resolution,
+            quality: model.quality === undefined ? null : quality,
             count: 1,
         },
     }
 }
 
-function describeVideoModel(model: VideoModel, paidThrough: string) {
-    const settings = defaultSettings(model)
+function videoOptions(model: VideoModel) {
+    const { aspectRatio, durationSeconds, resolution } = defaultSettings(model)
     return {
-        id: model.id,
-        name: model.name,
-        providerId: model.provider,
-        paidThrough,
-        aspectRatios: model.aspectRatios,
-        resolutions: model.resolutions,
         durations: durationOptions(model.durations),
         lastFrame: model.assets.lastFrame,
         references: { max: model.assets.referenceImages, types: model.assets.types },
-        defaults: {
-            aspectRatio: settings.aspectRatio,
-            resolution: settings.resolution,
-            durationSeconds: settings.durationSeconds,
-        },
+        defaults: { aspectRatio, resolution, durationSeconds },
     }
 }
 
@@ -69,11 +78,7 @@ function listModels(kind: MediaKind, keys: KeysApi): McpCalls['models']['output'
     const offers = models.flatMap((model) => offerFor(model, keys.connectedProviders) ?? [])
     const usable = new Set(offers.map(({ model }) => model.id))
     return {
-        connected: offers.map(({ model, via }) =>
-            model.kind === 'image'
-                ? describeImageModel(model, via)
-                : describeVideoModel(model, via),
-        ),
+        connected: offers.map(({ model, via }) => describeModel(model, via)),
         notConnected: models
             .filter(({ id }) => !usable.has(id))
             .map(({ id, name, provider }) => ({ id, name, providerId: provider })),
@@ -114,10 +119,12 @@ async function generate(
         throw new AgentError("Connect this model's provider in Umber Settings first.")
     const cost = costOf(input)
     const result = await generation.start(input)
-    if ('error' in result) throw new AgentError(result.error)
+    if ('error' in result) throw new AgentError(result.error, result.charged)
     const { outcome, records } = result
+    const charges = records.flatMap((record) => record.cost ?? [])
     return {
         ...cost,
+        chargedCost: charges.length === 0 ? null : charges.reduce((sum, usd) => sum + usd, 0),
         // Fewer outputs than requested may land, and only those count as spend.
         estimatedTotalCost:
             cost.estimatedCost === null ? null : cost.estimatedCost * records.length,
@@ -149,7 +156,12 @@ async function answer(
             return readCreation(request.input)
         case 'estimate': {
             const input = await parseRequest(request.input, keys.connectedProviders)
-            return { ...costOf(input), settings: input.settings }
+            return {
+                ...costOf(input),
+                settings: input.settings,
+                modelName: input.model.name,
+                connected: keys.connectedProviders.has(input.via),
+            }
         }
         case 'generate':
             return generate(request.input, keys, generation)
@@ -165,6 +177,8 @@ export async function serveMcp(
     try {
         return { ok: true, value: await answer(request, keys, generation) }
     } catch (error: unknown) {
-        return { ok: false, message: error instanceof AgentError ? error.message : null }
+        return error instanceof AgentError
+            ? { ok: false, message: error.message, charged: error.charged }
+            : { ok: false, message: null }
     }
 }

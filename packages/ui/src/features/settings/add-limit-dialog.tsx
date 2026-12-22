@@ -113,8 +113,7 @@ export function AddLimitDialog({ onAdd, onOpenChange, open }: AddLimitDialogProp
                 <form onSubmit={submit}>
                     <DialogTitle className="pe-0">Add spending limit</DialogTitle>
                     <DialogDescription>
-                        Umber rejects agent requests that would pass this amount. It counts its own
-                        estimates, not your provider bill.
+                        Agents stop at this amount, by estimated price.
                     </DialogDescription>
 
                     <AmountField onChange={onAmountChange} value={amount} />

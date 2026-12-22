@@ -2,7 +2,9 @@ import { rmSync } from 'node:fs'
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { basename, isAbsolute, join } from 'node:path'
 
-import { AgentError, type MediaFile, type ReferenceImage } from '@umber/ui/mcp'
+import { AgentError, type MediaFile, type MediaKind, type ReferenceImage } from '@umber/ui/mcp'
+
+import { resolveSaveTo, writeNew } from './save-to'
 
 const MEBIBYTE = 1024 * 1024
 const MAX_REFERENCE = 10 * MEBIBYTE
@@ -55,6 +57,12 @@ export async function readImages(paths: readonly string[]): Promise<readonly Ref
 const UNSAVED =
     'Umber could not write this file. Ask the user to free up disk space and to save it from the Create page in Umber before quitting.'
 
+/** Where a result was wanted, and what it is for. */
+export interface Destination {
+    readonly saveTo: string
+    readonly kind: MediaKind
+}
+
 /**
  * Copies of creations that agents can open. The gallery keeps the originals in
  * the renderer's own storage, which has no paths. `folder` is Umber's own, so
@@ -73,6 +81,26 @@ export class CreationFiles {
             return { ...described, path }
         } catch {
             return { ...described, path: null, note: UNSAVED }
+        }
+    }
+
+    /**
+     * Writes a result where the agent asked, or in Umber's own folder when that
+     * stopped working while it was being made. It is paid for by then.
+     */
+    async deliver(file: MediaFile, { kind, saveTo }: Destination) {
+        try {
+            const path = await writeNew(await resolveSaveTo(saveTo, kind), file)
+            return { id: file.id, mediaType: file.mediaType, sizeBytes: file.bytes.length, path }
+        } catch (error: unknown) {
+            console.warn('Could not save a result where an agent asked for it', error)
+            const kept = await this.save(file)
+            return kept.path === null
+                ? kept
+                : {
+                      ...kept,
+                      note: 'Umber could not write to saveTo. This copy is deleted when Umber quits, so move it.',
+                  }
         }
     }
 

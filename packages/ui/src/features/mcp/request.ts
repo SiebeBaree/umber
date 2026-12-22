@@ -109,7 +109,14 @@ async function parseImageRequest(
             },
         )
     }
-    return { ...seller, model, prompt: request.prompt, settings, references }
+    return {
+        ...seller,
+        model,
+        prompt: request.prompt,
+        settings,
+        references,
+        ...(request.compareId === undefined ? {} : { compareId: request.compareId }),
+    }
 }
 
 function videoSettings(request: VideoRequest, model: VideoModel) {

@@ -24,13 +24,42 @@ export interface LimitUsage extends SpendingLimit {
     readonly spent: number
 }
 
+/**
+ * What the person is asked before an agent spends more than a dollar at once.
+ * The shell words it, because the system notification says the same.
+ */
+export interface SpendQuestion {
+    /** The jobs it is about. An answer covers these and never one that came later. */
+    readonly jobs: readonly string[]
+    /** "Claude Code wants to spend $3.30" */
+    readonly title: string
+    /** "24 images, Nano Banana 3" */
+    readonly detail: string
+    /** What agents may spend today without asking again, when the answer is `today`. */
+    readonly untilUsd: number
+}
+
+export type SpendAnswer = 'once' | 'today' | 'no'
+
+/** The part of a question that goes back with its answer: exactly what the person saw. */
+export type AnsweredQuestion = Pick<SpendQuestion, 'jobs' | 'untilUsd'>
+
 /** Shell-owned listener state, as the settings page shows it. */
 export interface McpStatus extends Omit<McpSettings, 'limits'> {
     readonly limits: readonly LimitUsage[]
+    /** Waiting for an answer. Null when nothing is. */
+    readonly question: SpendQuestion | null
     readonly listening: boolean
     /** The endpoint agents connect to. */
     readonly url: string
     readonly error: string | null
+}
+
+/** An app on this computer that can use Umber, and whether it already does. */
+export interface AgentApp {
+    readonly id: 'claude-code' | 'codex' | 'cursor'
+    readonly name: string
+    readonly connected: boolean
 }
 
 /** An image the shell read from disk because an agent named its path. */
@@ -52,6 +81,8 @@ export interface ImageRequest extends SharedRequest {
     readonly kind: 'image'
     readonly quality?: string | undefined
     readonly count: number
+    /** Shared by the requests of one comparison, so Umber shows their results side by side. */
+    readonly compareId?: string | undefined
 }
 
 export interface VideoRequest extends SharedRequest {
@@ -94,11 +125,18 @@ export interface McpCalls {
     }
     readonly estimate: {
         readonly input: GenerationRequest
-        readonly output: CostEstimate & { readonly settings: object }
+        readonly output: CostEstimate & {
+            readonly settings: object
+            readonly modelName: string
+            /** Whether a key that sells the model is in Umber. Without one it can be priced, not run. */
+            readonly connected: boolean
+        }
     }
     readonly generate: {
         readonly input: GenerationRequest
         readonly output: CostEstimate & {
+            /** What the provider said it charged, in USD. Null when it does not say. */
+            readonly chargedCost: number | null
             readonly details: Details
             readonly outputs: readonly MediaFile[]
         }
@@ -122,10 +160,22 @@ export type McpRequest = {
 export type McpReply<Action extends McpAction = McpAction> =
     | { readonly ok: true; readonly value: McpCalls[Action]['output'] }
     /** Null when something broke, which leaves open whether a provider charged for it. */
-    | { readonly ok: false; readonly message: string | null }
+    | {
+          readonly ok: false
+          readonly message: string | null
+          readonly charged?: AgentError['charged']
+      }
 
 /** A failure whose message is written for the agent. Any other error stays private. */
-export class AgentError extends Error {}
+export class AgentError extends Error {
+    constructor(
+        message: string,
+        /** `maybe` once a provider had accepted the work, so it still counts as spent. */
+        readonly charged: 'no' | 'maybe' = 'no',
+    ) {
+        super(message)
+    }
+}
 
 export interface McpBridge {
     status(): Promise<McpStatus>
@@ -133,6 +183,12 @@ export interface McpBridge {
     update(patch: Partial<McpSettings>): Promise<McpStatus>
     reset(): Promise<McpStatus>
     onStatus(listener: (status: McpStatus) => void): () => void
+    /** Answers the question in the status. */
+    answer(question: AnsweredQuestion, answer: SpendAnswer): Promise<void>
+    /** The agent apps installed on this computer. */
+    apps(): Promise<readonly AgentApp[]>
+    /** Adds Umber to one app's own settings. Resolves with the list as it is afterwards. */
+    connect(app: AgentApp['id']): Promise<readonly AgentApp[]>
     /** Attaches the existing generation engine and storage to the shell's MCP endpoint. */
     handle(handler: (request: McpRequest) => Promise<McpReply>): () => void
 }

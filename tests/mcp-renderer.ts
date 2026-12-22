@@ -1,4 +1,4 @@
-import type { Dispatch } from '../apps/desktop/src/main/mcp/jobs'
+import type { Dispatch } from '../apps/desktop/src/main/mcp/make'
 import {
     AgentError,
     type McpAction,
@@ -10,12 +10,28 @@ export interface FakeRendererOptions {
     /** Kinds whose generation stays running until `release`. */
     readonly blocked?: readonly MediaKind[]
     readonly cost?: number | null
-    /** `refused` is an answer from the provider, `lost` is a window that went away. */
-    readonly failure?: 'refused' | 'lost'
+    /** `refused` and `late` are answers from the provider, before and after it accepted the run. `lost` is a window that went away. */
+    readonly failure?: 'refused' | 'late' | 'lost'
+    /** The one model that fails. Without it every model does. */
+    readonly failing?: string
+    readonly connected?: boolean
+}
+
+const file = {
+    id: 'saved',
+    fileName: 'umber-saved.png',
+    mediaType: 'image/png',
+    bytes: new Uint8Array([1, 2, 3]),
 }
 
 /** Stands in for the renderer behind the shell's MCP tools, and records what it was asked. */
-export function fakeRenderer({ blocked = [], cost = 0.1, failure }: FakeRendererOptions = {}) {
+export function fakeRenderer({
+    blocked = [],
+    connected = true,
+    cost = 0.1,
+    failing,
+    failure,
+}: FakeRendererOptions = {}) {
     const requests: Array<{ readonly action: McpAction; readonly input: unknown }> = []
     const releases: Array<() => void> = []
     const gate = new Promise<void>((resolve) => {
@@ -27,12 +43,6 @@ export function fakeRenderer({ blocked = [], cost = 0.1, failure }: FakeRenderer
         estimatedTotalCost: cost,
         note: 'Estimate',
     } as const
-    const file = {
-        id: 'saved',
-        fileName: 'umber-saved.png',
-        mediaType: 'image/png',
-        bytes: new Uint8Array([1, 2, 3]),
-    }
     const answers: {
         readonly [Action in McpAction]: (
             input: McpCalls[Action]['input'],
@@ -40,12 +50,16 @@ export function fakeRenderer({ blocked = [], cost = 0.1, failure }: FakeRenderer
     } = {
         models: (kind) =>
             Promise.resolve({ connected: [{ id: `${kind}-model` }], notConnected: [] }),
-        estimate: () => Promise.resolve({ ...price, settings: {} }),
-        generate: async ({ kind }) => {
-            if (failure === 'refused') throw new AgentError('The provider said no.')
-            if (failure === 'lost') throw new Error('The Umber renderer disconnected')
+        estimate: ({ model }) =>
+            Promise.resolve({ ...price, connected, modelName: `Model ${model}`, settings: {} }),
+        generate: async ({ kind, model }) => {
             if (blocked.includes(kind)) await gate
-            return { ...price, details: { modelId: 'test' }, outputs: [file] }
+            if (failing === undefined || failing === model) {
+                if (failure === 'refused') throw new AgentError('The provider said no.')
+                if (failure === 'late') throw new AgentError('The run failed.', 'maybe')
+                if (failure === 'lost') throw new Error('The Umber renderer disconnected')
+            }
+            return { ...price, chargedCost: null, details: { model }, outputs: [file] }
         },
         creation: () => Promise.resolve({ details: { prompt: 'A vase' }, file }),
     }

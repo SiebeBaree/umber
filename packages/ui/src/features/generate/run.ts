@@ -230,12 +230,18 @@ function recordFailure(job: RunningJob, error: unknown, taken: boolean): string 
     return reason
 }
 
+/** A run that made nothing: why, and whether the provider may bill for it all the same. */
+export interface RunFailure {
+    readonly error: string
+    readonly charged: 'no' | 'maybe'
+}
+
 /** Runs the job and routes its outcome back into whatever state owns it. */
 export async function launchRun(
     input: RunInput,
     credentialsOf: CredentialsOf,
     effects: RunEffects,
-): Promise<RunResult | { readonly error: string }> {
+): Promise<RunResult | RunFailure> {
     const { job } = input
     let taken = input.ticket !== undefined
 
@@ -265,6 +271,6 @@ export async function launchRun(
     } catch (error: unknown) {
         const reason = recordFailure(job, error, taken)
         effects.fail(reason)
-        return { error: reason }
+        return { error: reason, charged: taken ? 'maybe' : 'no' }
     }
 }
