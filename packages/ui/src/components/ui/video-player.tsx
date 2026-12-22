@@ -79,7 +79,7 @@ interface PlayerState {
     readonly seek: (seconds: number) => void
     readonly handleTime: (event: SyntheticEvent<HTMLVideoElement>) => void
     readonly handleMetadata: (event: SyntheticEvent<HTMLVideoElement>) => void
-    readonly handlePlay: () => void
+    readonly handlePlay: (event: SyntheticEvent<HTMLVideoElement>) => void
     readonly handlePause: () => void
 }
 
@@ -99,7 +99,19 @@ function useMediaEvents(setTime: (seconds: number) => void) {
         setDuration(event.currentTarget.duration)
     }, [])
 
-    const handlePlay = useCallback(() => {
+    // One clip at a time, so no two are heard over each other. Of two that start
+    // together one is stopped again before its own event comes by here.
+    const handlePlay = useCallback(({ currentTarget }: SyntheticEvent<HTMLVideoElement>) => {
+        if (currentTarget.paused) {
+            return
+        }
+
+        for (const clip of document.querySelectorAll('video')) {
+            if (clip !== currentTarget) {
+                clip.pause()
+            }
+        }
+
         setPlaying(true)
     }, [])
 
