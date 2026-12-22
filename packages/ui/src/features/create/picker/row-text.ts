@@ -1,7 +1,8 @@
 import { keysThatRun } from '../../settings/key-owner'
-import { findModel } from '../catalog'
+import { findModel, type GenerationMode } from '../catalog'
 import { MOST_COMPARED } from '../comparison'
 import { formatCost } from '../pricing'
+import { limitOf } from '../source'
 import type { Composer } from '../use-composer'
 import type { PickerRow } from './groups'
 
@@ -28,18 +29,22 @@ export function asideOf({ offer }: PickerRow, composer: Composer): string {
 }
 
 /** What a row cannot say in its own line: why it is dimmed, or what comes with it. */
-export function noteOf({ locked, offer }: PickerRow, composer: Composer, full: boolean) {
+export function noteOf(
+    { locked, offer }: PickerRow,
+    mode: GenerationMode,
+    { fits, full }: { readonly fits: boolean; readonly full: boolean },
+) {
     const { model } = offer
 
-    if (!composer.fits(model)) {
-        return `${model.name} takes no pictures`
+    if (!fits) {
+        return limitOf(model)
     }
 
     if (full) {
         return `Compare up to ${MOST_COMPARED} models`
     }
 
-    const next = model.retirement && findModel(composer.mode, model.retirement.replacedBy)
+    const next = model.retirement && findModel(mode, model.retirement.replacedBy)
     const notes = [
         locked ? `Needs ${keysThatRun(model)}.` : undefined,
         model.restriction,

@@ -36,6 +36,14 @@ export function takesPicture(model: Model): boolean {
     return frames || maxReferences > 0
 }
 
+/** "Kling Image 3 takes 1 picture": why a model cannot work with what goes along. */
+export function limitOf(model: Model): string {
+    const { maxReferences } = assetCapabilitiesOf(model)
+    const count = maxReferences === 0 ? 'no' : maxReferences
+
+    return `${model.name} takes ${count} ${maxReferences === 1 ? 'picture' : 'pictures'}`
+}
+
 /** A source is the first frame of a clip, or the first reference where a model has no frames. */
 export function roomFor(model: Model, source: ComposerSource | undefined): AssetRoom {
     const all = assetCapabilitiesOf(model)

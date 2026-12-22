@@ -45,9 +45,10 @@ export function ModelRow({ composer, picker, row }: ModelRowProps) {
     const { press, setActiveKey } = picker
     const chosen = composer.offers.some(({ offer }) => offer.model.id === model.id)
     const full = picker.full && !chosen
-    const note = noteOf(row, composer, full)
+    const fits = picker.fits(model)
+    const note = noteOf(row, composer.mode, { fits, full })
     const active = picker.active?.key === row.key
-    const idle = full || !composer.fits(model)
+    const idle = full || !fits
 
     const choose = useCallback(
         (event: MouseEvent) => press(row, event.metaKey || event.ctrlKey),

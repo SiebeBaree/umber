@@ -58,17 +58,24 @@ function useActiveRow(listId: string, rows: readonly PickerRow[], home: PickerRo
 
 /** What pressing a row does: choose it, or add and remove it while comparing. */
 function usePress({ composer, onDone, onLocked }: PickerProps) {
-    const { choices, comparison, fits, mode } = composer
+    const { choices, comparison, mode } = composer
     const [comparing, setComparing] = useState(comparison.others.length > 0)
+    const { fits } = comparing ? comparison : composer
 
     const press = useCallback(
         ({ locked, model }: PickerRow, adding: boolean) => {
-            if (!fits(model)) {
+            const together = mode === 'image' && (comparing || adding)
+
+            if (together) {
+                // Also for one that cannot take part: its row then says why.
+                setComparing(true)
+            }
+
+            if (!(together ? comparison : composer).fits(model)) {
                 return
             }
 
-            if (mode === 'image' && (comparing || adding)) {
-                setComparing(true)
+            if (together) {
                 comparison.toggle(model.id)
             } else if (locked) {
                 onLocked(model)
@@ -78,7 +85,7 @@ function usePress({ composer, onDone, onLocked }: PickerProps) {
                 onDone()
             }
         },
-        [choices, comparing, comparison, fits, mode, onDone, onLocked],
+        [choices, comparing, comparison, composer, mode, onDone, onLocked],
     )
 
     const toggleComparing = useCallback(() => {
@@ -89,7 +96,7 @@ function usePress({ composer, onDone, onLocked }: PickerProps) {
         }
     }, [comparing, comparison])
 
-    return { comparing, press, toggleComparing }
+    return { comparing, fits, press, toggleComparing }
 }
 
 /** Everything behind the picker's panel: what it lists, where the arrows are, what a press does. */
@@ -99,7 +106,7 @@ export function usePicker(props: PickerProps) {
     const selected = props.composer.choices.model.id
     const home = query === '' ? rows.find(({ model }) => model.id === selected) : undefined
     const { active, setActiveKey, step } = useActiveRow(listId, rows, home)
-    const { comparing, press, toggleComparing } = usePress(props)
+    const { comparing, fits, press, toggleComparing } = usePress(props)
 
     const search = useCallback(
         (event: ChangeEvent<HTMLInputElement>) => {
@@ -136,6 +143,8 @@ export function usePicker(props: PickerProps) {
         onKeyDown,
         press,
         comparing,
+        /** Whether a model can be chosen with the pictures there are, or added while comparing. */
+        fits,
         /** Nothing more can be added until something is taken out. */
         full: comparing && props.composer.offers.length >= MOST_COMPARED,
         toggleComparing,
