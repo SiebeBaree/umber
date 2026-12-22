@@ -69,7 +69,7 @@ export function reconcileToModel(settings: ModeSettings, model: Model): ModeSett
     }
 }
 
-/** Resolves a remembered model id, falling back to the mode's newest model. */
+/** Resolves a remembered model id, falling back to the mode's default model. */
 export function resolveModel(mode: GenerationMode, modelId: string): Model {
     return findModel(mode, modelId) ?? defaultModel(mode)
 }

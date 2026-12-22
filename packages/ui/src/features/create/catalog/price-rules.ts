@@ -1,9 +1,7 @@
 import { FLUX_2_SIZE, GPT_IMAGE_2_SIZE, pixelSize } from './output-size'
 import type { AspectRatio, ImageQuality, PriceContext } from './types'
 
-/**
- * Published output-cost formulas for GPT Image models and FLUX.2.
- */
+/** Output-cost formulas for the models that publish a calculation instead of a rate. */
 
 type LegacyImageQuality = 'low' | 'medium' | 'high'
 
@@ -125,23 +123,27 @@ export function fluxTwoMaxPrice(context: PriceContext): number {
     return 0.07 + 0.03 * (output - 1) + 0.03 * context.references
 }
 
-/** FLUX.2 [flex]: a flat $0.05 per megapixel, output and references alike. */
-export function fluxTwoFlexPrice(context: PriceContext): number {
-    const { height, width } = pixelSize(context.ratio, context.resolution, FLUX_2_SIZE)
-    const output = billedMegapixels(width * height)
+/** FLUX.2 [flex]: one flat rate per megapixel, output and references alike. */
+export function fluxTwoFlexPrice(perMegapixel: number) {
+    return (context: PriceContext): number => {
+        const { height, width } = pixelSize(context.ratio, context.resolution, FLUX_2_SIZE)
+        const output = billedMegapixels(width * height)
 
-    return 0.05 * (output + context.references)
+        return perMegapixel * (output + context.references)
+    }
 }
 
 /**
- * Seedream 5.0 Pro: $0.045 per image at 1.5K and below, $0.09 above, with the
- * first reference image free and each further one $0.003 — ModelArk's own
- * price list, which draws its line at 2.61 megapixels rather than at a tier.
+ * Seedream 5.0 Pro: $0.045 per image at 1.5K and below, $0.09 above, plus
+ * $0.003 per reference image past the free ones. ModelArk draws the line at
+ * 2.61 megapixels rather than at a tier.
  */
-export function seedreamFiveProPrice(context: PriceContext): number {
-    const base = context.resolution === '2K' ? 0.09 : 0.045
+export function seedreamFiveProPrice(freeReferences: number) {
+    return (context: PriceContext): number => {
+        const base = context.resolution === '2K' ? 0.09 : 0.045
 
-    return base + 0.003 * Math.max(0, context.references - 1)
+        return base + 0.003 * Math.max(0, context.references - freeReferences)
+    }
 }
 
 /**
@@ -159,11 +161,11 @@ export function qwenImageThreePrice(context: PriceContext): number {
     return 0.03 + 0.003 * context.references
 }
 
-/** Klein bills the first output megapixel, then each additional megapixel. */
+/** Klein bills the first output megapixel, then one rate for each further one and each reference. */
 export function fluxKleinPrice(variant: '4b' | '9b') {
     return (context: PriceContext): number => {
         const { width, height } = pixelSize(context.ratio, context.resolution, FLUX_2_SIZE)
-        const additional = billedMegapixels(width * height) - 1
+        const additional = billedMegapixels(width * height) - 1 + context.references
         return variant === '4b' ? 0.014 + 0.001 * additional : 0.015 + 0.002 * additional
     }
 }
@@ -246,4 +248,33 @@ export function ideogramFourSixPrice(quality: IdeogramQuality) {
 
         return table[quality][tier]
     }
+}
+
+/** Ideogram 4.5 at high quality, the one tier where source images cost more. */
+export function ideogramFourFiveHighPrice(context: PriceContext): number {
+    return context.references > 0 ? 0.22 : 0.1
+}
+
+/**
+ * Grok Imagine Image 2.0. Left to choose, as Umber leaves it, xAI draws at low
+ * quality and edits at medium, which costs $0.02 more. Source images are $0.01
+ * each, billed once per request.
+ */
+export function grokImageTwoPrice(context: PriceContext): number {
+    const output = context.resolution === '2K' ? 0.06 : 0.04
+
+    if (context.references === 0) {
+        return output
+    }
+
+    return output + 0.02 + (0.01 * context.references) / Math.max(1, context.outputs ?? 1)
+}
+
+/**
+ * MAI-Image-2.7 in USD per million output and input tokens. A 1K image is
+ * 1,024 tokens, whether the model draws it or reads it as a reference.
+ */
+export function maiImagePrice(outputRate: number, inputRate: number) {
+    return (context: PriceContext): number =>
+        (1024 * (outputRate + inputRate * context.references)) / 1e6
 }

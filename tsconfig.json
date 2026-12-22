@@ -1,4 +1,8 @@
 {
     "extends": "@umber/tsconfig/react-library.json",
-    "include": ["tests/**/*", "vitest.config.ts", "packages/ui/src/svg-raw.d.ts"]
+    "compilerOptions": {
+        // Node runs `scripts` as they are, and it wants the extension.
+        "allowImportingTsExtensions": true
+    },
+    "include": ["scripts/**/*", "tests/**/*", "vitest.config.ts", "packages/ui/src/svg-raw.d.ts"]
 }

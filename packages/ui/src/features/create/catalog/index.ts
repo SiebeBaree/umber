@@ -1,12 +1,10 @@
-import { IMAGE_MODELS } from './image-models'
+import { IMAGE_MODELS as LISTED_IMAGE_MODELS } from './image-models'
 import type { Company, CompanyId, ImageModel, MakerId, Model, VideoModel } from './types'
-import { VIDEO_MODELS } from './video-models'
+import { VIDEO_MODELS as LISTED_VIDEO_MODELS } from './video-models'
 
 export * from './types'
 export * from './output-size'
 export * from './offers'
-export { IMAGE_MODELS } from './image-models'
-export { VIDEO_MODELS } from './video-models'
 
 export const PROVIDERS: Readonly<Record<CompanyId, Company>> = {
     openrouter: { id: 'openrouter', name: 'OpenRouter' },
@@ -33,6 +31,20 @@ export const PROVIDERS: Readonly<Record<CompanyId, Company>> = {
     heygen: { id: 'heygen', name: 'HeyGen' },
 }
 
+/**
+ * The models their maker still runs on `today`, an ISO date. A retired model
+ * leaves the app by itself, without a release. Creations made with it carry its
+ * name and stay as they are.
+ */
+export function runningOn<M extends Model>(models: readonly M[], today: string): readonly M[] {
+    return models.filter(({ retirement }) => retirement === undefined || today <= retirement.on)
+}
+
+const TODAY = new Date().toISOString().slice(0, 10)
+
+export const IMAGE_MODELS = runningOn(LISTED_IMAGE_MODELS, TODAY)
+export const VIDEO_MODELS = runningOn(LISTED_VIDEO_MODELS, TODAY)
+
 export const MODELS_BY_MODE = {
     image: IMAGE_MODELS,
     video: VIDEO_MODELS,
@@ -56,13 +68,36 @@ export function findModel(mode: GenerationMode, id: string): Model | undefined {
 }
 
 /**
- * The model a mode falls back to: the newest one on offer.
- *
+ * Four models per mode worth trying first, chosen on quality for the price from
+ * blind-vote rankings, one per job. The first is the mode's default, so it runs
+ * on a common key and takes a start image.
+ */
+export const PICKS: Readonly<
+    Record<GenerationMode, { readonly checkedOn: string; readonly ids: readonly string[] }>
+> = {
+    image: {
+        checkedOn: '2026-12-22',
+        ids: ['nano-banana-3', 'gpt-image-2.6-sunburst', 'mai-image-2-7', 'muse-image-2'],
+    },
+    video: {
+        checkedOn: '2026-12-22',
+        ids: ['gemini-omni-flash', 'muse-video-2', 'pixverse-v7', 'heygen-video-1'],
+    },
+}
+
+/** The model a mode starts on: its first pick, or the newest once that has retired. */
+export function defaultModel(mode: GenerationMode): Model {
+    const [firstPick = ''] = PICKS[mode].ids
+
+    return findModel(mode, firstPick) ?? newestModel(mode)
+}
+
+/**
  * The catalogs are non-empty by construction, which the tuple destructuring
  * below asserts — a mode with no models is a programming error, not a state the
  * UI should try to render around.
  */
-export function defaultModel(mode: GenerationMode): Model {
+function newestModel(mode: GenerationMode): Model {
     const [first, ...rest] = MODELS_BY_MODE[mode]
 
     if (first === undefined) {

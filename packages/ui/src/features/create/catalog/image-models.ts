@@ -6,8 +6,11 @@ import {
     fluxTwoPrice,
     gptImagePrice,
     gptImageFlarePrice,
+    grokImageTwoPrice,
+    ideogramFourFiveHighPrice,
     ideogramFourSixPrice,
     klingImageFourPrice,
+    maiImagePrice,
     minimaxH3EditPrice,
     qwenImageThreeProPrice,
     seedreamFiveFivePrice,
@@ -77,6 +80,7 @@ export const IMAGE_MODELS: readonly ImageModel[] = [
         name: 'Nano Banana 3',
         provider: 'google',
         kind: 'image',
+        bestFor: 'Photos and faces',
         releasedOn: '2026-12-08',
         aspectRatios: ['1:1', '3:2', '2:3', '4:3', '3:4', '16:9', '9:16', '21:9'],
         resolutions: ['1K', '2K', '4K', '8K'],
@@ -139,6 +143,7 @@ export const IMAGE_MODELS: readonly ImageModel[] = [
         provider: 'google',
         kind: 'image',
         releasedOn: '2025-08-26',
+        retirement: { on: '2027-03-15', replacedBy: 'nano-banana-2-lite' },
         aspectRatios: ['1:1', '3:2', '2:3', '4:3', '3:4', '16:9', '9:16', '21:9'],
         resolutions: ['1K'],
         maxOutputs: 4,
@@ -146,7 +151,7 @@ export const IMAGE_MODELS: readonly ImageModel[] = [
         pricePerImage: 0.039,
     },
     gptImageFlareModel('2.6', 'Flare', '2026-11-04'),
-    gptImageFlareModel('2.6', 'Sunburst', '2026-11-04'),
+    { ...gptImageFlareModel('2.6', 'Sunburst', '2026-11-04'), bestFor: 'Text in images' },
     gptImageFlareModel('2.5', 'Flare', '2026-09-08'),
     gptImageFlareModel('2.5', 'Sunburst', '2026-09-08'),
     {
@@ -155,6 +160,7 @@ export const IMAGE_MODELS: readonly ImageModel[] = [
         provider: 'openai',
         kind: 'image',
         releasedOn: '2026-04-21',
+        retirement: { on: '2027-02-10', replacedBy: 'gpt-image-2.6-sunburst' },
         // Free-form sizes up to a 3:1 ratio and ~8.3MP, so everything the
         // composer offers short of nothing — 21:9 included.
         aspectRatios: ['1:1', '3:2', '2:3', '4:3', '3:4', '16:9', '9:16', '21:9'],
@@ -338,7 +344,7 @@ export const IMAGE_MODELS: readonly ImageModel[] = [
         resolutions: ['1K', '2K'],
         maxOutputs: 4,
         references: { max: 8, types: COMMON_IMAGE_TYPES },
-        pricePerImage: fluxTwoFlexPrice,
+        pricePerImage: fluxTwoFlexPrice(0.05),
     },
     {
         id: 'flux-1-kontext-pro',
@@ -387,7 +393,7 @@ export const IMAGE_MODELS: readonly ImageModel[] = [
         resolutions: ['1K', '2K'],
         maxOutputs: 4,
         references: { max: 10, types: COMMON_IMAGE_TYPES },
-        pricePerImage: null,
+        pricePerImage: 0.018,
     },
     {
         id: 'seedream-5-pro',
@@ -400,7 +406,7 @@ export const IMAGE_MODELS: readonly ImageModel[] = [
         resolutions: ['1K', '2K'],
         maxOutputs: 4,
         references: { max: 10, types: COMMON_IMAGE_TYPES },
-        pricePerImage: seedreamFiveProPrice,
+        pricePerImage: seedreamFiveProPrice(1),
     },
     {
         id: 'seedream-5-lite',
@@ -647,8 +653,11 @@ export const IMAGE_MODELS: readonly ImageModel[] = [
         resolutions: ['1K', '2K'],
         maxOutputs: 4,
         references: { max: 5, types: COMMON_IMAGE_TYPES },
-        pricePerImage: null,
-        quality: { options: ['low', 'medium', 'high'], pricePerImage: {} },
+        pricePerImage: 0.03,
+        quality: {
+            options: ['low', 'medium', 'high'],
+            pricePerImage: { low: 0.03, medium: 0.06, high: ideogramFourFiveHighPrice },
+        },
     },
     {
         id: 'ideogram-v4',
@@ -724,6 +733,7 @@ export const IMAGE_MODELS: readonly ImageModel[] = [
         name: 'Recraft V4.1',
         provider: 'recraft',
         kind: 'image',
+        bestFor: 'Logos and icons',
         releasedOn: '2026-02-12',
         aspectRatios: ['1:1', '3:2', '2:3', '4:3', '3:4', '16:9', '9:16'],
         resolutions: ['1K'],
@@ -788,7 +798,7 @@ export const IMAGE_MODELS: readonly ImageModel[] = [
         maxOutputs: 4,
         // The edits endpoint accepts up to five source images.
         references: { max: 5, types: COMMON_IMAGE_TYPES },
-        pricePerImage: 0.04,
+        pricePerImage: grokImageTwoPrice,
     },
     // Reve's v2 endpoint has no model picker: `latest` currently resolves to
     // Reve 2.1, and the version alias is dated the day it shipped.
@@ -817,5 +827,47 @@ export const IMAGE_MODELS: readonly ImageModel[] = [
         maxOutputs: 4,
         references: NO_REFERENCES,
         pricePerImage: 0.045,
+    },
+    // Umber takes no Meta key, so this runs through OpenRouter. One price at
+    // every size, and Meta caps the output at 4.6 megapixels.
+    {
+        id: 'muse-image-2',
+        name: 'Muse Image 2',
+        provider: 'meta',
+        kind: 'image',
+        bestFor: 'Cheap drafts',
+        releasedOn: '2026-12-16',
+        aspectRatios: ['1:1', '3:2', '2:3', '4:3', '3:4', '16:9', '9:16', '21:9'],
+        resolutions: ['1K', '2K'],
+        maxOutputs: 4,
+        references: { max: 10, types: COMMON_IMAGE_TYPES },
+        pricePerImage: 0.01,
+    },
+    // Microsoft's models render about one megapixel and take JPEG or PNG only.
+    {
+        id: 'mai-image-2-7',
+        name: 'MAI-Image-2.7',
+        provider: 'microsoft',
+        kind: 'image',
+        bestFor: 'Editing pictures',
+        releasedOn: '2026-11-17',
+        aspectRatios: ['1:1', '3:2', '2:3', '4:3', '3:4', '16:9', '9:16'],
+        resolutions: ['1K'],
+        maxOutputs: 4,
+        references: { max: 5, types: ['image/jpeg', 'image/png'] },
+        pricePerImage: maiImagePrice(34, 8),
+    },
+    {
+        id: 'mai-image-2-7-flash',
+        name: 'MAI-Image-2.7 Flash',
+        provider: 'microsoft',
+        kind: 'image',
+        bestFor: 'Cheap edits',
+        releasedOn: '2026-11-17',
+        aspectRatios: ['1:1', '3:2', '2:3', '4:3', '3:4', '16:9', '9:16'],
+        resolutions: ['1K'],
+        maxOutputs: 4,
+        references: { max: 5, types: ['image/jpeg', 'image/png'] },
+        pricePerImage: maiImagePrice(10, 2.5),
     },
 ]

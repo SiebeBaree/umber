@@ -165,11 +165,14 @@ export interface ImageReferenceRule {
 }
 
 /**
- * The stills a video model can be handed. Every model in the catalog animates
- * a supplied first frame, so only what varies is declared: the closing frame,
- * and reference images that guide style or subject without being a frame.
+ * The stills a video model can be handed. Nearly every model animates a
+ * supplied first frame, so only the exception says so. What varies is the
+ * closing frame, and reference images that guide style or subject without
+ * being a frame.
  */
 export interface VideoAssetRule {
+    /** Set where the API has no frame slots, so a still can only go in as a reference. */
+    readonly firstFrame?: false
     /** Whether the API takes an end frame to render towards. */
     readonly lastFrame: boolean
     /** Most style/subject reference images accepted beyond the frames. */
@@ -192,6 +195,8 @@ interface ModelBase {
     }
     /** One sentence for a restriction the maker sets, like a place it may not be used. */
     readonly restriction?: string
+    /** What it does best, in 2 to 5 words. Only on models worth recommending. */
+    readonly bestFor?: string
     /**
      * Ordering key within a provider, newest first. Uses the public release date
      * when known, otherwise the date first verified in the catalog. An ISO date rather than a
@@ -261,7 +266,7 @@ export function assetCapabilitiesOf(model: Model): AssetCapabilities {
     }
 
     return {
-        frames: true,
+        frames: model.assets.firstFrame !== false,
         lastFrame: model.assets.lastFrame,
         maxReferences: model.assets.referenceImages,
         types: model.assets.types,
