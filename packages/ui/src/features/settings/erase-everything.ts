@@ -8,6 +8,7 @@ import { clearCreations, listCreations } from '../gallery/creations-db'
 import { useGeneration } from '../generate/generation-context'
 import { useHost } from '../host/host-context'
 import { useKeys } from '../keys/keys-context'
+import { useLaunchKit } from '../launch-kit/kit-context'
 import { useMcp } from '../mcp/mcp-context'
 import { useProfile } from '../profile/profile-context'
 import { useTemplates } from '../templates/templates-context'
@@ -15,10 +16,10 @@ import { useTemplates } from '../templates/templates-context'
 /**
  * Everything Umber keeps on this device, erased in one go: the gallery, the
  * keys, the composer's remembered choices, the photos and choices Templates
- * keeps, and the name. Nothing is sent anywhere and nothing is kept elsewhere,
- * so this really is the whole of it. The copies in the folder go to the system
- * trash, like any file someone deletes. It ends on Create, where a new install
- * starts.
+ * keeps, the launch kit and the name. Nothing is sent anywhere and nothing is
+ * kept elsewhere, so this really is the whole of it. The copies in the folder
+ * go to the system trash, like any file someone deletes. It ends on Create,
+ * where a new install starts.
  *
  * Stop agent requests and clear the stage before clearing storage: a run still
  * rendering saves only while it is on the stage, so neither an agent request nor
@@ -29,6 +30,7 @@ export function useEraseEverything(): () => Promise<void> {
     const { library } = useHost()
     const keys = useKeys()
     const generation = useGeneration()
+    const launchKit = useLaunchKit()
     const profile = useProfile()
     const templates = useTemplates()
     const navigate = useNavigate()
@@ -39,6 +41,7 @@ export function useEraseEverything(): () => Promise<void> {
         const creations = await listCreations()
         await clearCreations()
         await templates.erase()
+        launchKit.reset()
 
         // One provider at a time: the vault rewrites its whole file per
         // removal, so two in flight together would each write back a copy
@@ -54,5 +57,5 @@ export function useEraseEverything(): () => Promise<void> {
         await library?.trash(creations.map(({ id }) => id))
         profile.clear()
         await navigate({ to: '/' })
-    }, [keys, generation, library, profile, mcp, navigate, templates])
+    }, [keys, generation, launchKit, library, profile, mcp, navigate, templates])
 }

@@ -1,5 +1,5 @@
 import { ImagePlus, X } from 'lucide-react'
-import { useCallback, useMemo } from 'react'
+import { useCallback, useMemo, useRef } from 'react'
 
 import { Button } from '../../components/ui/button'
 import { Tooltip } from '../../components/ui/tooltip'
@@ -85,6 +85,7 @@ export function BriefPhotos({ brief, label, required }: BriefPhotosProps) {
     const { add, max, photos, remove } = brief
     const full = photos.length >= max
     const { input, pick } = useFilePicker(add)
+    const groupRef = useRef<HTMLDivElement>(null)
 
     const takes = useMemo<AssetCapabilities>(
         () => ({
@@ -103,10 +104,10 @@ export function BriefPhotos({ brief, label, required }: BriefPhotosProps) {
         [add],
     )
 
-    const dropzone = useAssetDropzone(takes, addDropped)
+    const dropzone = useAssetDropzone(takes, addDropped, groupRef)
 
     return (
-        <>
+        <div className="contents" ref={groupRef}>
             {photos.length === 0 ? null : (
                 <ul className="flex gap-1.5 ps-1">
                     {photos.map((photo) => (
@@ -123,6 +124,6 @@ export function BriefPhotos({ brief, label, required }: BriefPhotosProps) {
             )}
             {input}
             <AssetDropOverlay dropzone={dropzone} />
-        </>
+        </div>
     )
 }

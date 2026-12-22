@@ -1,0 +1,178 @@
+import { describe, expect, test } from 'vitest'
+
+import { cropFor } from '../packages/ui/src/features/launch-kit/backdrop'
+import { contrast } from '../packages/ui/src/features/launch-kit/colour'
+import { deviceOf, outerRatio, type Size } from '../packages/ui/src/features/launch-kit/devices'
+import { fitText, type MeasureText } from '../packages/ui/src/features/launch-kit/fit-text'
+import { FORMATS } from '../packages/ui/src/features/launch-kit/formats'
+import { DIRECTIONS, layoutBoard } from '../packages/ui/src/features/launch-kit/layout'
+import { paletteOf, TONES } from '../packages/ui/src/features/launch-kit/palette'
+
+/**
+ * A board leaves Umber without anybody checking its pixels, so whatever is on
+ * it has to be on it for any screenshot, any headline and any size.
+ */
+
+/** Every letter as wide, which is enough to break and shrink by. */
+const measure: MeasureText = (text, size, style) => text.length * size * (0.55 + style.tracking)
+
+const SIZES: readonly Size[] = Object.values(FORMATS).flatMap(({ targets }) =>
+    targets.flatMap(({ size }) => [size, { width: size.height, height: size.width }]),
+)
+
+const SHOTS: readonly Size[] = [
+    { width: 1320, height: 2868 },
+    { width: 1080, height: 1920 },
+    { width: 2868, height: 1320 },
+    { width: 1398, height: 2034 },
+    { width: 2064, height: 2752 },
+    { width: 2752, height: 2064 },
+    { width: 2880, height: 1800 },
+    { width: 900, height: 900 },
+]
+
+const HEADLINES = [
+    'Tideline',
+    'Know when the sea lets you cross',
+    'One\nline\nafter\nanother',
+    'Donaudampfschifffahrtsgesellschaft',
+    'Everything you need to plan a walk along the coast, from the first tide of the day to the last',
+]
+
+const BOARDS = DIRECTIONS.flatMap((direction) =>
+    SIZES.flatMap((size) =>
+        SHOTS.flatMap((shot) =>
+            HEADLINES.map((headline) => ({
+                name: `${direction} ${size.width}x${size.height}, ${shot.width}x${shot.height}, ${headline}`,
+                size,
+                shot,
+                layout: layoutBoard(direction, {
+                    boards: [
+                        { ...shot, headline },
+                        { ...shot, headline },
+                    ],
+                    index: 1,
+                    size,
+                    measure,
+                }),
+            })),
+        ),
+    ),
+)
+
+describe('a launch kit board', () => {
+    test('keeps every line of the headline on the board and inside its box', () => {
+        for (const { layout, name, size } of BOARDS) {
+            const { headline } = layout
+            if (headline === null) throw new Error(`${name} lost its headline`)
+
+            expect(headline.x, name).toBeGreaterThanOrEqual(0)
+            expect(headline.y, name).toBeGreaterThanOrEqual(0)
+            expect(headline.x + headline.width, name).toBeLessThanOrEqual(size.width)
+            expect(headline.y + headline.height, name).toBeLessThanOrEqual(size.height)
+
+            for (const line of headline.lines) {
+                expect(measure(line, headline.size, headline.style), name).toBeLessThanOrEqual(
+                    headline.width,
+                )
+            }
+        }
+    })
+
+    test('never stretches a screenshot, and always shows it', () => {
+        for (const { layout, name, shot, size } of BOARDS) {
+            const own = layout.devices.filter((device) => device.board === 1)
+            expect(own, name).toHaveLength(1)
+
+            for (const { height, width } of layout.devices) {
+                expect(height / width, name).toBeCloseTo(outerRatio(shot))
+            }
+            for (const { height, width, x, y } of own) {
+                expect(x + width / 2, name).toBeGreaterThan(0)
+                expect(x + width / 2, name).toBeLessThan(size.width)
+                expect(y + height, name).toBeGreaterThan(0)
+                expect(y, name).toBeLessThan(size.height)
+            }
+        }
+    })
+
+    test('has no headline when none was written', () => {
+        const size = { width: 1320, height: 2868 }
+        const boards = [{ ...size, headline: '' }]
+
+        for (const direction of DIRECTIONS) {
+            expect(layoutBoard(direction, { boards, index: 0, size, measure }).headline).toBeNull()
+        }
+    })
+})
+
+describe('a headline', () => {
+    const style = { weight: 700, tracking: 0, leading: 1 }
+
+    test('wraps before it shrinks, and evens out its lines', () => {
+        const box = { width: 1000, height: 200, size: 100 }
+
+        expect(fitText('See the whole week at once', box, style, measure)).toMatchObject({
+            lines: ['See the whole', 'week at once'],
+            size: 100,
+        })
+    })
+
+    test('shrinks when a word is wider than the board', () => {
+        const box = { width: 500, height: 200, size: 100 }
+        const { lines, size } = fitText('Unmistakable', box, style, measure)
+
+        expect(lines).toEqual(['Unmistakable'])
+        expect(size).toBeLessThan(100)
+    })
+})
+
+test('a screenshot gets the frame of what it was taken on', () => {
+    expect(SHOTS.map((shot) => deviceOf(shot))).toEqual([
+        'phone',
+        'phone',
+        'phone',
+        'duo',
+        'tablet',
+        'tablet',
+        'desktop',
+        'tablet',
+    ])
+})
+
+test('one scene runs on from board to board without leaving the picture', () => {
+    const picture = { width: 2520, height: 1080 }
+    const size = { width: 1320, height: 2868 }
+    const crops = [0, 1, 2].map((index) => cropFor(picture, { count: 3, index, size }))
+
+    for (const [place, crop] of crops.entries()) {
+        const before = crops[place - 1]
+
+        expect(crop.x).toBeGreaterThanOrEqual(0)
+        expect(crop.x + crop.width).toBeLessThanOrEqual(picture.width)
+        expect(crop.y + crop.height).toBeLessThanOrEqual(picture.height)
+        expect(crop.width / crop.height).toBeCloseTo(size.width / size.height)
+        if (before !== undefined) expect(crop.x).toBeCloseTo(before.x + before.width)
+    }
+})
+
+test('white or dark type reads on every background, whatever colour the app is', () => {
+    const channels = [0, 64, 128, 192, 255]
+
+    for (const red of channels) {
+        for (const green of channels) {
+            for (const blue of channels) {
+                const palette = paletteOf([[red, green, blue, 255]])
+
+                for (const tone of TONES) {
+                    const { background, ink } = palette[tone]
+                    // What WCAG asks of large type.
+                    expect(
+                        contrast(background, ink),
+                        `${tone} of ${red} ${green} ${blue}`,
+                    ).toBeGreaterThan(3)
+                }
+            }
+        }
+    }
+})
