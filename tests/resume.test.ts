@@ -66,7 +66,7 @@ const MAKERS: readonly (readonly [string, string, string, unknown])[] = [
 test.each(MAKERS)(
     '%s picks a clip up again without paying for it twice',
     async (modelId, ticket, address, finished) => {
-        const onAccepted = vi.fn<(ticket: string) => void>()
+        const onAccepted = vi.fn<(ticket?: string) => void>()
         vi.mocked(httpFetch)
             .mockResolvedValueOnce(Response.json(finished))
             .mockResolvedValueOnce(clip())
@@ -104,7 +104,7 @@ test('the ticket is handed over once the maker took the job, before the first qu
 })
 
 test('a refused submit hands over no ticket', async () => {
-    const onAccepted = vi.fn<(ticket: string) => void>()
+    const onAccepted = vi.fn<(ticket?: string) => void>()
     vi.mocked(httpFetch).mockResolvedValueOnce(Response.json({}, { status: 429 }))
     await expect(
         runGeneration(modelRequest('grok-imagine-video-1-5', { onAccepted })),

@@ -13,8 +13,8 @@ export class GenerationError extends Error {}
 
 /**
  * Umber lost sight of a run without the provider saying it failed: the network
- * dropped, or it took too long. A video job that was already accepted may still
- * finish over there, so its ticket is kept and asked about again.
+ * dropped, or it took too long. The provider may still make it and charge for it.
+ * A video job that was already accepted keeps its ticket and is asked about again.
  */
 export class LostTouchError extends GenerationError {}
 
@@ -58,7 +58,7 @@ export function unexpectedError(providerName: string, status: number): Generatio
     }
 
     if (status === 408 || status === 504) {
-        return new GenerationError(`${providerName} took too long to answer. Try again.`)
+        return new LostTouchError(`${providerName} took too long to answer. Try again.`)
     }
 
     if (status >= 500) {

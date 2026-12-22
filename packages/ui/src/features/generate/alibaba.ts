@@ -190,6 +190,8 @@ async function generateMultimodalImages(request: EngineRequest): Promise<Blob[]>
         throw new GenerationError('Alibaba returned no image for this prompt.')
     }
 
+    request.onAccepted?.()
+
     return Promise.all(urls.map((url) => fetchBinary('Alibaba', url, 'image/png')))
 }
 

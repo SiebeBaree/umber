@@ -2,6 +2,7 @@ import { httpFetch } from '../../lib/http'
 import {
     AccessError,
     GenerationError,
+    LostTouchError,
     moderationError,
     offlineError,
     unexpectedError,
@@ -125,7 +126,7 @@ export async function postOpenRouter(
 
     // OpenRouter warns that a video job may be running even though it says this.
     if (path === 'videos' && response.status >= 500) {
-        throw new GenerationError(
+        throw new LostTouchError(
             'OpenRouter did not say whether it took this run. Look at your activity on OpenRouter before you try again.',
         )
     }

@@ -216,6 +216,7 @@ export async function generateKlingLegacyImages(request: EngineRequest): Promise
         aspect_ratio: request.ratio,
         ...(await klingImageInputs(request)),
     })
+    request.onAccepted?.()
     const finished = await awaitTask(request, path, 5)
     const urls = (finished.task_result?.images ?? [])
         .map((image) => image.url)

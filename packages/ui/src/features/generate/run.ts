@@ -142,7 +142,10 @@ function toRequest(
 async function performRun(
     input: RunInput,
     credentialsOf: CredentialsOf,
-    { accepted, wanted }: Pick<RunEffects, 'accepted' | 'wanted'>,
+    {
+        onAccepted,
+        wanted,
+    }: Required<Pick<EngineRequest, 'onAccepted'>> & Pick<RunEffects, 'wanted'>,
 ): Promise<RunResult> {
     const { job } = input
     const credentials = await credentialsOf(job.via)
@@ -165,8 +168,9 @@ async function performRun(
         },
         onCharged: (usd) => {
             charged = (charged ?? 0) + usd
+            onAccepted()
         },
-        onAccepted: accepted,
+        onAccepted,
     })
 
     if (blobs.length === 0) {
@@ -215,38 +219,34 @@ async function keepTicket(
     }
 }
 
-/**
- * Writes down a run that made nothing, and returns what to tell its owner.
- * `taken` is whether the provider had already accepted it.
- */
-function recordFailure(job: RunningJob, error: unknown, taken: boolean): string {
-    const reason = messageOf(error)
-
-    // The provider may still be working on it. The ticket stays, and the clip is
-    // asked for again when its key comes back or the next time Umber starts.
-    if (taken && (error instanceof LostTouchError || error instanceof AccessError)) {
-        return `${reason} Umber looks for the clip again when you reopen it.`
-    }
-
-    quietly(removePendingRun(job.id))
-    quietly(
-        saveFailure({
-            id: job.id,
-            modelId: job.modelId,
-            modelName: job.modelName,
-            via: job.via,
-            createdAt: Date.now(),
-            failure: { reason, charged: taken ? 'maybe' : 'no' },
-        }),
-    )
-
-    return reason
-}
-
 /** A run that made nothing: why, and whether the provider may bill for it all the same. */
 interface RunFailure {
     readonly error: string
     readonly charged: 'no' | 'maybe'
+}
+
+/**
+ * Writes down a run that made nothing, and returns what to tell its owner.
+ * `kept` is whether its ticket stays, because the provider may still be working on it.
+ */
+function recordFailure(
+    job: RunningJob,
+    error: unknown,
+    { charged, kept }: Pick<RunFailure, 'charged'> & { readonly kept: boolean },
+): string {
+    const reason = messageOf(error)
+
+    // Asked for again when its key comes back or the next time Umber starts.
+    if (kept) {
+        return `${reason} Umber looks for the clip again when you reopen it.`
+    }
+
+    const { id, modelId, modelName, via } = job
+    const failure = { reason, charged }
+    quietly(removePendingRun(id))
+    quietly(saveFailure({ id, modelId, modelName, via, createdAt: Date.now(), failure }))
+
+    return reason
 }
 
 /** Runs the job and routes its outcome back into whatever state owns it. */
@@ -256,14 +256,19 @@ export async function launchRun(
     effects: RunEffects,
 ): Promise<RunResult | RunFailure> {
     const { job } = input
-    let taken = input.ticket !== undefined
+    const { onLine } = navigator
+    let { ticket } = input
+    let taken = ticket !== undefined
 
     try {
         const result = await performRun(input, credentialsOf, {
             wanted: effects.wanted,
-            accepted: (ticket) => {
+            onAccepted: (given) => {
                 taken = true
-                quietly(keepTicket(job, ticket, effects))
+                if (given !== undefined) {
+                    ticket = given
+                    quietly(keepTicket(job, given, effects))
+                }
             },
         })
         const { failures, outcome, persisted, records } = result
@@ -281,8 +286,14 @@ export async function launchRun(
         effects.settle(outcome, failures)
         return result
     } catch (error: unknown) {
-        const reason = effects.wanted() ? recordFailure(job, error, taken) : messageOf(error)
+        const lost = error instanceof LostTouchError
+        const kept = ticket !== undefined && (lost || error instanceof AccessError)
+        // Nobody can tell when the connection drops halfway, unless there was none to begin with.
+        const charged = taken || (lost && onLine) ? 'maybe' : 'no'
+        const reason = effects.wanted()
+            ? recordFailure(job, error, { charged, kept })
+            : messageOf(error)
         effects.fail(reason)
-        return { error: reason, charged: taken ? 'maybe' : 'no' }
+        return { error: reason, charged }
     }
 }

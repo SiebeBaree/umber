@@ -285,5 +285,7 @@ export async function generateMinimaxImages(request: EngineRequest): Promise<Blo
         throw new GenerationError('MiniMax returned no images for this prompt.')
     }
 
+    request.onAccepted?.()
+
     return Promise.all(urls.map((url) => fetchBinary('MiniMax', url, 'image/jpeg')))
 }

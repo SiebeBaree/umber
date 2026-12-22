@@ -101,7 +101,7 @@ export type UsageRecord = Pick<
     /** Set on a run that made nothing. */
     readonly failure?: {
         readonly reason: string
-        /** `maybe` once the provider had accepted the job: Umber cannot see their bill. */
+        /** `maybe` when the provider took the job or never answered: Umber cannot see their bill. */
         readonly charged: 'no' | 'maybe'
     }
 }

@@ -235,6 +235,7 @@ async function generateKlingFourImages(request: EngineRequest): Promise<Blob[]> 
         throw new GenerationError('Kling accepted the run but returned no task to follow.')
     }
 
+    request.onAccepted?.()
     const finished = await awaitKlingThreeTask(request, job.id)
     const urls = (finished.outputs ?? [])
         .filter((output) => output.type === 'image')

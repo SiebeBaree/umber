@@ -1,6 +1,6 @@
 import { httpFetch } from '../../lib/http'
 import { GPT_IMAGE_2_SIZE, pixelSize } from '../create/catalog'
-import { GenerationError, unexpectedError } from './errors'
+import { GenerationError, offlineError, unexpectedError } from './errors'
 import type { EngineRequest } from './request'
 import { decodeBase64Blob, readJson } from './shared'
 
@@ -69,10 +69,6 @@ function decodeResponse(body: ImagesResponse): Blob[] {
     return images
 }
 
-/** One network failure message, shared by generation and verification. */
-const OFFLINE_MESSAGE =
-    'Umber could not reach OpenAI. Check your internet connection and try again.'
-
 function apiKeyOf(request: EngineRequest): string {
     return request.credentials['apiKey'] ?? ''
 }
@@ -116,7 +112,7 @@ export async function generateOpenAiImages(request: EngineRequest): Promise<Blob
     try {
         response = request.references.length > 0 ? await postEdit(request) : await postJson(request)
     } catch {
-        throw new GenerationError(OFFLINE_MESSAGE)
+        throw offlineError('OpenAI')
     }
 
     if (!response.ok) {
@@ -143,7 +139,7 @@ export async function verifyOpenAiKey(apiKey: string): Promise<KeyVerification> 
             headers: { Authorization: `Bearer ${apiKey}` },
         })
     } catch {
-        return { ok: false, message: OFFLINE_MESSAGE }
+        return { ok: false, message: offlineError('OpenAI').message }
     }
 
     if (response.status === 401) {

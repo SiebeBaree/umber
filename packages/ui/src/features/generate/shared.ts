@@ -101,7 +101,8 @@ export async function submitOrResume(
  * A run of four where one call fails is still three pictures the user asked
  * for, so a lone failure is reported back through the request instead of
  * throwing the other three away with it. Every attempt failing is an ordinary
- * failure, and the first reason is the one worth telling.
+ * failure, told in the first reason, unless one got lost halfway: that one may
+ * have been made and charged for all the same.
  */
 export async function fanOut(
     request: EngineRequest,
@@ -118,7 +119,11 @@ export async function fanOut(
         .map((result) => result.reason as unknown)
 
     if (blobs.length === 0) {
-        throw failures[0] ?? new GenerationError('Nothing came back from this run. Try again.')
+        throw (
+            failures.find((failure) => failure instanceof LostTouchError) ??
+            failures[0] ??
+            new GenerationError('Nothing came back from this run. Try again.')
+        )
     }
 
     for (const failure of failures) {

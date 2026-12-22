@@ -136,3 +136,34 @@ test('a tool explains a picture it cannot take', async () => {
     )
     await expect(runGeneration(toolRequest(UPSCALE, []))).rejects.toThrow('no picture')
 })
+
+const accepted = { code: 0, data: { id: 'a', task_id: 'a' }, id: 'a', polling_url: POLL }
+
+/** Models that make a picture elsewhere first: the maker's answer once it has the run. */
+test.each<[string, unknown]>([
+    ['kling-image-3', accepted],
+    ['kling-image-4', accepted],
+    ['flux-2-pro', accepted],
+    ['gen-4-image', accepted],
+    ['imagineart-2-0', accepted],
+    ['ideogram-v3', { data: [{ url: FILE }] }],
+    ['ideogram-v4', { data: [{ url: FILE }] }],
+    ['ideogram-v4-6', { data: [{ url: FILE }] }],
+    ['minimax-h3-image', { data: [{ url: FILE }] }],
+    ['z-image-turbo', { output: { choices: [{ message: { content: [{ image: FILE }] } }] } }],
+])('%s says that the run was taken, also when it then fails', async (modelId, answer) => {
+    vi.mocked(httpFetch)
+        .mockResolvedValueOnce(Response.json(answer))
+        .mockResolvedValue(new Response(null, { status: 404 }))
+    const onAccepted = vi.fn<(ticket?: string) => void>()
+    await expect(runGeneration(modelRequest(modelId, { onAccepted }))).rejects.toThrow()
+    // Without a ticket, because a picture is not asked for again after a restart.
+    expect(onAccepted.mock.calls).toEqual([[]])
+})
+
+test('a refused picture was never taken', async () => {
+    vi.mocked(httpFetch).mockResolvedValueOnce(Response.json({}, { status: 402 }))
+    const onAccepted = vi.fn<(ticket?: string) => void>()
+    await expect(runGeneration(modelRequest('flux-2-pro', { onAccepted }))).rejects.toThrow()
+    expect(onAccepted).not.toHaveBeenCalled()
+})

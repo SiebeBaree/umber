@@ -149,6 +149,7 @@ export async function collectBfl(
 async function generateOneImage(request: EngineRequest): Promise<Blob> {
     const path = WIRE_MODEL_IDS[request.modelId] ?? request.modelId
     const job = await submitBfl(request, path, await bflImagePayload(request))
+    request.onAccepted?.()
 
     return collectBfl(request, job, { minutes: 5, type: 'image/png' })
 }

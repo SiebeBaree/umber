@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 
-import { GenerationError } from '../packages/ui/src/features/generate/errors'
+import { GenerationError, LostTouchError } from '../packages/ui/src/features/generate/errors'
 import type { EngineRequest } from '../packages/ui/src/features/generate/request'
 import { fanOut } from '../packages/ui/src/features/generate/shared'
 
@@ -72,4 +72,11 @@ test('every attempt failing is an ordinary failure, told in the first reason', a
 
     // Nothing partial happened, so nothing was reported as partial.
     expect(reported).toEqual([])
+})
+
+test('an attempt that got lost halfway speaks for the run, because it may cost money', async () => {
+    const lost = new LostTouchError('Umber could not reach Recraft.')
+    const errors = [new GenerationError('Recraft is out of credits.'), lost]
+
+    await expect(fanOut(requestFor(2), () => Promise.reject(errors.shift()))).rejects.toBe(lost)
 })

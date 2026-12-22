@@ -76,8 +76,44 @@ const LOST = new LostTouchError('Umber could not reach the maker.')
 const REFUSED = new AccessError('The maker rejected the key.')
 
 beforeEach(async () => {
+    vi.restoreAllMocks()
     await clearCreations()
     await Promise.all((await listPendingRuns()).map(({ id }) => removePendingRun(id)))
+})
+
+test.each<[string, 'maybe' | 'no', (request: EngineRequest) => Promise<Blob[]>]>([
+    ['a maker refused', 'no', () => Promise.reject(FAILED)],
+    [
+        'failed after the maker took it',
+        'maybe',
+        (request) => {
+            request.onAccepted?.()
+
+            return Promise.reject(FAILED)
+        },
+    ],
+    [
+        'failed after the maker named its price',
+        'maybe',
+        (request) => {
+            request.onCharged?.(0.04)
+
+            return Promise.reject(FAILED)
+        },
+    ],
+    ['lost its connection halfway', 'maybe', () => Promise.reject(LOST)],
+])('an image run that %s was charged: %s', async (_, charged, engine) => {
+    expect(await launch(newRun('image'), engine)).toEqual({ error: expect.any(String), charged })
+    expect(await listUsage()).toMatchObject([{ failure: { charged } }])
+    // Only a clip can be asked for again.
+    expect(await listPendingRuns()).toEqual([])
+})
+
+test('a run started without a connection was never charged', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    expect(await launch(newRun('image'), () => Promise.reject(LOST))).toMatchObject({
+        charged: 'no',
+    })
 })
 
 test.each([
