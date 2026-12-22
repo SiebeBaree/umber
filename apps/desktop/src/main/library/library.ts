@@ -22,14 +22,27 @@ function exists(path: string): Promise<boolean> {
     )
 }
 
+/** Two paths that macOS and Windows take for the same file become equal. */
+function folded(path: string): string {
+    return path.normalize().toLowerCase()
+}
+
 /**
  * Takes the first free name by creating the file, which the disk does for one
- * asker only. Whatever has the name already stays as it is.
+ * asker only. Whatever has the name already stays as it is. A name in `owned`
+ * (folded) is passed over even when its file is gone, or two creations would
+ * point at one file and trashing the older would take the newer.
  */
-async function claimName(folder: string, stem: string, extension: string): Promise<string> {
+async function claimName(
+    folder: string,
+    stem: string,
+    extension: string,
+    owned: ReadonlySet<string>,
+): Promise<string> {
     for (let copy = 1; ; copy++) {
         const name = copy === 1 ? stem : `${stem} ${copy}`
         const path = join(folder, `${name}.${extension}`)
+        if (owned.has(folded(path))) continue
         try {
             // oxlint-disable-next-line eslint/no-await-in-loop -- The next name depends on this one.
             const file = await open(path, 'wx')
@@ -48,7 +61,11 @@ async function claimName(folder: string, stem: string, extension: string): Promi
  * first and get their name once they are all on the disk, so a crash never
  * leaves half a picture. Resolves with the path.
  */
-async function writeCreation(folder: string, { id, bytes, details }: LibraryFile): Promise<string> {
+async function writeCreation(
+    folder: string,
+    { id, bytes, details }: LibraryFile,
+    owned: ReadonlySet<string>,
+): Promise<string> {
     const file = withAiLabel(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength))
     const extension = extensionOf(file)
     if (extension === null) throw new Error('Only pictures and clips go in the folder')
@@ -57,7 +74,8 @@ async function writeCreation(folder: string, { id, bytes, details }: LibraryFile
     const written = [unfinished]
     try {
         await writeFile(unfinished, file, { flush: true })
-        const path = await claimName(folder, fileStem(details.prompt, details.createdAt), extension)
+        const stem = fileStem(details.prompt, details.createdAt)
+        const path = await claimName(folder, stem, extension, owned)
         written.push(path, detailsPath(path))
         const createdAt = new Date(details.createdAt).toISOString()
         await writeFile(detailsPath(path), JSON.stringify({ id, ...details, createdAt }, null, 4))
@@ -88,8 +106,9 @@ interface LibraryOptions {
 /**
  * The gallery's copies in a normal folder. Files are the owner's: they may be
  * renamed, moved or deleted at any time, and one that is gone counts as never
- * saved. One operation at a time, so two saves cannot want the same name and
- * the index on disk is always the last one written.
+ * saved. Its name still belongs to that creation. One operation at a time, so
+ * two saves cannot want the same name and the index on disk is always the last
+ * one written.
  */
 export class Library {
     private queue: Promise<unknown> = Promise.resolve()
@@ -130,7 +149,7 @@ export class Library {
             const { folder } = this
             const made = await mkdir(join(folder, DETAILS_FOLDER), { recursive: true })
             if (made !== undefined) this.options.hide(join(folder, DETAILS_FOLDER))
-            this.files.set(file.id, await writeCreation(folder, file))
+            this.files.set(file.id, await writeCreation(folder, file, this.namesBesides(file.id)))
             await this.persist()
         })
     }
@@ -152,6 +171,12 @@ export class Library {
     /** The path of the creation's file, unless there is none any more. */
     pathOf(id: string): Promise<string | undefined> {
         return this.serialize(() => this.existing(id))
+    }
+
+    /** Every name that belongs to another creation, folded. */
+    private namesBesides(id: string): ReadonlySet<string> {
+        const others = [...this.files].filter(([other]) => other !== id)
+        return new Set(others.map(([, path]) => folded(path)))
     }
 
     private async existing(id: string): Promise<string | undefined> {

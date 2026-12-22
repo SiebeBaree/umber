@@ -128,6 +128,22 @@ test('saving again does nothing until the file is gone', async () => {
     expect(await library.pathOf(fox.id)).toBe(join(pictures(), '2026-12-22 a white fox.png'))
 })
 
+// macOS and Windows see one name in the second pair, however it is written.
+test.each(['a white fox', 'A white fox'])(
+    'trashing a creation whose file is gone never takes the newer %j',
+    async (prompt) => {
+        const library = await open()
+        const [older, newer] = [creation('a white fox'), creation(prompt)]
+        await library.save(older)
+        await rm(join(pictures(), '2026-12-22 a white fox.png'))
+        await library.save(newer)
+        await library.trash([older.id])
+
+        expect(await library.pathOf(newer.id)).toBeDefined()
+        expect(await visible()).toEqual([`2026-12-22 ${prompt} 2.png`])
+    },
+)
+
 test('anything but a picture or a clip is refused and leaves nothing behind', async () => {
     const library = await open()
     await expect(library.save(creation('a script', Buffer.from('#!/bin/sh\n')))).rejects.toThrow()
