@@ -38,10 +38,6 @@ interface RunwayRefusal {
 
 /** Runway files a refused prompt and an empty account under the same 400 as a bad request. */
 async function toGenerationError(response: Response): Promise<GenerationError> {
-    if (response.status === 401) {
-        return new GenerationError('Runway rejected the API key. Check it in Settings.')
-    }
-
     if (response.status === 429) {
         return new GenerationError(
             'Runway is rate limiting this key. Give it a moment and try again.',

@@ -1,4 +1,4 @@
-/* eslint-disable eslint/max-classes-per-file -- The second class is the first one with a different fate. */
+/* eslint-disable eslint/max-classes-per-file -- The others are the first one with a different fate. */
 /**
  * Thrown for anything the user can act on; `message` is display-ready. Shared
  * by every provider integration, so the composer can tell an actionable
@@ -17,6 +17,13 @@ export class GenerationError extends Error {}
  * finish over there, so its ticket is kept and asked about again.
  */
 export class LostTouchError extends GenerationError {}
+
+/**
+ * There is no key, or the provider refuses the key or the account behind it.
+ * That says nothing about a video job it already took, so that one keeps its
+ * ticket too, and is asked about again once a key that pays for it is connected.
+ */
+export class AccessError extends GenerationError {}
 
 /** One network-failure sentence, phrased the same for every provider. */
 export function offlineError(providerName: string): LostTouchError {
@@ -38,6 +45,10 @@ export function unexpectedError(providerName: string, status: number): Generatio
         return new GenerationError(
             `${providerName} could not work with this request. Try rewording the prompt, or a different size.`,
         )
+    }
+
+    if (status === 401 || status === 403) {
+        return new AccessError(`${providerName} rejected the API key. Check it in Settings.`)
     }
 
     if (status === 404) {

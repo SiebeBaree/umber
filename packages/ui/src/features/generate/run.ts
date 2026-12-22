@@ -1,7 +1,7 @@
 import { saveCreations, saveFailure } from '../gallery/creations-db'
 import { toCreation, type CreationRecord } from '../gallery/records'
 import { runGeneration, type EngineRequest } from './engine'
-import { GenerationError, LostTouchError, messageOf } from './errors'
+import { AccessError, GenerationError, LostTouchError, messageOf } from './errors'
 import type { FinishedJob, GenerationJob, RunFiles, RunningJob } from './job'
 import { removePendingRun, savePendingRun } from './pending-runs'
 
@@ -148,7 +148,7 @@ async function performRun(
     const credentials = await credentialsOf(job.via)
 
     if (credentials === null) {
-        throw new GenerationError('No key is connected for this provider. Add one in Settings.')
+        throw new AccessError('No key is connected for this provider. Add one in Settings.')
     }
 
     // Runs that make several images at once make them with several independent
@@ -222,9 +222,9 @@ async function keepTicket(
 function recordFailure(job: RunningJob, error: unknown, taken: boolean): string {
     const reason = messageOf(error)
 
-    // The provider may still be working on it. The ticket stays, and the clip
-    // is asked for again the next time Umber starts.
-    if (taken && error instanceof LostTouchError) {
+    // The provider may still be working on it. The ticket stays, and the clip is
+    // asked for again when its key comes back or the next time Umber starts.
+    if (taken && (error instanceof LostTouchError || error instanceof AccessError)) {
         return `${reason} Umber looks for the clip again when you reopen it.`
     }
 

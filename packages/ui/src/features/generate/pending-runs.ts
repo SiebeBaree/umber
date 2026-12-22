@@ -5,6 +5,7 @@ import type { RunningJob } from './job'
  * Video jobs a provider has accepted and not yet delivered, written down before
  * the first check. A clip takes minutes and is paid for when it is accepted, so
  * quitting halfway must not cost it: on the next start Umber asks for it again.
+ * One whose key is gone waits here until that key is back.
  */
 interface PendingRun {
     /** The job's own id. */

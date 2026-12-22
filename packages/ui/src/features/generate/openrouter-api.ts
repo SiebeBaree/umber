@@ -1,5 +1,11 @@
 import { httpFetch } from '../../lib/http'
-import { GenerationError, moderationError, offlineError, unexpectedError } from './errors'
+import {
+    AccessError,
+    GenerationError,
+    moderationError,
+    offlineError,
+    unexpectedError,
+} from './errors'
 import type { KeyVerification } from './openai'
 import type { EngineRequest } from './request'
 import { readJson } from './shared'
@@ -37,20 +43,20 @@ interface OpenRouterRefusal {
 }
 
 /** Money refusals, told apart by the limit OpenRouter says was in the way. */
-function spendingError(limit: unknown): GenerationError {
+function spendingError(limit: unknown): AccessError {
     if (limit === 'openrouter_in_flight_budget') {
-        return new GenerationError(
+        return new AccessError(
             'Your other runs are still using this OpenRouter credit. Wait for them to finish, or add credit.',
         )
     }
 
     if (limit === undefined || limit === 'openrouter_credits') {
-        return new GenerationError(
+        return new AccessError(
             'OpenRouter needs at least $1 of credit for pictures and video. Add credit and try again.',
         )
     }
 
-    return new GenerationError(
+    return new AccessError(
         'This OpenRouter key has reached its spending limit. Raise the limit on OpenRouter and try again.',
     )
 }
@@ -66,7 +72,7 @@ export async function openRouterError(response: Response): Promise<GenerationErr
     const { status } = response
 
     if (status === 401) {
-        return new GenerationError('OpenRouter rejected the key. Check it in Settings.')
+        return new AccessError('OpenRouter rejected the key. Check it in Settings.')
     }
 
     if (status === 402 || limit !== undefined) {

@@ -3,23 +3,24 @@ import { beforeEach, expect, test, vi } from 'vitest'
 import { bestOffer, defaultModel } from '../packages/ui/src/features/create/catalog'
 import { clearCreations, listUsage } from '../packages/ui/src/features/gallery/creations-db'
 import { runGeneration } from '../packages/ui/src/features/generate/engine'
-import { GenerationError, LostTouchError } from '../packages/ui/src/features/generate/errors'
+import {
+    AccessError,
+    GenerationError,
+    LostTouchError,
+} from '../packages/ui/src/features/generate/errors'
 import { newJob } from '../packages/ui/src/features/generate/job'
-import { listPendingRuns } from '../packages/ui/src/features/generate/pending-runs'
+import {
+    listPendingRuns,
+    removePendingRun,
+} from '../packages/ui/src/features/generate/pending-runs'
 import type { EngineRequest } from '../packages/ui/src/features/generate/request'
-import { launchRun } from '../packages/ui/src/features/generate/run'
+import { launchRun, type RunInput } from '../packages/ui/src/features/generate/run'
 
 /** What stays behind of a run that made nothing. */
 
 vi.mock('../packages/ui/src/features/generate/engine', () => ({ runGeneration: vi.fn() }))
 
-/** Starts a run of the default model, which `engine` then ends its own way. */
-function launch(
-    kind: 'image' | 'video',
-    engine: (request: EngineRequest) => Promise<Blob[]>,
-    wanted = () => true,
-) {
-    vi.mocked(runGeneration).mockImplementationOnce(engine)
+function newRun(kind: 'image' | 'video'): RunInput {
     const model = defaultModel(kind)
     const input = {
         ...bestOffer(model, new Set()),
@@ -35,37 +36,78 @@ function launch(
         references: [],
     } as const
 
-    return launchRun(
-        { job: newJob(input), files: input },
-        () => Promise.resolve({ apiKey: 'test-key' }),
-        {
-            wanted,
-            accepted: vi.fn(),
-            adopt: vi.fn(),
-            settle: vi.fn(),
-            fail: vi.fn(),
-            onPersisted: vi.fn(),
-        },
-    )
+    return { job: newJob(input), files: input }
 }
+
+interface LaunchOptions {
+    /** Null where the key is not there any more. */
+    readonly key?: Readonly<Record<string, string>> | null
+    /** False once Erase all data ran. */
+    readonly wanted?: boolean
+}
+
+/** Starts a run, which `engine` then ends its own way. */
+function launch(
+    input: RunInput,
+    engine: (request: EngineRequest) => Promise<Blob[]>,
+    { key = { apiKey: 'test-key' }, wanted = true }: LaunchOptions = {},
+) {
+    vi.mocked(runGeneration).mockImplementation(engine)
+
+    return launchRun(input, () => Promise.resolve(key), {
+        wanted: () => wanted,
+        accepted: vi.fn(),
+        adopt: vi.fn(),
+        settle: vi.fn(),
+        fail: vi.fn(),
+        onPersisted: vi.fn(),
+    })
+}
+
+/** A provider that takes the clip and then ends it with `error`. */
+const takenThen = (error: Error) => (request: EngineRequest) => {
+    request.onAccepted?.('ticket')
+
+    return Promise.reject(error)
+}
+
+const FAILED = new GenerationError('The maker could not finish this video.')
+const LOST = new LostTouchError('Umber could not reach the maker.')
+const REFUSED = new AccessError('The maker rejected the key.')
 
 beforeEach(async () => {
     await clearCreations()
+    await Promise.all((await listPendingRuns()).map(({ id }) => removePendingRun(id)))
 })
 
 test.each([
-    ['fails', new GenerationError('The maker could not finish this video.')],
-    ['loses its connection', new LostTouchError('The maker is still working on this one.')],
+    ['fails', FAILED],
+    ['loses its connection', LOST],
 ])('a clip that %s after Erase all data writes nothing down', async (_, error) => {
-    await launch(
-        'video',
-        (request) => {
-            request.onAccepted?.('ticket')
-            return Promise.reject(error)
-        },
-        () => false,
-    )
+    await launch(newRun('video'), takenThen(error), { wanted: false })
 
     expect(await listPendingRuns()).toEqual([])
     expect(await listUsage()).toEqual([])
+})
+
+test('a clip keeps its ticket while its key is refused or gone, and only until it failed', async () => {
+    const run = newRun('video')
+    await launch(run, takenThen(REFUSED))
+    const kept = [{ id: run.job.id, ticket: 'ticket' }]
+    expect(await listPendingRuns()).toMatchObject(kept)
+
+    await launch({ ...run, ticket: 'ticket' }, takenThen(FAILED), { key: null })
+    expect(await listPendingRuns()).toMatchObject(kept)
+    expect(await listUsage()).toEqual([])
+
+    await launch({ ...run, ticket: 'ticket' }, () => Promise.reject(FAILED))
+    expect(await listPendingRuns()).toEqual([])
+    expect(await listUsage()).toMatchObject([{ id: run.job.id, failure: { charged: 'maybe' } }])
+})
+
+test('a run whose key was refused from the start has nothing to look for again', async () => {
+    const run = await launch(newRun('video'), () => Promise.reject(REFUSED))
+
+    expect(run).toEqual({ error: REFUSED.message, charged: 'no' })
+    expect(await listPendingRuns()).toEqual([])
 })

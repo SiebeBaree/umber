@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { runGeneration } from '../packages/ui/src/features/generate/engine'
-import { LostTouchError } from '../packages/ui/src/features/generate/errors'
+import { AccessError, LostTouchError } from '../packages/ui/src/features/generate/errors'
 import { httpFetch } from '../packages/ui/src/lib/http'
 import { modelRequest } from './model-request'
 
@@ -141,6 +141,44 @@ test('running out of patience and a failed download both keep the ticket', async
     await expect(
         runGeneration(modelRequest('grok-imagine-video-1-5', { ticket: 'a' })),
     ).rejects.toBeInstanceOf(LostTouchError)
+})
+
+/** How each maker refuses a key, or the account behind it, when it is asked about a job. */
+test.each<[string, string, Response]>([
+    ['gemini-omni-flash', '401', Response.json({}, { status: 401 })],
+    [
+        'gemini-omni-flash',
+        'a bad key as 400',
+        Response.json({ error: { message: 'API key not valid.' } }, { status: 400 }),
+    ],
+    ['gemini-omni-flash', 'no credit left', Response.json({}, { status: 402 })],
+    ['flux-3-video', '403', Response.json({}, { status: 403 })],
+    ['flux-3-video', 'no credit left', Response.json({}, { status: 402 })],
+    ['kling-2-6', '401', Response.json({}, { status: 401 })],
+    ['kling-3-0', '401', Response.json({}, { status: 401 })],
+    ['seedance-2-6', '401', Response.json({}, { status: 401 })],
+    ['wan-3', '401', Response.json({}, { status: 401 })],
+    ['wan-3', '403', Response.json({}, { status: 403 })],
+    ['gen-4-5', '401', Response.json({}, { status: 401 })],
+    ['minimax-h3', '401', Response.json({}, { status: 401 })],
+    ['minimax-h3', 'a bad key as 200', Response.json({ base_resp: { status_code: 1004 } })],
+    ['minimax-h3', 'no credit left', Response.json({ base_resp: { status_code: 1008 } })],
+    [
+        'grok-imagine-video-1-5',
+        'a bad key as 400',
+        Response.json({ error: 'Incorrect API key provided: xai-***.' }, { status: 400 }),
+    ],
+    ['grok-imagine-video-1-5', 'no credit left', Response.json({}, { status: 403 })],
+])('%s answering %s says nothing about the clip', async (modelId, _, refusal) => {
+    vi.mocked(httpFetch).mockResolvedValueOnce(refusal)
+    await expect(
+        runGeneration(modelRequest(modelId, { ticket: 'https://api.bfl.ai/a' })),
+    ).rejects.toBeInstanceOf(AccessError)
+})
+
+test.each(['kling-3-0', 'wan-3'])('%s needs a field that the key lacks', async (modelId) => {
+    const run = runGeneration(modelRequest(modelId, { ticket: 'a', credentials: {} }))
+    await expect(run).rejects.toBeInstanceOf(AccessError)
 })
 
 test('a job the maker has forgotten ends the run', async () => {

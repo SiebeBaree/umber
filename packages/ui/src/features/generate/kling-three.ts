@@ -1,5 +1,5 @@
 import { httpFetch } from '../../lib/http'
-import { GenerationError, offlineError } from './errors'
+import { AccessError, GenerationError, offlineError } from './errors'
 import {
     generateKlingLegacyImages,
     generateKlingLegacyVideo,
@@ -162,7 +162,7 @@ async function awaitKlingThreeTask(request: EngineRequest, taskId: string): Prom
 /** API 2.0 refuses the legacy key pair, so fail before encoding anything. */
 function requireApiKey(request: EngineRequest): void {
     if ((request.credentials['apiKey'] ?? '') === '') {
-        throw new GenerationError(
+        throw new AccessError(
             'Kling 3.0 and newer need an API key, not the older key pair. Reconnect Kling in Settings with a key from the developer console.',
         )
     }

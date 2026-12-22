@@ -1,5 +1,5 @@
 import { httpFetch } from '../../lib/http'
-import { GenerationError, offlineError } from './errors'
+import { AccessError, GenerationError, offlineError } from './errors'
 import type { EngineRequest } from './request'
 import { awaitJob, encodeBase64, fetchBinary, readJson, submitOrResume } from './shared'
 
@@ -90,7 +90,7 @@ interface KlingTask {
 
 async function unwrap<T>(response: Response, providerAction: string): Promise<T> {
     if (response.status === 401) {
-        throw new GenerationError('Kling rejected the key pair. Check both keys in Settings.')
+        throw new AccessError('Kling rejected the key pair. Check both keys in Settings.')
     }
 
     const body = (await readJson(response)) as KlingEnvelope<T> | null

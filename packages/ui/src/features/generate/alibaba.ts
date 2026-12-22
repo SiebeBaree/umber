@@ -1,6 +1,12 @@
 import { httpFetch } from '../../lib/http'
 import { pixelSize, type AspectRatio } from '../create/catalog'
-import { GenerationError, moderationError, offlineError, unexpectedError } from './errors'
+import {
+    AccessError,
+    GenerationError,
+    moderationError,
+    offlineError,
+    unexpectedError,
+} from './errors'
 import type { EngineRequest } from './request'
 import { encodeDataUri, fanOut, fetchBinary, readJson } from './shared'
 
@@ -20,9 +26,7 @@ function apiRoot(request: EngineRequest): string {
     ) {
         const workspace = request.credentials['workspaceId']?.trim() ?? ''
         if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/iu.test(workspace)) {
-            throw new GenerationError(
-                'Add your Alibaba workspace ID in Settings to use this model.',
-            )
+            throw new AccessError('Add your Alibaba workspace ID in Settings to use this model.')
         }
         const region = request.credentials['region'] === 'china' ? 'cn-beijing' : 'ap-southeast-1'
         return `https://${workspace}.${region}.maas.aliyuncs.com/api/v1`
@@ -79,7 +83,7 @@ async function toGenerationError(response: Response): Promise<GenerationError> {
     const body = (await readJson(response)) as DashScopeError | null
 
     if (response.status === 401 || body?.code === 'InvalidApiKey') {
-        return new GenerationError(
+        return new AccessError(
             'Alibaba rejected the API key. Check the key and its region in Settings.',
         )
     }
