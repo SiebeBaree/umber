@@ -2,7 +2,7 @@
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-import { app, autoUpdater, BrowserWindow, ipcMain, session, shell, type Event } from 'electron'
+import { app, BrowserWindow, ipcMain, session, shell, type Event } from 'electron'
 
 import { RUNS_AT_RISK_CHANNEL } from '../shared/bridge'
 import { rendererOnly, trustRendererUrl } from './ipc-guard'
@@ -23,20 +23,13 @@ const APP_USER_MODEL_ID = 'com.umber.app'
 const rendererDevServerUrl = process.env['ELECTRON_RENDERER_URL']
 const isDev = rendererDevServerUrl !== undefined
 let mcp: Awaited<ReturnType<typeof registerMcpIpc>> | undefined
-let quitting = false
 app.on('before-quit', (event) => {
-    if (quitGuard.holds) {
-        event.preventDefault()
-        quitGuard.before(() => {
-            app.quit()
-        })
-    } else {
-        quitting = true
-    }
-})
-// Squirrel closes windows before app's before-quit. Let the window kept for agents close too.
-autoUpdater.on('before-quit-for-update', () => {
-    quitting = true
+    quitGuard.leaving = !quitGuard.holds
+    if (quitGuard.leaving) return
+    event.preventDefault()
+    quitGuard.before(() => {
+        app.quit()
+    })
 })
 
 /** The one document the window is ever allowed to hold. */
@@ -98,7 +91,7 @@ function createMainWindow(): BrowserWindow {
     })
 
     window.on('close', (event) => {
-        if (quitting) return
+        if (quitGuard.leaving) return
         if (process.platform !== 'darwin' && quitGuard.holds) {
             // Closing the window is quitting here, so it asks the same question.
             event.preventDefault()

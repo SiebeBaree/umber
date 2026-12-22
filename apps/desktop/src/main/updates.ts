@@ -141,6 +141,11 @@ class Updates {
             })
         }
 
+        // An update closes the windows before the app hears that it is quitting.
+        nativeUpdater.on('before-quit-for-update', () => {
+            quitGuard.leaving = true
+        })
+
         const startup = setTimeout(() => void this.check(), STARTUP_DELAY_MS)
         const interval = setInterval(() => void this.check(), CHECK_INTERVAL_MS)
         // Not before-quit, which also fires for a quit that is then called off.

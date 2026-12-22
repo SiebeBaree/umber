@@ -10,6 +10,8 @@ class QuitGuard {
     /** Set once someone chose to lose these runs, so the quit that follows goes through. */
     private agreed = false
     private asking = false
+    /** Umber is on its way out, so a window that closes now is part of that. */
+    leaving = false
 
     /** Whether leaving now would lose a run nobody has given up yet. */
     get holds(): boolean {
@@ -25,6 +27,7 @@ class QuitGuard {
     /** For when leaving did not work out. The runs are still here, so the next time asks again. */
     stayed(): void {
         this.agreed = false
+        this.leaving = false
     }
 
     /** Leaves at once when nothing would be lost, and otherwise only after a yes. */
