@@ -43,17 +43,21 @@ export const PRODUCT_SHOTS: readonly ShotCard[] = [
 const LOOK =
     'A real photograph. The product has its true size next to everything around it, and rests on something with its full weight. One product, unless the photos show a set. No added text, logo, sticker or watermark.'
 
-/** The full prompt for one shot: which product it is, the shot, and what has to stay true. */
+/**
+ * The full prompt for one shot: the shot, which product it is and what has to
+ * stay true. The shot leads, since the gallery names a picture by the start of
+ * its prompt.
+ */
 export function productPrompt(words: string, scene: string, photos: number): string {
     const which =
         photos === 1
-            ? 'Image 1 shows a product.'
-            : `Images 1 to ${photos} show one product from different sides.`
+            ? 'The product is the one in image 1.'
+            : `The product is the one in images 1 to ${photos}, seen from different sides.`
 
     return [
+        scene.trim(),
         `${which}${words === '' ? '' : ` In the seller's words: ${words}`}`,
         'The new photo shows that exact object. Same shape and proportions, same parts in the same places, same colours and materials, and the same label with the same words, letters and logo in the same spot. Do not tidy it up, restyle it or improve it. What the photos do not show stays turned away or out of the frame, never guessed. Their background, surface and light stay behind.',
-        scene.trim(),
         LOOK,
     ].join('\n\n')
 }

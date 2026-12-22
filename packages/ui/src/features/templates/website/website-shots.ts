@@ -66,7 +66,7 @@ export function directionPrompt(brief: string, scene: string, styles: number): s
     const which = styles === 1 ? 'Image 1 has' : `Images 1 to ${styles} have`
 
     return [
-        `This is the main picture at the top of a website. In the owner's words, the website is about: ${brief}`,
+        `The main picture at the top of a website. In the owner's words, the website is about: ${brief}`,
         ...(styles === 0
             ? []
             : [
@@ -80,8 +80,8 @@ export function directionPrompt(brief: string, scene: string, styles: number): s
 /** The full prompt for a picture that follows the chosen direction, which goes along as image 1. */
 export function followUpPrompt(brief: string, scene: string): string {
     return [
-        `Image 1 is the main picture of a website. In the owner's words, the website is about: ${brief}`,
-        'Make the next picture for the same website, as if the same person made both on the same day. Same medium, same colours, same light, same grain and the same amount of detail as image 1. Not a copy or a crop of it.',
+        `One more picture for a website. Image 1 is its main picture. In the owner's words, the website is about: ${brief}`,
+        'It looks as if the same person made both on the same day. Same medium, same colours, same light, same grain and the same amount of detail as image 1. Not a copy or a crop of it.',
         scene.trim(),
         RULES,
     ].join('\n\n')

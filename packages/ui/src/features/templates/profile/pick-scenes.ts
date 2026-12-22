@@ -6,10 +6,10 @@ import { DECKS } from './scenes'
  * Choosing which scenes make up a set. Pure and seeded, so a set can be
  * reproduced in a test and nothing here touches state.
  *
- * Each pick takes the card that overlaps least with what the set already holds.
- * The decks are big enough that this never repeats a place, an outfit or a pose
- * in a set of the usual size. Larger sets and used up decks repeat the least
- * noticeable things first, rather than fail.
+ * Each pick takes a card that overlaps little with what the set already holds,
+ * with some chance in it. The decks are big enough that a set repeats no place,
+ * outfit or pose. When recent sets have used much of a deck, it repeats the
+ * least noticeable things first, rather than fail.
  */
 
 export interface PickOptions {
@@ -30,21 +30,28 @@ export interface PickOptions {
 
 /**
  * What it costs to share something with a card that is already in the set. The
- * same sweater, room or posture twice gives a set away; the same weather or
- * distance only makes it a little dull.
+ * same sweater, room or posture twice gives a set away, so no number of small
+ * things adds up to one of those. The same weather or distance only makes a set
+ * a little dull.
  */
-const OVERLAP = { place: 8, outfit: 8, pose: 8, light: 2, framing: 2, gaze: 1 } as const
+const OVERLAP = { place: 100, outfit: 100, pose: 100, light: 2, framing: 2, gaze: 1 } as const
 
 const OVERLAP_TAGS = ['place', 'outfit', 'pose', 'light', 'framing', 'gaze'] as const
 
 /**
- * More than one thing repeated, less than two: a scene from last week beats a
- * set that wears the same coat in the same street.
+ * More than one big thing repeated, less than two: a scene from last week beats
+ * a set that wears the same coat in the same street.
  */
-const RECENT_PENALTY = 12
+const RECENT_PENALTY = 150
 
-/** One selfie in a set reads as a person; two read as a feed of selfies. */
-const MAX_SELFIES = 1
+/**
+ * How much chance goes into a pick. Without it the few scenes in rare light or
+ * from an unusual distance would be in nearly every set.
+ */
+const CHANCE = 14
+
+/** Enough for the largest set of the smallest deck to come out without repeats. */
+const MAX_DRAWS = 24
 
 /** Mulberry32: small, fast and plenty random for shuffling a deck. */
 function seeded(seed: number): () => number {
@@ -65,9 +72,11 @@ function overlap(card: SceneCard, chosen: readonly SceneCard[]): number {
     return shared.reduce((total, tag) => total + OVERLAP[tag], 0)
 }
 
-function isSelfie({ shotBy }: SceneCard): boolean {
-    return shotBy === 'selfie' || shotBy === 'mirror'
-}
+/** Fine once in a set. Two selfies read as a feed of selfies, and two backs as nobody at all. */
+const ONCE: readonly ((card: SceneCard) => boolean)[] = [
+    ({ shotBy }) => shotBy === 'selfie' || shotBy === 'mirror',
+    ({ gaze }) => gaze === 'hidden',
+]
 
 /** Whether adding `card` keeps a set of `size` inside the recipe's limits. */
 function withinLimits(
@@ -83,7 +92,7 @@ function withinLimits(
 
     return (
         sameSlot < limit &&
-        (!isSelfie(card) || chosen.filter((other) => isSelfie(other)).length < MAX_SELFIES) &&
+        !ONCE.some((is) => is(card) && chosen.some((other) => is(other))) &&
         (card.gaze === 'camera' || looksAway < Math.round(size * awayShare))
     )
 }
@@ -104,39 +113,65 @@ function candidatesFor(
     return inSlot.length > 0 ? inSlot : fitting
 }
 
-/**
- * Picks `count` new cards for a set, in order. Returns fewer only when the
- * platform's whole deck is already in the set.
- */
-export function pickScenes({
-    count,
-    kept = [],
-    platform,
-    position = kept.length,
-    recent = [],
-    seed,
-}: PickOptions): readonly SceneCard[] {
-    const random = seeded(seed)
+/** How many times these cards show a place, an outfit or a pose that another one already has. */
+function repeats(cards: readonly SceneCard[]): number {
+    return (['place', 'outfit', 'pose'] as const).reduce(
+        (total, tag) => total + cards.length - new Set(cards.map((card) => card[tag])).size,
+        0,
+    )
+}
+
+/** One go at a set: every position takes the best card that is left. */
+function draw(
+    { count, kept = [], platform, position = kept.length, recent = [] }: PickOptions,
+    random: () => number,
+): readonly SceneCard[] {
     const recentIds = new Set(recent)
     const size = kept.length + count
     const picked: SceneCard[] = []
 
     for (let index = 0; index < count; index++) {
         const chosen = [...kept, ...picked]
-        const scored = candidatesFor(platform, position + index, chosen, size).map((card) => ({
-            card,
-            score: overlap(card, chosen) + (recentIds.has(card.id) ? RECENT_PENALTY : 0),
-        }))
-        const best = Math.min(...scored.map((entry) => entry.score))
-        const tied = scored.filter((entry) => entry.score === best)
-        const pick = tied[Math.floor(random() * tied.length)]
+        const [best] = candidatesFor(platform, position + index, chosen, size)
+            .map((card) => ({
+                card,
+                score:
+                    overlap(card, chosen) +
+                    (recentIds.has(card.id) ? RECENT_PENALTY : 0) +
+                    random() * CHANCE,
+            }))
+            .toSorted((one, other) => one.score - other.score)
 
-        if (pick === undefined) {
+        if (best === undefined) {
             break
         }
 
-        picked.push(pick.card)
+        picked.push(best.card)
     }
 
     return picked
+}
+
+/**
+ * Picks `count` new cards for a set, in order. Returns fewer only when the
+ * platform's whole deck is already in the set.
+ *
+ * A big set can use up its options early and end on a repeat that other first
+ * picks would have avoided, so it draws again until nothing repeats, a few
+ * times at most.
+ */
+export function pickScenes(options: PickOptions): readonly SceneCard[] {
+    const { kept = [], seed } = options
+    const random = seeded(seed)
+    let best = draw(options, random)
+
+    for (let again = 1; again < MAX_DRAWS && repeats([...kept, ...best]) > 0; again++) {
+        const next = draw(options, random)
+
+        if (repeats([...kept, ...next]) < repeats([...kept, ...best])) {
+            best = next
+        }
+    }
+
+    return best
 }

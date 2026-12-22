@@ -1,5 +1,13 @@
 import { Download, Pencil, RotateCw, Shuffle, Undo2, X, type LucideIcon } from 'lucide-react'
-import { useCallback, useMemo, useState, type ChangeEvent, type CSSProperties } from 'react'
+import {
+    useCallback,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+    type ChangeEvent,
+    type CSSProperties,
+} from 'react'
 
 import { Button } from '../../components/ui/button'
 import { Tooltip } from '../../components/ui/tooltip'
@@ -127,6 +135,15 @@ function PromptCard({
     readonly style: CSSProperties
     readonly onEdit: ShotActions['editScene']
 }) {
+    const field = useRef<HTMLTextAreaElement>(null)
+
+    // The pencil that opened this is gone from the page, and the focus with it.
+    useEffect(() => {
+        if (shot.editing && document.activeElement === document.body) {
+            field.current?.focus()
+        }
+    }, [shot.editing])
+
     const edit = useCallback(
         (event: ChangeEvent<HTMLTextAreaElement>) => {
             onEdit(shot.id, event.target.value)
@@ -143,6 +160,7 @@ function PromptCard({
                 aria-label={`Prompt for ${shot.card.title}`}
                 className="size-full resize-none bg-transparent text-[13px] leading-relaxed text-ink outline-none"
                 onChange={edit}
+                ref={field}
                 spellCheck={false}
                 value={shot.scene}
             />
@@ -239,15 +257,15 @@ export function ShotTile({ dimmed = false, ...props }: ShotTileProps) {
         <div
             className={cn(
                 'group flex min-w-0 flex-col gap-1.5 transition-opacity duration-200 ease-out',
-                dimmed && 'opacity-45 focus-within:opacity-100 hover:opacity-100',
+                dimmed && 'opacity-45 hover:opacity-100 has-[:focus-visible]:opacity-100',
             )}
         >
             <ShotBody {...props} />
             <div className="relative flex h-8 items-center ps-1">
-                <span className="truncate text-[13px] font-medium group-focus-within:pe-24 group-hover:pe-24">
+                <span className="truncate text-[13px] font-medium group-hover:pe-24 group-has-[:focus-visible]:pe-24">
                     {shot.card.title}
                 </span>
-                <span className="absolute end-0 flex items-center opacity-0 transition-opacity duration-150 ease-out group-focus-within:opacity-100 group-hover:opacity-100">
+                <span className="absolute end-0 flex items-center opacity-0 transition-opacity duration-150 ease-out group-hover:opacity-100 group-has-[:focus-visible]:opacity-100">
                     <ActionRow actions={actions} shot={shot} />
                 </span>
             </div>

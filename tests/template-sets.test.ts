@@ -142,9 +142,9 @@ describe('prompts', () => {
     })
 
     test('a product prompt works with and without words', () => {
-        expect(productPrompt('', 'A scene.', 1)).toMatch(/^Image 1 shows a product\.\n/u)
-        expect(productPrompt('Oak stool.', 'A scene.', 3)).toMatch(
-            /^Images 1 to 3 show one product from different sides\. In the seller's words: Oak stool\./u,
+        expect(productPrompt('', 'A scene.', 1)).toContain('the one in image 1.\n')
+        expect(productPrompt('Oak stool.', 'A scene.', 3)).toContain(
+            "the one in images 1 to 3, seen from different sides. In the seller's words: Oak stool.",
         )
     })
 })

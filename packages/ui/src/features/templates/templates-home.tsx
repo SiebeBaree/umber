@@ -17,7 +17,7 @@ const TEMPLATES = [
 /** Where Templates starts: one picture for each thing a set can be made for. */
 export function TemplatesHome() {
     return (
-        <div className="mx-auto flex w-full max-w-[63rem] flex-1 flex-col justify-center gap-10 px-6 pb-16">
+        <div className="mx-auto flex w-full max-w-[63rem] flex-1 flex-col justify-center gap-10 px-6 pt-6 pb-16">
             <h1 className="text-center text-4xl font-semibold tracking-tight text-balance">
                 What do you need pictures for?
             </h1>

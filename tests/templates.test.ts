@@ -136,18 +136,21 @@ describe('spreading a set', () => {
                 expect(
                     count(set, (card) => card.shotBy === 'selfie' || card.shotBy === 'mirror'),
                 ).toBeLessThanOrEqual(1)
+                expect(count(set, (card) => card.gaze === 'hidden')).toBeLessThanOrEqual(1)
             }
         }
     })
 
-    test('a set of the usual size never repeats a place, an outfit or a pose', () => {
+    test('no set repeats a place, an outfit or a pose, not even the largest', () => {
         for (const platform of PLATFORMS) {
-            for (const seed of SEEDS) {
-                const set = pickScenes({ platform, count: RECIPES[platform].defaultCount, seed })
+            for (const size of [RECIPES[platform].defaultCount, MAX_SET_SIZE]) {
+                for (const seed of SEEDS) {
+                    const set = pickScenes({ platform, count: size, seed })
 
-                expect(mostRepeated(set, (card) => card.place)).toBe(1)
-                expect(mostRepeated(set, (card) => card.outfit)).toBe(1)
-                expect(mostRepeated(set, (card) => card.pose)).toBe(1)
+                    expect(mostRepeated(set, (card) => card.place)).toBe(1)
+                    expect(mostRepeated(set, (card) => card.outfit)).toBe(1)
+                    expect(mostRepeated(set, (card) => card.pose)).toBe(1)
+                }
             }
         }
     })
@@ -236,7 +239,7 @@ describe('prompts', () => {
 
     const card = { ...scene, ratio: '3:4' as const }
 
-    test('the scene as edited sits between who it is and which camera it was', () => {
+    test('the scene as edited leads, then who it is and which camera it was', () => {
         const parts = composePrompt(
             { card, scene: '  Sitting on a bench.  ' },
             'instagram',
@@ -244,14 +247,14 @@ describe('prompts', () => {
         ).split('\n\n')
 
         expect(parts).toHaveLength(4)
-        expect(parts[0]).toMatch(/^Images 1 to 3 are reference photos of one real adult\./u)
-        expect(parts[1]).toBe('Sitting on a bench.')
+        expect(parts[0]).toBe('Sitting on a bench.')
+        expect(parts[1]).toContain('the real adult in images 1 to 3,')
         expect(parts[2]).toContain('ordinary phone')
     })
 
     test('one photo is described as one', () => {
-        expect(composePrompt({ card, scene: 'A scene.' }, 'instagram', 1)).toMatch(
-            /^Image 1 is a reference photo of one real adult\./u,
+        expect(composePrompt({ card, scene: 'A scene.' }, 'instagram', 1)).toContain(
+            'the real adult in image 1,',
         )
     })
 

@@ -161,14 +161,23 @@ export interface YouDialogProps {
     readonly onOpenChange: (open: boolean) => void
 }
 
+/** Focus starts on the dialog itself: on the add button it would open that button's tooltip. */
+function focusDialog(event: Event) {
+    event.preventDefault()
+
+    if (event.currentTarget instanceof HTMLElement) {
+        event.currentTarget.focus()
+    }
+}
+
 /** Adding and removing the photos every profile photo is made from. */
 export function YouDialog({ onOpenChange, open }: YouDialogProps) {
     return (
         <Dialog onOpenChange={onOpenChange} open={open}>
-            <DialogContent className="max-w-lg">
+            <DialogContent className="max-w-lg outline-none" onOpenAutoFocus={focusDialog}>
                 <DialogTitle>Your photos</DialogTitle>
                 <DialogDescription>
-                    They stay on this computer and go to the model with every photo you make.
+                    Kept on this computer and sent to the model with every photo.
                 </DialogDescription>
                 <YouForm />
             </DialogContent>
