@@ -76,7 +76,7 @@ export function ratioToCss(ratio: AspectRatio): string {
 export type ImageResolution = '1K' | '2K' | '4K' | '8K'
 // MiniMax renders a 768-line tier and a 2K tier that no one else names, so
 // both sit in the union alongside the common broadcast tiers.
-export type VideoResolution = '480p' | '720p' | '768p' | '1080p' | '2K' | '4K'
+type VideoResolution = '480p' | '720p' | '768p' | '1080p' | '2K' | '4K'
 
 /**
  * The render-effort tiers some models expose. Quality is priced per tier, so a
@@ -84,7 +84,7 @@ export type VideoResolution = '480p' | '720p' | '768p' | '1080p' | '2K' | '4K'
  */
 export type ImageQuality = 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'auto'
 
-export interface QualityRule {
+interface QualityRule {
     readonly options: readonly [ImageQuality, ...ImageQuality[]]
     /** USD for one image per tier, falling back to the model price when absent. */
     readonly pricePerImage: Readonly<Partial<Record<ImageQuality, Price>>>
@@ -169,7 +169,7 @@ export interface ImageReferenceRule {
  * closing frame, and reference images that guide style or subject without
  * being a frame.
  */
-export interface VideoAssetRule {
+interface VideoAssetRule {
     /** Set where the API has no frame slots, so a still can only go in as a reference. */
     readonly firstFrame?: false
     /** Whether the API takes an end frame to render towards. */

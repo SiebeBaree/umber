@@ -1,5 +1,5 @@
 import { IMAGE_MODELS as LISTED_IMAGE_MODELS } from './image-models'
-import type { Company, CompanyId, ImageModel, MakerId, Model, VideoModel } from './types'
+import type { Company, CompanyId, ImageModel, MakerId, Model } from './types'
 import { VIDEO_MODELS as LISTED_VIDEO_MODELS } from './video-models'
 
 export * from './types'
@@ -54,13 +54,9 @@ export type GenerationMode = keyof typeof MODELS_BY_MODE
 
 export const GENERATION_MODES = ['image', 'video'] as const satisfies readonly GenerationMode[]
 
-/** Narrowing helpers, so callers never cast between the two model shapes. */
+/** A narrowing helper, so callers never cast between the two model shapes. */
 export function isImageModel(model: Model): model is ImageModel {
     return model.kind === 'image'
-}
-
-export function isVideoModel(model: Model): model is VideoModel {
-    return model.kind === 'video'
 }
 
 export function findModel(mode: GenerationMode, id: string): Model | undefined {
@@ -110,7 +106,7 @@ function newestModel(mode: GenerationMode): Model {
     )
 }
 
-export interface ModelGroup {
+interface ModelGroup {
     readonly provider: Company
     readonly models: readonly Model[]
 }
