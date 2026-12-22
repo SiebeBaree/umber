@@ -8,14 +8,14 @@ import type { CreationFiles } from './files'
 import { LOST, make, type Dispatch, type Made, type Outcome, type PricedRequest } from './make'
 import { requireAllowed } from './preferences'
 import { resolveSaveTo } from './save-to'
-import { totalOf, type SpendLedger } from './spend'
+import { totalOf, type Hold, type SpendLedger } from './spend'
 
 export interface JobsOptions {
     readonly dispatch: Dispatch
     readonly ledger: SpendLedger
     readonly files: CreationFiles
     readonly settings: () => McpSettings
-    /** Called when agents spent something, and when the question for the person changed. */
+    /** Called when what agents spent changed, and when the question for the person did. */
     readonly updated: () => void
 }
 
@@ -41,8 +41,8 @@ interface Job extends PricedSubmission {
     state: 'asking' | 'waiting' | 'running' | 'settled'
     /** The person said yes, so it no longer adds up towards the next question. */
     approved: boolean
-    /** Drops the hold on the spending limits. */
-    release: () => void
+    /** Its place under the spending limits. */
+    hold: Hold
     outcome?: Outcome
 }
 
@@ -126,8 +126,8 @@ export class GenerationJobs {
         // The user may have turned this off, or erased everything, during the estimate.
         const settings = this.options.settings()
         requireAllowed(settings, kind)
-        const release = this.options.ledger.reserve(settings.limits, cost)
-        const job = this.add({ agent, saveTo, kind, parts, cost }, release)
+        const hold = this.options.ledger.reserve(settings.limits, cost)
+        const job = this.add({ agent, saveTo, kind, parts, cost }, hold)
         const unapproved = this.open().filter((open) => open.agent === agent && !open.approved)
         const costs = unapproved.map((open) => open.cost)
         if (this.approvals.needed(agent, costs)) void this.askFirst(job)
@@ -146,7 +146,7 @@ export class GenerationJobs {
     }
 
     /** Files the job, and forgets the oldest settled one when there are too many. */
-    private add(submission: PricedSubmission, release: () => void): Job {
+    private add(submission: PricedSubmission, hold: Hold): Job {
         const settled = [...this.jobs.values()].filter((job) => job.state === 'settled')
         for (const { id } of settled.slice(0, Math.max(0, this.jobs.size + 1 - MAX_KEPT)))
             this.jobs.delete(id)
@@ -155,7 +155,7 @@ export class GenerationJobs {
             id: randomUUID(),
             state: 'waiting',
             approved: false,
-            release,
+            hold,
         }
         this.jobs.set(job.id, job)
         return job
@@ -211,10 +211,10 @@ export class GenerationJobs {
      */
     private start(job: Job): void {
         const { ledger, settings } = this.options
-        job.release()
+        ledger.release(job.hold)
         try {
             requireAllowed(settings(), job.kind)
-            job.release = ledger.reserve(settings().limits, job.cost)
+            job.hold = ledger.reserve(settings().limits, job.cost)
         } catch (error: unknown) {
             const reason = error instanceof AgentError ? error.message : LOST
             this.settle(job, { outcome: { status: 'failed', error: reason }, spent: 0 })
@@ -222,17 +222,18 @@ export class GenerationJobs {
         }
         job.state = 'running'
         void this.run(job)
+        this.options.updated()
     }
 
     private async run(job: Job): Promise<void> {
-        const { dispatch, files } = this.options
+        const { dispatch, files, ledger } = this.options
+        // Written down before anything is paid, so not even a crash can lose it.
+        await ledger.start(job.hold).catch(() => null)
         this.settle(job, await make(job.parts, { dispatch, files, saveTo: job.saveTo }))
     }
 
     private settle(job: Job, { outcome, spent }: Made): void {
-        // Count before releasing the hold, so the spend is never briefly invisible.
-        void this.options.ledger.record(spent).catch(() => null)
-        job.release()
+        void this.options.ledger.settle(job.hold, spent).catch(() => null)
         job.state = 'settled'
         job.outcome = outcome
         job.parts = []

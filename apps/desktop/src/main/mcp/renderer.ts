@@ -32,9 +32,8 @@ export class McpRenderer {
         if (this.target === target) return
         this.disconnect()
         this.target = target
-        target.once('destroyed', () => {
-            if (this.target === target) this.disconnect()
-        })
+        // Not when the window closes. That is Umber quitting, and failing the running
+        // jobs then would start the next ones in the queue.
         target.once('render-process-gone', () => {
             if (this.target === target) this.disconnect()
         })

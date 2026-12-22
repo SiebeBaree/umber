@@ -56,7 +56,6 @@ export async function registerMcpIpc() {
     )
     // Not before-quit, which also fires for a quit that is then called off.
     app.on('will-quit', () => {
-        renderer.disconnect()
         void controller.stop()
         if (ownsFiles) files.clear()
     })

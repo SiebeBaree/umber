@@ -20,6 +20,13 @@ interface Ledger {
 
 const EMPTY: Ledger = { allTime: 0, entries: [] }
 
+/** What a job counts for until it has settled. */
+export interface Hold {
+    readonly usd: number
+    /** When it started. A job in the queue has its place under a limit, but nothing is spent yet. */
+    at?: number
+}
+
 function isEntry(value: unknown): value is Entry {
     return (
         typeof value === 'object' &&
@@ -66,17 +73,19 @@ function periodText(days: LimitPeriod): string {
 }
 
 /**
- * Estimated USD that finished agent generations cost, kept by the main process
- * rather than the gallery's usage history so deleting creations cannot reset a
- * limit. Generations still running hold their estimate until they finish.
+ * Estimated USD that agent generations cost, kept by the main process rather
+ * than the gallery's usage history so deleting creations cannot reset a limit.
+ * A job counts at its estimate from the moment it starts and at what it cost
+ * once it has settled. The file says the same at any time, so a clip that is
+ * rendering while Umber quits or crashes stays counted.
  */
 export class SpendLedger {
-    private reserved = 0
+    private readonly holds = new Set<Hold>()
     private writes: Promise<unknown> = Promise.resolve()
 
     private constructor(
         private readonly path: string,
-        private ledger: Ledger,
+        private settled: Ledger,
     ) {}
 
     static async open(path: string): Promise<SpendLedger> {
@@ -87,40 +96,54 @@ export class SpendLedger {
         }
     }
 
-    spent(days: LimitPeriod, now = Date.now()): number {
-        if (days === null) return this.ledger.allTime
-        const since = now - days * DAY
-        return this.ledger.entries.reduce(
-            (sum, entry) => (entry.at > since ? sum + entry.usd : sum),
-            0,
+    /** What settled, and what is running. */
+    private get ledger(): Ledger {
+        const running = [...this.holds].flatMap(({ at, usd }) =>
+            at === undefined ? [] : [{ at, usd }],
         )
+        return {
+            allTime: running.reduce((sum, { usd }) => sum + usd, this.settled.allTime),
+            entries: [...this.settled.entries, ...running],
+        }
+    }
+
+    /** What the jobs that have not started yet will add. */
+    private get queued(): number {
+        return [...this.holds].reduce((sum, { at, usd }) => (at === undefined ? sum + usd : sum), 0)
+    }
+
+    spent(days: LimitPeriod, now = Date.now()): number {
+        const { allTime, entries } = this.ledger
+        if (days === null) return allTime
+        const since = now - days * DAY
+        return entries.reduce((sum, entry) => (entry.at > since ? sum + entry.usd : sum), 0)
     }
 
     /** What agents spent in the last day, plus what they are already allowed to spend. */
     today(): number {
-        return this.spent(1) + this.reserved
+        return this.spent(1) + this.queued
     }
 
     usage(limits: readonly SpendingLimit[]): readonly LimitUsage[] {
         return limits.map(({ days, usd }) => ({ usd, days, spent: this.spent(days) }))
     }
 
-    /** What an agent can still spend under each limit, counting generations in flight. */
+    /** What an agent can still spend under each limit, counting everything it has open. */
     remaining(limits: readonly SpendingLimit[]) {
         return this.usage(limits).map(({ days, spent, usd }) => ({
             usd,
             days,
             spent,
-            remaining: Math.max(0, usd - spent - this.reserved),
+            remaining: Math.max(0, usd - spent - this.queued),
         }))
     }
 
     /**
      * Holds `cost` against every limit, or throws an error naming the limit it
      * would pass. An unknown cost cannot be checked, so it is refused whenever
-     * any limit exists. Returns the release for when the generation settles.
+     * any limit exists.
      */
-    reserve(limits: readonly SpendingLimit[], cost: number | null): () => void {
+    reserve(limits: readonly SpendingLimit[], cost: number | null): Hold {
         if (limits.length > 0 && cost === null)
             throw new AgentError(
                 'This request has no cost estimate, so it cannot run while a spending limit is set.',
@@ -132,29 +155,38 @@ export class SpendLedger {
                     `This request costs about ${money(amount)}. Your limit of ${money(limit.usd)} ${periodText(limit.days)} has ${money(limit.remaining)} left.`,
                 )
         }
-        this.reserved += amount
-        let held = true
-        return () => {
-            if (held) this.reserved -= amount
-            held = false
-        }
+        const hold: Hold = { usd: amount }
+        this.holds.add(hold)
+        return hold
     }
 
-    /** Counts a finished generation. Memory updates at once; the file write follows. */
-    record(amount: number, now = Date.now()): Promise<void> {
-        if (!(amount > 0)) return Promise.resolve()
-        this.ledger = {
-            allTime: this.ledger.allTime + amount,
-            entries: [
-                ...this.ledger.entries.filter((entry) => entry.at > now - RETAINED),
-                { at: now, usd: amount },
-            ],
-        }
+    /** Gives back what a job that never started was holding. */
+    release(hold: Hold): void {
+        this.holds.delete(hold)
+    }
+
+    /** Counts the estimate as spent. Memory updates at once, and it resolves when the file has it too. */
+    start(hold: Hold): Promise<void> {
+        hold.at = Date.now()
+        return this.persist()
+    }
+
+    /** Puts what a job really cost in place of its estimate. */
+    settle(hold: Hold, spent: number, now = Date.now()): Promise<void> {
+        this.holds.delete(hold)
+        if (spent > 0)
+            this.settled = {
+                allTime: this.settled.allTime + spent,
+                entries: [
+                    ...this.settled.entries.filter((entry) => entry.at > now - RETAINED),
+                    { at: now, usd: spent },
+                ],
+            }
         return this.persist()
     }
 
     clear(): Promise<void> {
-        this.ledger = EMPTY
+        this.settled = EMPTY
         return this.persist()
     }
 
