@@ -3,7 +3,8 @@ import { useCallback, useMemo, useRef } from 'react'
 import { useHost } from '../host/host-context'
 import { saveToLibrary } from '../library/save-to-library'
 import { useNotifications } from '../notifications/notifications-context'
-import { getCreation, patchCreations } from './creations-db'
+import { getCreation } from './creations-db'
+import { useGalleryWrites } from './use-gallery-writes'
 
 /** How long the notice offers to undo. The trash keeps everything for thirty days after that. */
 const UNDO_MS = 8000
@@ -27,12 +28,13 @@ export interface Trash {
 function usePutBack() {
     const { library } = useHost()
     const { notify } = useNotifications()
+    const { patch } = useGalleryWrites()
 
     return useCallback(
         async (ids: readonly string[]) => {
-            await patchCreations(ids, { deletedAt: undefined })
+            const stored = await patch(ids, { deletedAt: undefined })
 
-            if (library === undefined) {
+            if (!stored || library === undefined) {
                 return
             }
 
@@ -50,14 +52,34 @@ function usePutBack() {
                 notify('Umber could not save to your folder', 'Check the folder in Settings.')
             }
         },
-        [library, notify],
+        [library, notify, patch],
+    )
+}
+
+/** Takes creations out of the gallery, and their files out of the folder. */
+function useMoveToTrash() {
+    const { library } = useHost()
+    const { patch } = useGalleryWrites()
+
+    return useCallback(
+        async (ids: readonly string[]) => {
+            const stored = await patch(ids, { deletedAt: Date.now() })
+
+            if (stored) {
+                // A file that cannot be moved stays where it is.
+                await library?.trash(ids).catch(() => null)
+            }
+
+            return stored
+        },
+        [library, patch],
     )
 }
 
 /** Deleting without a question in front of it, because every deletion can be taken back. */
 export function useTrash(): Trash {
-    const { library } = useHost()
     const { dismiss, notify } = useNotifications()
+    const moveToTrash = useMoveToTrash()
     const putBack = usePutBack()
     const deletions = useRef<readonly Deletion[]>([])
 
@@ -86,14 +108,17 @@ export function useTrash(): Trash {
                 action: { label: 'Undo', run: () => void undo() },
                 lifetime: UNDO_MS,
             })
-            const filed = patchCreations(ids, { deletedAt: Date.now() })
-                .then(() => library?.trash(ids))
-                // A file that cannot be moved stays where it is.
-                .catch(() => null)
+            const file = async () => {
+                if (!(await moveToTrash(ids))) {
+                    // They are all still there, so there is nothing to undo.
+                    dismiss(notice)
+                    deletions.current = deletions.current.filter((one) => one.notice !== notice)
+                }
+            }
 
-            deletions.current = [...deletions.current, { ids, notice, filed }]
+            deletions.current = [...deletions.current, { ids, notice, filed: file() }]
         },
-        [dismiss, library, notify, undo],
+        [dismiss, moveToTrash, notify, undo],
     )
 
     return useMemo(

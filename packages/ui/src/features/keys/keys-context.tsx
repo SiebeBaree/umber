@@ -42,6 +42,22 @@ function keyTailOf(credentials: Readonly<Record<string, string>>): string {
     return primary.slice(-4)
 }
 
+/** Umber no longer works with Reve, so Settings has no row to see or remove its key in. */
+const RETIRED = 'reve'
+
+/** What the vault holds, after throwing out a key that nothing can use any more. */
+async function openVault(vault: KeyVault): Promise<readonly VaultConnection[]> {
+    const listed = await vault.list()
+    const kept = listed.filter(({ providerId }) => providerId !== RETIRED)
+
+    if (kept.length < listed.length) {
+        // One that will not go is tried again on the next start.
+        await vault.remove(RETIRED).catch(() => null)
+    }
+
+    return kept
+}
+
 /** The vault's list, loaded once per vault, plus the setter mutations use. */
 function useVaultList(vault: KeyVault) {
     const [connections, setConnections] = useState<readonly VaultConnection[]>([])
@@ -52,10 +68,10 @@ function useVaultList(vault: KeyVault) {
 
         const load = async () => {
             try {
-                const listed = await vault.list()
+                const kept = await openVault(vault)
 
                 if (!cancelled) {
-                    setConnections(listed)
+                    setConnections(kept)
                 }
             } catch {
                 // An unreadable vault behaves as an empty one; connecting a key

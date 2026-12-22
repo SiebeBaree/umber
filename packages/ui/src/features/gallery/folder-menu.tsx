@@ -12,11 +12,11 @@ import {
     DropdownMenuTrigger,
 } from '../../components/ui/dropdown-menu'
 import { Tooltip } from '../../components/ui/tooltip'
-import { patchCreations } from './creations-db'
 import { useGallery } from './gallery-context'
 import { NewFolderDialog } from './new-folder-dialog'
 import type { Creation } from './records'
 import { folderNames } from './search-query'
+import { useGalleryWrites } from './use-gallery-writes'
 
 /** The folders in use, with a check at the one the whole selection is in. */
 function FolderList({
@@ -50,6 +50,7 @@ function FolderList({
 
 interface FilingProps {
     readonly selected: readonly Creation[]
+    /** Called once they are filed, and not when that failed. */
     readonly onFiled?: (() => void) | undefined
 }
 
@@ -59,16 +60,18 @@ interface FilingProps {
  */
 function useFiling({ onFiled, selected }: FilingProps) {
     const { creations } = useGallery()
+    const { patch } = useGalleryWrites()
     const folders = useMemo(() => folderNames(creations?.kept ?? []), [creations])
 
     const file = useCallback(
-        (folder: string | null) => {
+        async (folder: string | null) => {
             const ids = selected.map(({ id }) => id)
 
-            void patchCreations(ids, { folder: folder ?? undefined })
-            onFiled?.()
+            if (await patch(ids, { folder: folder ?? undefined })) {
+                onFiled?.()
+            }
         },
-        [onFiled, selected],
+        [onFiled, patch, selected],
     )
 
     // "launch" is the "Launch" that is already there.

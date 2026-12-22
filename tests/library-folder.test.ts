@@ -6,7 +6,7 @@ import { join } from 'node:path'
 
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-import { fileStem } from '../apps/desktop/src/main/library/file-name'
+import { extensionOf, fileStem } from '../apps/desktop/src/main/library/file-name'
 import { Library } from '../apps/desktop/src/main/library/library'
 
 const PNG = Buffer.from('\u0089PNG\r\n\u001A\n not a whole picture', 'latin1')
@@ -79,6 +79,16 @@ test('a prompt without a usable character leaves the date', () => {
     expect(fileStem('???', CREATED_AT)).toBe('2026-12-22')
 })
 
+// All of these are the same kind of box, and only the brand says what is in it.
+test.each([
+    ['isom', 'mp4'],
+    ['qt  ', 'mov'],
+    ['avif', 'avif'],
+    ['heic', 'heic'],
+])('a file of brand %j is saved as .%s', (brand, extension) => {
+    expect(extensionOf(Buffer.from(`\0\0\0\u0018ftyp${brand}`))).toBe(extension)
+})
+
 test('a creation lands as a readable file with its details in the hidden folder', async () => {
     const library = await open()
     const fox = creation('a white fox')
@@ -128,6 +138,22 @@ test('saving again does nothing until the file is gone', async () => {
     expect(await library.pathOf(fox.id)).toBe(join(pictures(), '2026-12-22 a white fox.png'))
 })
 
+// macOS and Windows see one name in the second pair, however it is written.
+test.each(['a white fox', 'A white fox'])(
+    'trashing a creation whose file is gone never takes the newer %j',
+    async (prompt) => {
+        const library = await open()
+        const [older, newer] = [creation('a white fox'), creation(prompt)]
+        await library.save(older)
+        await rm(join(pictures(), '2026-12-22 a white fox.png'))
+        await library.save(newer)
+        await library.trash([older.id])
+
+        expect(await library.pathOf(newer.id)).toBeDefined()
+        expect(await visible()).toEqual([`2026-12-22 ${prompt} 2.png`])
+    },
+)
+
 test('anything but a picture or a clip is refused and leaves nothing behind', async () => {
     const library = await open()
     await expect(library.save(creation('a script', Buffer.from('#!/bin/sh\n')))).rejects.toThrow()
@@ -161,6 +187,13 @@ test('the folder and the files are remembered, and older files stay where they w
     expect(await reopened.pathOf(owl.id)).toBe(join(root, 'Elsewhere', '2026-12-22 an owl.png'))
 })
 
+test('a choice that cannot be written down is not made', async () => {
+    const library = await open()
+    await mkdir(join(root, 'library.json'))
+    await expect(library.useFolder(join(root, 'Elsewhere'))).rejects.toThrow()
+    expect(library.folder).toBe(pictures())
+})
+
 test('trash takes the file and its details, and skips what is not there', async () => {
     const library = await open()
     const [fox, owl] = [creation('a fox'), creation('an owl')]
@@ -180,7 +213,7 @@ test('trash takes the file and its details, and skips what is not there', async 
     expect(await visible()).toEqual(['2026-12-22 a fox.png'])
 })
 
-test('a file that will not go is reported and kept, and does not stop the others', async () => {
+test('a file that will not go is kept, does not stop the others and goes with the next try', async () => {
     const library = await open((path) =>
         path.includes('stubborn') ? Promise.reject(new Error('in use')) : rm(path),
     )
@@ -189,7 +222,12 @@ test('a file that will not go is reported and kept, and does not stop the others
     await library.save(owl)
     await expect(library.trash([stubborn.id, owl.id])).rejects.toThrow('1 files')
     expect(await visible()).toEqual(['2026-12-22 a stubborn fox.png'])
-    expect(await library.pathOf(stubborn.id)).toBeDefined()
+    await expect(library.trashAll()).rejects.toThrow('1 files')
+
+    // Also after a restart, and without anyone naming it.
+    const reopened = await open()
+    await reopened.trashAll()
+    expect(await visible()).toEqual([])
 })
 
 test('an index nobody can read starts empty instead of stopping Umber', async () => {

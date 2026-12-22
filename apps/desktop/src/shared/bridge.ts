@@ -127,6 +127,7 @@ export const LIBRARY_CHANNELS = {
     openFolder: 'umber:library:open-folder',
     save: 'umber:library:save',
     trash: 'umber:library:trash',
+    trashAll: 'umber:library:trash-all',
     reveal: 'umber:library:reveal',
 } as const
 

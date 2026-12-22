@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState, type RefObject } from 'react'
 
 import type { ComposerSource } from '../create/source'
-import { setFavorite } from '../gallery/gallery-actions'
+import { useSetFavorite } from '../gallery/gallery-actions'
 import { useGallery } from '../gallery/gallery-context'
 import { clipIn, useBeginEdit } from './use-editing'
 import { usePlace, type Place } from './use-place'
@@ -58,6 +58,7 @@ export function useViewing(opened: Opened, stage: RefObject<HTMLElement | null>)
     const edit = useBeginEdit(place, stage, setBegun)
     const stopEditing = useCallback(() => setBegun(null), [])
     const reuse = useReuse(current)
+    const setFavorite = useSetFavorite()
 
     const actions = useMemo<ViewerActions>(
         () => ({
@@ -82,7 +83,7 @@ export function useViewing(opened: Opened, stage: RefObject<HTMLElement | null>)
             remove,
             undo,
         }),
-        [current, edit, go, remove, reuse, row.compared, stage, turn, undo, walk],
+        [current, edit, go, remove, reuse, row.compared, setFavorite, stage, turn, undo, walk],
     )
 
     return { ...place, source, stopEditing, detailsOpen, setDetailsOpen, actions }

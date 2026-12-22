@@ -244,7 +244,7 @@ test('macOS verification errors never offer restart and retry waits for native r
     expect(dialog.showMessageBox).toHaveBeenCalledOnce()
 })
 
-test('a failed installation returns to a recoverable state', async () => {
+test('a failed installation returns to a recoverable state that still guards the runs', async () => {
     registerUpdatesIpc()
     autoUpdater.emit('update-downloaded', { version: '0.3.0' })
     nativeUpdater.emit('update-downloaded')
@@ -252,7 +252,12 @@ test('a failed installation returns to a recoverable state', async () => {
     mocks.install.mockImplementationOnce(() => {
         autoUpdater.emit('error', new Error('Permission denied'))
     })
+    quitGuard.report(2)
+    vi.mocked(dialog.showMessageBox).mockResolvedValueOnce({ response: 1, checkboxChecked: false })
     await invoke(UPDATE_CHANNELS.install)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(quitGuard.holds).toBe(true)
+    quitGuard.report(0)
     expect(invoke(UPDATE_CHANNELS.status)).toMatchObject({
         state: 'error',
         message: 'The update could not be installed. Try again.',

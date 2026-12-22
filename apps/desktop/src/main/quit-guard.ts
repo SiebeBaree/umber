@@ -22,6 +22,11 @@ class QuitGuard {
         this.runs = runs
     }
 
+    /** For when leaving did not work out. The runs are still here, so the next time asks again. */
+    stayed(): void {
+        this.agreed = false
+    }
+
     /** Leaves at once when nothing would be lost, and otherwise only after a yes. */
     before(leave: () => void): void {
         if (!this.holds) {

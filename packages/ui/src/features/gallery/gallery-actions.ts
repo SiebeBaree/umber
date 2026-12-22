@@ -2,10 +2,10 @@ import { useCallback, useEffect, useMemo, useRef } from 'react'
 
 import { useShortcut, type Shortcut } from '../../lib/use-shortcut'
 import { useViewer } from '../viewer/viewer-context'
-import { deleteCreations, patchCreations } from './creations-db'
 import { useGallery } from './gallery-context'
 import type { SelectRequest, TileActions } from './tile-controls'
 import type { GalleryEntries, GalleryEntry } from './use-gallery-entries'
+import { useGalleryWrites } from './use-gallery-writes'
 import type { Selection } from './use-selection'
 
 /**
@@ -40,20 +40,23 @@ export function useOpenEntry(entries: readonly GalleryEntry[]): (id: string) => 
     )
 }
 
-export function setFavorite(id: string, favorite: boolean): void {
-    void patchCreations([id], { favorite: favorite || undefined })
-}
+export function useSetFavorite(): TileActions['setFavorite'] {
+    const { patch } = useGalleryWrites()
 
-function deleteForGood(ids: readonly string[]): void {
-    void deleteCreations(ids)
+    return useCallback(
+        (id, favorite) => void patch([id], { favorite: favorite || undefined }),
+        [patch],
+    )
 }
 
 export function useTileActions(open: (id: string) => void, select: SelectRequest): TileActions {
     const { putBack, remove } = useGallery()
+    const { deleteForGood } = useGalleryWrites()
+    const setFavorite = useSetFavorite()
 
     return useMemo(
         () => ({ open, select, setFavorite, remove, putBack, deleteForGood }),
-        [open, putBack, remove, select],
+        [deleteForGood, open, putBack, remove, select, setFavorite],
     )
 }
 
