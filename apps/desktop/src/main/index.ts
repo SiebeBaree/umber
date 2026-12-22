@@ -78,8 +78,9 @@ function createMainWindow(): BrowserWindow {
         createWindowOptions(join(__dirname, '../preload/index.js'), app.getVersion()),
     )
 
-    // Avoid the white flash: reveal the window only once React has painted.
-    window.on('ready-to-show', () => {
+    // Avoid the white flash: reveal the window only once React has painted. A
+    // hidden window whose page comes back after a crash stays hidden.
+    window.once('ready-to-show', () => {
         window.show()
     })
 

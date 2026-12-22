@@ -74,3 +74,33 @@ test('a window in full screen leaves it before it hides, or a black screen stays
     window.leftFullScreen()
     expect(window.state.hidden).toBe(true)
 })
+
+test('a page that crashed comes back, and one that keeps crashing stays down until it is opened again', () => {
+    const window = openWindow()
+    quitGuard.report(2)
+    window.crash()
+    expect(window.reload).toHaveBeenCalledOnce()
+    // Its runs went with it, so there is nothing to ask about.
+    expect(quitGuard.holds).toBe(false)
+    expect(window.close()).toBe(false)
+
+    window.crash()
+    expect(window.reload).toHaveBeenCalledOnce()
+    // Hiding this one would only bring the dead page back.
+    expect(window.close()).toBe(true)
+})
+
+test('a crash long after the last one is a new one', () => {
+    const window = openWindow()
+    window.crash()
+    vi.advanceTimersByTime(10 * 60_000)
+    window.crash()
+    expect(window.reload).toHaveBeenCalledTimes(2)
+})
+
+test('a page that dies because Umber quits stays down', () => {
+    const window = openWindow()
+    quitGuard.leaving = true
+    window.crash()
+    expect(window.reload).not.toHaveBeenCalled()
+})
