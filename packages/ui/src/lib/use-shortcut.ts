@@ -34,7 +34,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
 /**
  * Whether this key press is the shortcut. Every modifier is checked in both
  * directions, so ⌘1 does not also answer to ⌥⌘1, and a held key repeats
- * nothing — a shortcut is one action per press. Only `/` answers with Shift as
+ * nothing: a shortcut is one action per press. Only `/` answers with Shift as
  * well, because that is how most European keyboards type it.
  */
 export function matchesShortcut(event: KeyboardEvent, shortcut: Shortcut): boolean {
