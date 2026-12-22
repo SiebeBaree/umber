@@ -25,7 +25,6 @@ export const PROVIDERS: Readonly<Record<CompanyId, Company>> = {
     recraft: { id: 'recraft', name: 'Recraft' },
     minimax: { id: 'minimax', name: 'MiniMax' },
     xai: { id: 'xai', name: 'xAI' },
-    reve: { id: 'reve', name: 'Reve' },
     imagineart: { id: 'imagineart', name: 'ImagineArt' },
     meta: { id: 'meta', name: 'Meta' },
     microsoft: { id: 'microsoft', name: 'Microsoft' },

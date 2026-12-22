@@ -72,6 +72,9 @@ export const CONTENT_SECURITY_POLICY = [
  * an integration that forgets its host fails loudly on the first call.
  */
 export const PROVIDER_API_HOSTS: ReadonlySet<string> = new Set([
+    'openrouter.ai',
+    'eu.openrouter.ai',
+    'us.openrouter.ai',
     'api.openai.com',
     'generativelanguage.googleapis.com',
     'api.bfl.ai',
@@ -86,7 +89,6 @@ export const PROVIDER_API_HOSTS: ReadonlySet<string> = new Set([
     'dashscope.aliyuncs.com',
     'api.minimax.io',
     'api.x.ai',
-    'api.reve.com',
     'api.imagine.art',
 ])
 

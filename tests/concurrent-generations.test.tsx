@@ -247,13 +247,13 @@ test('a run that makes nothing leaves the stage and says why', async () => {
     start('a harbour')
 
     await land('a harbour', (call) => {
-        call.reject(new GenerationError('Reve is having trouble on their end.'))
+        call.reject(new GenerationError('Recraft is having trouble on their end.'))
     })
 
     // Gone from the stage entirely: there is no failed tile to dismiss.
     expect(api().jobs.map((job) => job.prompt)).toEqual(['a lighthouse'])
     expect(notices().notifications.map((notice) => notice.body)).toEqual([
-        'Reve is having trouble on their end.',
+        'Recraft is having trouble on their end.',
     ])
 })
 

@@ -13,9 +13,9 @@ import { fanOut } from '../packages/ui/src/features/generate/shared'
 function requestFor(count: number, onAttemptFailed?: (message: string) => void): EngineRequest {
     return {
         mode: 'image',
-        providerId: 'reve',
+        providerId: 'recraft',
         credentials: { apiKey: 'test-key' },
-        modelId: 'reve-image',
+        modelId: 'recraft-v4-1',
         prompt: 'a lighthouse',
         count,
         ratio: '1:1',
@@ -51,13 +51,13 @@ test('one attempt failing keeps the others and reports the one', async () => {
             attempt += 1
 
             return attempt === 2
-                ? Promise.reject(new GenerationError('Reve is out of credits.'))
+                ? Promise.reject(new GenerationError('Recraft is out of credits.'))
                 : Promise.resolve(png())
         },
     )
 
     expect(blobs).toHaveLength(2)
-    expect(reported).toEqual(['Reve is out of credits.'])
+    expect(reported).toEqual(['Recraft is out of credits.'])
 })
 
 test('every attempt failing is an ordinary failure, told in the first reason', async () => {
@@ -66,9 +66,9 @@ test('every attempt failing is an ordinary failure, told in the first reason', a
     await expect(
         fanOut(
             requestFor(2, (message) => reported.push(message)),
-            () => Promise.reject(new GenerationError('Reve is out of credits.')),
+            () => Promise.reject(new GenerationError('Recraft is out of credits.')),
         ),
-    ).rejects.toThrow('Reve is out of credits.')
+    ).rejects.toThrow('Recraft is out of credits.')
 
     // Nothing partial happened, so nothing was reported as partial.
     expect(reported).toEqual([])

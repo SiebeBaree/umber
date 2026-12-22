@@ -7,12 +7,11 @@ import { generateIdeogramImages } from './ideogram'
 import { generateImagineArtImages } from './imagineart'
 import { generateKlingImages, generateKlingVideo } from './kling-three'
 import { generateMinimaxImages, generateMinimaxVideo } from './minimax'
+import { generateOmniVideo } from './omni'
 import { generateOpenAiImages } from './openai'
 import { generateRecraftImages } from './recraft'
 import type { EngineRequest } from './request'
-import { generateReveImages } from './reve'
 import { generateRunwayImages, generateRunwayVideo } from './runway'
-import { generateGoogleVideo } from './veo'
 import { generateAlibabaVideo } from './wan'
 import { generateXaiImages, generateXaiVideo } from './xai'
 
@@ -39,12 +38,11 @@ const IMAGE_GENERATORS: Readonly<Record<string, Generator>> = {
     alibaba: generateAlibabaImages,
     minimax: generateMinimaxImages,
     xai: generateXaiImages,
-    reve: generateReveImages,
     imagineart: generateImagineArtImages,
 }
 
 const VIDEO_GENERATORS: Readonly<Record<string, Generator>> = {
-    google: generateGoogleVideo,
+    google: generateOmniVideo,
     runway: generateRunwayVideo,
     kuaishou: generateKlingVideo,
     bytedance: generateBytedanceVideo,

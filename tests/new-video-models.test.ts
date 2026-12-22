@@ -167,26 +167,6 @@ test.each([
     expect(httpFetch).not.toHaveBeenCalled()
 })
 
-test('Veo Lite uses its own model and operation response', async () => {
-    vi.mocked(httpFetch)
-        .mockResolvedValueOnce(Response.json({ name: 'operations/task' }))
-        .mockResolvedValueOnce(
-            Response.json({
-                done: true,
-                response: {
-                    generateVideoResponse: { generatedSamples: [{ video: { uri: url } }] },
-                },
-            }),
-        )
-    await runGeneration(modelRequest('veo-3-1-lite'))
-    expect(vi.mocked(httpFetch).mock.calls[0]?.[0]).toContain(
-        '/models/veo-3.1-lite-generate-preview:predictLongRunning',
-    )
-    expect(vi.mocked(httpFetch).mock.calls[0]?.[1]?.json).toMatchObject({
-        parameters: { resolution: '720p', durationSeconds: '8' },
-    })
-})
-
 test('Omni 1.2 names image roles in the prompt and sends the clip length', async () => {
     vi.mocked(httpFetch).mockResolvedValueOnce(
         Response.json({ steps: [{ content: [{ type: 'video', uri: url }] }] }),

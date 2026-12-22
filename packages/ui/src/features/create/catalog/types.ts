@@ -20,7 +20,6 @@ export const PROVIDER_IDS = [
     'recraft',
     'minimax',
     'xai',
-    'reve',
     'imagineart',
 ] as const
 

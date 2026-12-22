@@ -2,7 +2,7 @@ import { httpFetch } from '../../lib/http'
 import { pixelSize, type AspectRatio } from '../create/catalog'
 import { GenerationError, moderationError, offlineError, unexpectedError } from './errors'
 import type { EngineRequest } from './request'
-import { encodeDataUri, fanOut, fetchBinary, nearestSize, readJson } from './shared'
+import { encodeDataUri, fanOut, fetchBinary, readJson } from './shared'
 
 /**
  * Alibaba Model Studio (DashScope), image side: Qwen, Wan and Z-Image over
@@ -31,15 +31,6 @@ function apiRoot(request: EngineRequest): string {
         ? 'https://dashscope.aliyuncs.com/api/v1'
         : 'https://dashscope-intl.aliyuncs.com/api/v1'
 }
-
-/** The output shapes Qwen-Image-Plus renders, in DashScope's `*` notation. */
-const QWEN_SIZES: readonly string[] = [
-    '1664*928',
-    '1472*1104',
-    '1328*1328',
-    '1104*1472',
-    '928*1664',
-]
 
 /**
  * Qwen-Image-3.0-Pro takes a free-form `width*height` between 512 and 2048 on
@@ -114,55 +105,6 @@ interface QwenImageResponse {
             }
         }[]
     }
-}
-
-/** One image per call, so a multi-image run is parallel calls. */
-async function generateOneImage(request: EngineRequest): Promise<Blob> {
-    if (request.references.length > 0) {
-        throw new GenerationError(
-            'Qwen Image does not take reference images here. Remove them or switch models.',
-        )
-    }
-
-    let response: Response
-
-    try {
-        response = await httpFetch(
-            `${apiRoot(request)}/services/aigc/multimodal-generation/generation`,
-            {
-                headers: headersOf(request),
-                json: {
-                    model: 'qwen-image-plus',
-                    input: {
-                        messages: [{ role: 'user', content: [{ text: request.prompt }] }],
-                    },
-                    parameters: {
-                        size: nearestSize(request.ratio, QWEN_SIZES, '*'),
-                        n: 1,
-                        watermark: false,
-                        prompt_extend: true,
-                    },
-                },
-            },
-        )
-    } catch {
-        throw offlineError('Alibaba')
-    }
-
-    if (!response.ok) {
-        throw await toGenerationError(response)
-    }
-
-    const body = (await readJson(response)) as QwenImageResponse | null
-    const url = body?.output?.choices?.[0]?.message?.content?.find(
-        (part) => typeof part.image === 'string' && part.image !== '',
-    )?.image
-
-    if (url === undefined) {
-        throw new GenerationError('Alibaba returned no image for this prompt.')
-    }
-
-    return fetchBinary('Alibaba', url, 'image/png')
 }
 
 /** Qwen 3, Qwen 2.1 and Wan Image share the synchronous multimodal message format. */
@@ -255,11 +197,8 @@ export function generateAlibabaImages(request: EngineRequest): Promise<Blob[]> {
             return image
         })
     }
-    if (request.modelId !== 'qwen-image') {
-        return generateMultimodalImages(request)
-    }
 
-    return fanOut(request, () => generateOneImage(request))
+    return generateMultimodalImages(request)
 }
 
 /** Shared with the Wan module, which speaks the same API with the same key. */

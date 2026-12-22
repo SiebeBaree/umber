@@ -5,9 +5,9 @@ import type { EngineRequest } from './request'
 import { decodeBase64Blob, encodeBase64, fanOut, readJson } from './shared'
 
 /**
- * The Gemini API: Nano Banana image models via `generateContent`, Veo via the
- * long-running `predictLongRunning` operation flow. One AI Studio key drives
- * both.
+ * The Gemini API's image models. The older Nano Banana ones answer on
+ * `generateContent`, the newer ones on Interactions, and one AI Studio key
+ * drives both.
  */
 
 const API_ROOT = 'https://generativelanguage.googleapis.com/v1beta'
@@ -17,9 +17,6 @@ const WIRE_MODEL_IDS: Readonly<Record<string, string>> = {
     'nano-banana-2': 'gemini-3.1-flash-image',
     'nano-banana-2-lite': 'gemini-3.1-flash-lite-image',
     'nano-banana': 'gemini-2.5-flash-image',
-    'veo-3-1-lite': 'veo-3.1-lite-generate-preview',
-    'veo-3-1': 'veo-3.1-generate-preview',
-    'veo-3-1-fast': 'veo-3.1-fast-generate-preview',
 }
 
 /** Models that render one fixed 1K size, so an `imageSize` has nothing to
@@ -209,10 +206,9 @@ export function generateGoogleImages(request: EngineRequest): Promise<Blob[]> {
     )
 }
 
-/** Shared with the Veo module, which speaks the same API with the same key. */
+/** Shared with the Omni module, which speaks the same API with the same key. */
 export {
     API_ROOT as GOOGLE_API_ROOT,
-    WIRE_MODEL_IDS as GOOGLE_WIRE_MODEL_IDS,
     apiKeyOf as googleKeyOf,
     headersOf as googleHeadersOf,
     toGenerationError as toGoogleError,

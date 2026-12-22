@@ -134,8 +134,7 @@ function awaitTask(
     })
 }
 
-/** Legacy `/v1` video generation; the API 2.0 module wraps this with the
- * model dispatch, mirroring how Veo fronts the Google module. */
+/** Legacy `/v1` video generation; the API 2.0 module picks it for the older models. */
 export async function generateKlingLegacyVideo(request: EngineRequest): Promise<Blob[]> {
     const { firstFrame, lastFrame } = request
     const grounded = firstFrame !== undefined || lastFrame !== undefined

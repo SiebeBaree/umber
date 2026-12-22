@@ -14,7 +14,6 @@ import openai from './openai.svg?raw'
 import openrouter from './openrouter.svg?raw'
 import pixverse from './pixverse.svg?raw'
 import recraft from './recraft.svg?raw'
-import reve from './reve.svg?raw'
 import runway from './runway.svg?raw'
 import xai from './xai.svg?raw'
 
@@ -45,7 +44,6 @@ export const PROVIDER_LOGOS: Readonly<Record<CompanyId, { readonly __html: strin
     recraft: { __html: recraft },
     minimax: { __html: minimax },
     xai: { __html: xai },
-    reve: { __html: reve },
     imagineart: { __html: imagineart },
     openrouter: { __html: openrouter },
     meta: { __html: meta },

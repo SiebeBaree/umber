@@ -161,73 +161,13 @@ export const IMAGE_MODELS: readonly ImageModel[] = [
         resolutions: ['1K', '2K', '4K'],
         maxOutputs: 4,
         references: { max: 16, types: COMMON_IMAGE_TYPES },
-        pricePerImage: gptImagePrice('gpt-image-2', 'low'),
+        pricePerImage: gptImagePrice('low'),
         quality: {
             options: ['low', 'medium', 'high'],
             pricePerImage: {
-                low: gptImagePrice('gpt-image-2', 'low'),
-                medium: gptImagePrice('gpt-image-2', 'medium'),
-                high: gptImagePrice('gpt-image-2', 'high'),
-            },
-        },
-    },
-    {
-        id: 'gpt-image-1-5',
-        name: 'GPT Image 1.5',
-        provider: 'openai',
-        kind: 'image',
-        releasedOn: '2025-12-16',
-        aspectRatios: ['1:1', '3:2', '2:3'],
-        resolutions: ['1K'],
-        maxOutputs: 4,
-        references: { max: 16, types: COMMON_IMAGE_TYPES },
-        pricePerImage: gptImagePrice('gpt-image-1-5', 'low'),
-        quality: {
-            options: ['low', 'medium', 'high'],
-            pricePerImage: {
-                low: gptImagePrice('gpt-image-1-5', 'low'),
-                medium: gptImagePrice('gpt-image-1-5', 'medium'),
-                high: gptImagePrice('gpt-image-1-5', 'high'),
-            },
-        },
-    },
-    {
-        id: 'gpt-image-1-mini',
-        name: 'GPT Image 1 Mini',
-        provider: 'openai',
-        kind: 'image',
-        releasedOn: '2025-10-06',
-        aspectRatios: ['1:1', '3:2', '2:3'],
-        resolutions: ['1K'],
-        maxOutputs: 4,
-        references: { max: 16, types: COMMON_IMAGE_TYPES },
-        pricePerImage: gptImagePrice('gpt-image-1-mini', 'low'),
-        quality: {
-            options: ['low', 'medium', 'high'],
-            pricePerImage: {
-                low: gptImagePrice('gpt-image-1-mini', 'low'),
-                medium: gptImagePrice('gpt-image-1-mini', 'medium'),
-                high: gptImagePrice('gpt-image-1-mini', 'high'),
-            },
-        },
-    },
-    {
-        id: 'gpt-image-1',
-        name: 'GPT Image 1',
-        provider: 'openai',
-        kind: 'image',
-        releasedOn: '2025-04-23',
-        aspectRatios: ['1:1', '3:2', '2:3'],
-        resolutions: ['1K'],
-        maxOutputs: 4,
-        references: { max: 16, types: COMMON_IMAGE_TYPES },
-        pricePerImage: gptImagePrice('gpt-image-1', 'low'),
-        quality: {
-            options: ['low', 'medium', 'high'],
-            pricePerImage: {
-                low: gptImagePrice('gpt-image-1', 'low'),
-                medium: gptImagePrice('gpt-image-1', 'medium'),
-                high: gptImagePrice('gpt-image-1', 'high'),
+                low: gptImagePrice('low'),
+                medium: gptImagePrice('medium'),
+                high: gptImagePrice('high'),
             },
         },
     },
@@ -526,20 +466,6 @@ export const IMAGE_MODELS: readonly ImageModel[] = [
         references: { max: 3, types: ['image/jpeg', 'image/png', 'image/webp', 'image/bmp'] },
         pricePerImage: qwenImageThreeProPrice,
     },
-    {
-        id: 'qwen-image',
-        name: 'Qwen Image',
-        provider: 'alibaba',
-        kind: 'image',
-        releasedOn: '2025-08-05',
-        // The shapes Qwen-Image-Plus actually renders; anything else would be
-        // silently snapped to one of these.
-        aspectRatios: ['1:1', '4:3', '3:4', '16:9', '9:16'],
-        resolutions: ['1K'],
-        maxOutputs: 4,
-        references: NO_REFERENCES,
-        pricePerImage: 0.03,
-    },
     // API 2.0 only. Up to ten references, each billed once per request.
     {
         id: 'kling-image-4',
@@ -789,20 +715,6 @@ export const IMAGE_MODELS: readonly ImageModel[] = [
         // The edits endpoint accepts up to five source images.
         references: { max: 5, types: COMMON_IMAGE_TYPES },
         pricePerImage: 0.04,
-    },
-    // Reve's v2 endpoint has no model picker: `latest` currently resolves to
-    // Reve 2.1, and the version alias is dated the day it shipped.
-    {
-        id: 'reve-2-1',
-        name: 'Reve 2.1',
-        provider: 'reve',
-        kind: 'image',
-        releasedOn: '2026-06-01',
-        aspectRatios: ['1:1', '3:2', '2:3', '4:3', '3:4', '16:9', '9:16', '21:9'],
-        resolutions: ['4K'],
-        maxOutputs: 4,
-        references: { max: 8, types: COMMON_IMAGE_TYPES },
-        pricePerImage: 0.2,
     },
     // ImagineArt 2.0 renders up to 2K and takes no reference images; the
     // edit model is a separate API model that needs uploaded image URLs.

@@ -108,7 +108,7 @@ export const KEY_PROVIDERS: readonly KeyProvider[] = [
     {
         id: 'google',
         name: PROVIDERS.google.name,
-        unlocks: 'Nano Banana, Veo and Omni Flash',
+        unlocks: 'Nano Banana and Omni Flash',
         console: { label: 'Google AI Studio', url: 'https://aistudio.google.com/apikey' },
         setup: [
             {
@@ -117,8 +117,8 @@ export const KEY_PROVIDERS: readonly KeyProvider[] = [
                 url: 'https://aistudio.google.com/apikey',
             },
             {
-                title: 'Enable billing for Veo',
-                detail: 'Veo has no free tier. Video generation needs a key on a paid-tier project.',
+                title: 'Turn on billing',
+                detail: 'Google gives no free quota for images or video.',
             },
         ],
         fields: [apiKeyField('AIza… or AQ.…')],
@@ -343,25 +343,6 @@ export const KEY_PROVIDERS: readonly KeyProvider[] = [
         fields: [apiKeyField('xai-…')],
         keyStarts: ['xai-'],
         note: 'Umber checks the key with xAI when you connect.',
-    },
-    {
-        id: 'reve',
-        name: PROVIDERS.reve.name,
-        unlocks: 'Reve 2.1 images',
-        console: { label: 'Reve API console', url: 'https://api.reve.com/console' },
-        setup: [
-            {
-                title: 'Create an API key',
-                detail: 'Keys live in the Reve API console, separate from the Reve app.',
-                url: 'https://api.reve.com/console',
-            },
-            {
-                title: 'Buy credits',
-                detail: 'API usage is prepaid in credits; a v2 image costs 150 of them.',
-                url: 'https://api.reve.com/console',
-            },
-        ],
-        fields: [apiKeyField('Your Reve API key')],
     },
     {
         id: 'imagineart',

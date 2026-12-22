@@ -5,8 +5,8 @@ import type { EngineRequest } from './request'
 import { encodeBase64, fetchBinary, poll, readJson } from './shared'
 
 /**
- * Gemini Omni Flash, split from the Veo module because it is again a different
- * lifecycle: one synchronous `interactions` call renders the whole clip, and
+ * Gemini Omni Flash, Google's video model, split from the image module because
+ * it is a different lifecycle: one synchronous `interactions` call renders the whole clip, and
  * only the finished file may need a short poll before it can be downloaded.
  *
  * Google deprecated the old `<FIRST_FRAME>` and `<IMAGE_REF_N>` prompt tags,

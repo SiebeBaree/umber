@@ -75,13 +75,6 @@ test('a wide GPT Image 2 frame costs less than a square one, as OpenAI bills it'
     )
 })
 
-test('the older GPT Image models match their published portrait and square prices', () => {
-    expect(costOf(image('gpt-image-1-5'), {})).toBeCloseTo(0.133, 3)
-    expect(costOf(image('gpt-image-1-5'), { aspectRatio: '2:3' })).toBeCloseTo(0.2, 2)
-    expect(costOf(image('gpt-image-1'), { quality: 'low' })).toBeCloseTo(0.011, 3)
-    expect(costOf(image('gpt-image-1'), { aspectRatio: '2:3' })).toBeCloseTo(0.25, 2)
-})
-
 test('FLUX.2 bills the first megapixel, then each one after it', () => {
     const model = image('flux-2-pro')
 
@@ -108,11 +101,6 @@ test('video rates come from the resolution actually chosen', () => {
 
     expect(costOf(seedance, { resolution: '480p', durationSeconds: 5 })).toBeCloseTo(0.35, 2)
     expect(costOf(seedance, { resolution: '4K', durationSeconds: 5 })).toBeCloseTo(3.9, 2)
-
-    // Wan is $0.10/s at 720p and $0.15/s at 1080p.
-    const wan = video('wan-2-6')
-    expect(costOf(wan, { resolution: '720p', durationSeconds: 10 })).toBeCloseTo(1, 2)
-    expect(costOf(wan, { resolution: '1080p', durationSeconds: 10 })).toBeCloseTo(1.5, 2)
 })
 
 test('a model quoted at 720p is not marked up for choosing 720p', () => {
