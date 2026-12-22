@@ -1,9 +1,9 @@
 import { useCallback } from 'react'
 
-import type { ZipFile } from '../gallery/zip'
+import { saveFile } from '../../lib/save-file'
+import { zipStored, type ZipFile } from '../gallery/zip'
 import { useNotifications } from '../notifications/notifications-context'
 import type { BriefStage } from './brief-set'
-import { saveZip } from './export-set'
 import type { BarStep } from './template-bar'
 import { showsPrompt, type Shot, type ShotCard } from './template-set'
 import type { BriefApi } from './use-brief'
@@ -32,7 +32,7 @@ export function useBriefStep(input: BriefStepInput): BarStep | null {
 
     const save = useCallback(async () => {
         try {
-            await saveZip(name, await files())
+            saveFile(await zipStored(await files(), new Date()), name)
         } catch {
             notify('The export did not work', 'Your pictures are still in the gallery.')
         }
