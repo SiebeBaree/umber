@@ -26,8 +26,9 @@ const NO_HOST: Host = {}
  * Nesting is the point of this file, so it is worth stating: the host comes first
  * because anything may ask it for something, keys come next because a run needs one, notifications wrap generation because a run that
  * fails has nowhere else to say so, Templates and the launch kit sit inside
- * generation because their pictures render there, and the viewer sits innermost
- * because only pages open it.
+ * generation because their pictures render there and inside the gallery because
+ * they can be deleted from it, and the viewer sits innermost because only pages
+ * open it.
  */
 export function AppProviders({
     children,
@@ -49,17 +50,17 @@ export function AppProviders({
                     <NotificationsProvider>
                         <GenerationProvider>
                             <DraftProvider>
-                                <TemplatesProvider>
-                                    <LaunchKitProvider>
-                                        <McpProvider bridge={mcp}>
-                                            <UpdatesProvider checker={updates}>
-                                                <GalleryProvider>
+                                <GalleryProvider>
+                                    <TemplatesProvider>
+                                        <LaunchKitProvider>
+                                            <McpProvider bridge={mcp}>
+                                                <UpdatesProvider checker={updates}>
                                                     <ViewerProvider>{children}</ViewerProvider>
-                                                </GalleryProvider>
-                                            </UpdatesProvider>
-                                        </McpProvider>
-                                    </LaunchKitProvider>
-                                </TemplatesProvider>
+                                                </UpdatesProvider>
+                                            </McpProvider>
+                                        </LaunchKitProvider>
+                                    </TemplatesProvider>
+                                </GalleryProvider>
                             </DraftProvider>
                         </GenerationProvider>
                     </NotificationsProvider>

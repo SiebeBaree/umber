@@ -46,49 +46,62 @@ function useSets(): Sets {
     return useMemo(() => ({ linkedin, instagram, tinder }), [linkedin, instagram, tinder])
 }
 
-/** Starting a set, and choosing whose it is and how big. */
+/** Starting a set, and choosing whose it is. */
 function usePlanning(sets: Sets, { prefsRef, updatePrefs }: Prefs) {
     const [plans, setPlans] = useState(0)
 
-    const start = useCallback(() => {
-        const { count, platform, recent } = prefsRef.current
+    const start = useCallback(
+        (count: number) => {
+            const { platform, recent } = prefsRef.current
 
-        sets[platform].commit(planned(platform, count, recent))
-    }, [prefsRef, sets])
+            sets[platform].commit(planned(platform, count, recent))
+        },
+        [prefsRef, sets],
+    )
 
     const plan = useCallback(() => {
-        start()
+        const { count, platform } = prefsRef.current
+
+        // As many as the bar says, which is what is left once some were deleted.
+        start(sets[platform].set?.shots.length ?? count)
         setPlans((current) => current + 1)
-    }, [start])
+    }, [prefsRef, sets, start])
 
     const choosePlatform = useCallback(
         (platform: Platform) => {
-            const planning = sets[prefsRef.current.platform].setRef.current !== null
-            const kept = sets[platform].setRef.current
+            const planning = sets[prefsRef.current.platform].set !== null
+            const kept = sets[platform].set
             const count = kept?.shots.length ?? RECIPES[platform].defaultCount
 
             updatePrefs((current) => ({ ...current, platform, count }))
 
             if (planning && kept === null) {
-                start()
+                start(count)
             }
         },
         [prefsRef, sets, start, updatePrefs],
     )
 
-    const resize = useCallback(
+    return useMemo(() => ({ plan, plans, choosePlatform }), [plan, plans, choosePlatform])
+}
+
+/** Making the set on screen bigger or smaller, and the next one with it. */
+function useResize(sets: Sets, { prefsRef, updatePrefs }: Prefs) {
+    return useCallback(
         (count: number) => {
             const { platform, recent } = prefsRef.current
+            const { change, set, setRef } = sets[platform]
 
             updatePrefs((current) => ({ ...current, count }))
-            sets[platform].change((current) => resized(current, count, recent))
+
+            if (set !== null) {
+                // The deleted photos, which are still in the set but not in the count.
+                const hidden = (setRef.current?.shots.length ?? 0) - set.shots.length
+
+                change((current) => resized(current, count + hidden, recent))
+            }
         },
         [prefsRef, sets, updatePrefs],
-    )
-
-    return useMemo(
-        () => ({ plan, plans, choosePlatform, resize }),
-        [plan, plans, choosePlatform, resize],
     )
 }
 
@@ -116,18 +129,15 @@ function useProfileActions(
     swap: (id: string) => void,
 ) {
     const editing = useShotEditing(state, enqueue)
-    const { setRef } = state
     const { remove: drop } = editing
+    const left = Math.max(1, (state.set?.shots.length ?? 1) - 1)
 
     const remove = useCallback(
         (id: string) => {
             drop(id)
-            updatePrefs((current) => ({
-                ...current,
-                count: setRef.current?.shots.length ?? current.count,
-            }))
+            updatePrefs((current) => ({ ...current, count: left }))
         },
-        [drop, setRef, updatePrefs],
+        [drop, left, updatePrefs],
     )
 
     return useMemo(() => ({ ...editing, remove, swap }), [editing, remove, swap])
@@ -143,6 +153,7 @@ export function useProfileSet(photos: readonly PickedPhoto[]): ProfileSetApi {
 
     const { drop, enqueue } = useProfileRenders(photos, state, updatePrefs)
     const planning = usePlanning(sets, prefs)
+    const resize = useResize(sets, prefs)
     const { shuffle, swap } = useSceneChanges(state, prefs)
     const actions = useProfileActions(state, prefs, enqueue, swap)
 
@@ -171,10 +182,11 @@ export function useProfileSet(photos: readonly PickedPhoto[]): ProfileSetApi {
             allow,
             actions,
             make: enqueue,
+            resize,
             shuffle,
             reset,
             ...planning,
         }),
-        [actions, allow, allowed, count, enqueue, planning, platform, reset, set, shuffle],
+        [actions, allow, allowed, count, enqueue, planning, platform, reset, resize, set, shuffle],
     )
 }

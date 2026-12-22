@@ -14,7 +14,7 @@ import { cn } from '../../lib/cn'
 import { mediaExtension } from '../../lib/media'
 import { ratioToCss } from '../create/catalog'
 import { RenderingTile } from '../generate/rendering-tile'
-import { PhotoButton, usePromptAfterDelete } from './shot-photo'
+import { PhotoButton } from './shot-photo'
 import { showsPrompt, shownRatio, type Shot, type ShotPhoto } from './template-set'
 
 /**
@@ -181,7 +181,6 @@ export interface ShotTileProps {
 }
 
 function ShotBody({ actions, maker, onPick, shot, shots }: Omit<ShotTileProps, 'dimmed'>) {
-    usePromptAfterDelete(shot, actions.startEditing)
     const ratio = shownRatio(shot.card)
     const style = useMemo(() => ({ aspectRatio: ratioToCss(ratio) }), [ratio])
 

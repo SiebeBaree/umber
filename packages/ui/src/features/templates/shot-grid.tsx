@@ -40,10 +40,17 @@ export function ShotGrid({
     )
 }
 
+/** Tallest a picture in a row gets, in rem. Two directions still fill it, and one alone is no poster. */
+const MAX_ROW_HEIGHT = 17
+
 /** Its share of the row's width is its shape, which is what makes every tile in it equally tall. */
 function RowItem(props: ShotTileProps) {
     const { height, width } = ratioParts(shownRatio(props.shot.card))
-    const style = useMemo(() => ({ flex: `${width / height} 1 0` }), [height, width])
+    const shape = width / height
+    const style = useMemo(
+        () => ({ flex: `${shape} 1 0`, maxWidth: `${shape * MAX_ROW_HEIGHT}rem` }),
+        [shape],
+    )
 
     return (
         <li className="min-w-0" style={style}>
@@ -60,12 +67,15 @@ interface ShotRowProps extends ShotGridProps {
 
 /** Pictures of different shapes side by side at one height. */
 export function ShotRow({ actions, model, onPick, picked = null, shots }: ShotRowProps) {
+    // Nobody steps back for one that was deleted.
+    const chosen = shots.some((shot) => shot.id === picked)
+
     return (
         <ul className="flex gap-4">
             {shots.map((shot) => (
                 <RowItem
                     actions={actions}
-                    dimmed={picked !== null && picked !== shot.id}
+                    dimmed={chosen && picked !== shot.id}
                     key={shot.id}
                     maker={model.provider}
                     // A click on the chosen one opens it, like any other picture.

@@ -58,7 +58,8 @@ type WebsiteStage = BriefStage | 'follow' | 'pick'
 
 /**
  * Where a website set stands. Past the shared stages it waits for a direction
- * (`pick`), then for the rest to be made (`follow`), and ends as `done`.
+ * (`pick`), then for the rest to be made (`follow`), and ends as `done`. A
+ * direction deleted before the rest was made leaves the others to pick from.
  */
 export function websiteStage(set: WebsiteSet | null, brief: Brief): WebsiteStage {
     const stage = briefStage(set, brief, shownShots(set))
@@ -67,9 +68,9 @@ export function websiteStage(set: WebsiteSet | null, brief: Brief): WebsiteStage
         return stage
     }
 
-    if (set.picked === null) {
-        return 'pick'
+    if (followUpsOf(set).length > 0) {
+        return 'done'
     }
 
-    return followUpsOf(set).length === 0 ? 'follow' : 'done'
+    return directionsOf(set).some((shot) => shot.id === set.picked) ? 'follow' : 'pick'
 }

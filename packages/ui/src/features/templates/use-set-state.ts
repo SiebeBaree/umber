@@ -1,14 +1,31 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
-import { photoUrls, withShot, type Shot, type ShotSet } from './template-set'
+import { useGallery } from '../gallery/gallery-context'
+import { photoUrls, withoutDeleted, withShot, type Shot, type ShotSet } from './template-set'
+
+/** The set without the pictures deleted from the gallery. */
+function useShown<Set extends ShotSet>(held: Set | null): Set | null {
+    const { creations } = useGallery()
+    const gone = creations?.gone
+
+    return useMemo(
+        () => (held === null || gone === undefined ? held : withoutDeleted(held, gone)),
+        [gone, held],
+    )
+}
 
 /**
  * The set and the one door into changing it. `commit` keeps a ref in step, so
  * renders landing out of order each see the others, and revokes the URL of any
  * photo that just left the set.
+ *
+ * `set` leaves out what was deleted from the gallery. The ref still has it, so
+ * a picture that is put back returns to its place, and the rest of a website
+ * can still be made again from a main picture that was deleted.
  */
 export function useSetState<Set extends ShotSet>() {
-    const [set, setSet] = useState<Set | null>(null)
+    const [held, setHeld] = useState<Set | null>(null)
+    const set = useShown(held)
     const setRef = useRef<Set | null>(null)
 
     const commit = useCallback((next: Set | null) => {
@@ -21,7 +38,7 @@ export function useSetState<Set extends ShotSet>() {
         }
 
         setRef.current = next
-        setSet(next)
+        setHeld(next)
     }, [])
 
     /** Changes the current set, if there is one. Returning null ends the set. */

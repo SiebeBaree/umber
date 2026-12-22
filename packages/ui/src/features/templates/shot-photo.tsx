@@ -1,6 +1,5 @@
-import { useCallback, useEffect, type CSSProperties } from 'react'
+import { useCallback, type CSSProperties } from 'react'
 
-import { useGallery } from '../gallery/gallery-context'
 import { useViewer } from '../viewer/viewer-context'
 import type { Shot, ShotPhoto } from './template-set'
 
@@ -48,16 +47,4 @@ export function PhotoButton({
             />
         </button>
     )
-}
-
-/** A picture deleted in the viewer leaves its prompt behind, ready to be made again. */
-export function usePromptAfterDelete({ id, photo }: Shot, startEditing: (id: string) => void) {
-    const { creations } = useGallery()
-    const deleted = photo !== null && creations?.gone.has(photo.image.id) === true
-
-    useEffect(() => {
-        if (deleted) {
-            startEditing(id)
-        }
-    }, [deleted, id, startEditing])
 }
