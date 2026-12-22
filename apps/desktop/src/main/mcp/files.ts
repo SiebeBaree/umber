@@ -1,0 +1,80 @@
+import { randomUUID } from 'node:crypto'
+import { rmSync } from 'node:fs'
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { basename, isAbsolute, join } from 'node:path'
+
+import { AgentError, type MediaFile, type ReferenceImage } from '@umber/ui/mcp'
+
+const MEBIBYTE = 1024 * 1024
+const MAX_REFERENCE = 10 * MEBIBYTE
+/** All images of one request together, since they cross to the renderer in one message. */
+const MAX_REQUEST = 100 * MEBIBYTE
+
+/** Goes by the file's own bytes, so an agent cannot send a provider anything but an image. */
+function imageType(bytes: Buffer): ReferenceImage['mediaType'] | null {
+    if (bytes.subarray(0, 8).toString('latin1') === '\u0089PNG\r\n\u001A\n') return 'image/png'
+    if (bytes.subarray(0, 3).toString('latin1') === '\u00FF\u00D8\u00FF') return 'image/jpeg'
+    if (
+        bytes.subarray(0, 4).toString('latin1') === 'RIFF' &&
+        bytes.subarray(8, 12).toString('latin1') === 'WEBP'
+    )
+        return 'image/webp'
+    return null
+}
+
+async function readImage(path: string): Promise<ReferenceImage> {
+    if (!isAbsolute(path)) throw new AgentError(`Use an absolute path instead of ${path}.`)
+    const unreadable = () => {
+        throw new AgentError(
+            `Umber could not open ${path}. Check that it exists and that Umber may read that folder.`,
+        )
+    }
+    const stats = await stat(path).catch(unreadable)
+    if (!stats.isFile()) throw new AgentError(`${path} is not a file.`)
+    if (stats.size > MAX_REFERENCE) throw new AgentError(`${path} is larger than 10 MiB.`)
+    const bytes = await readFile(path).catch(unreadable)
+    const mediaType = imageType(bytes)
+    if (mediaType === null) throw new AgentError(`${path} is not a PNG, JPEG or WebP image.`)
+    return { name: basename(path), mediaType, bytes: new Uint8Array(bytes) }
+}
+
+/** Reads the images an agent named, one at a time so the total is checked before the next. */
+export async function readImages(paths: readonly string[]): Promise<readonly ReferenceImage[]> {
+    const images: ReferenceImage[] = []
+    let total = 0
+    for (const path of paths) {
+        // oxlint-disable-next-line eslint/no-await-in-loop
+        const image = await readImage(path)
+        total += image.bytes.length
+        if (total > MAX_REQUEST)
+            throw new AgentError('The images in one request must be at most 100 MiB together.')
+        images.push(image)
+    }
+    return images
+}
+
+/**
+ * Copies of creations that agents can open. The gallery keeps the originals in
+ * the renderer's own storage, which has no paths. The folder is private to this
+ * user and lasts until Umber quits or its data is erased.
+ */
+export class CreationFiles {
+    private readonly folder = join(tmpdir(), `umber-${randomUUID()}`)
+
+    /** `path` is null when the disk refused the copy, so a paid result still gets reported. */
+    async save({ bytes, fileName, id, mediaType }: MediaFile) {
+        const path = join(this.folder, basename(fileName))
+        const saved = await mkdir(this.folder, { recursive: true, mode: 0o700 })
+            .then(() => writeFile(path, bytes))
+            .then(
+                () => true,
+                () => false,
+            )
+        return { id, mediaType, sizeBytes: bytes.length, path: saved ? path : null }
+    }
+
+    clear(): void {
+        rmSync(this.folder, { recursive: true, force: true })
+    }
+}

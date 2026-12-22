@@ -9,31 +9,36 @@ import {
 import { cn } from '../../lib/cn'
 import type {
     LimitUsage,
-    LocalApiAccess,
-    LocalApiSettings,
-    LocalApiStatus,
+    AgentAccess,
+    McpSettings,
+    McpStatus,
     SpendingLimit,
-} from '../local-api/contract'
-import { useLocalApi } from '../local-api/local-api-context'
-import { useCopyText } from '../local-api/use-copy-text'
+} from '../mcp/contract'
+import { useMcp } from '../mcp/mcp-context'
+import { useCopyText } from '../mcp/use-copy-text'
 import { AddLimitDialog, periodLabel } from './add-limit-dialog'
 
 /**
- * The local API: one switch, what agents may generate, and how much they may
+ * MCP for agents: one switch, what agents may generate, and how much they may
  * spend. The shell owns the listener and enforces all three; this section only
  * reads and writes the settings.
  */
 
-const ACCESS_OPTIONS: readonly SegmentedControlOption<LocalApiAccess>[] = [
+const ACCESS_OPTIONS: readonly SegmentedControlOption<AgentAccess>[] = [
     { value: 'images', label: 'Images' },
     { value: 'videos', label: 'Videos' },
     { value: 'both', label: 'Both' },
 ]
 
-const ACCESS_NOUNS: Readonly<Record<LocalApiAccess, string>> = {
-    images: 'images',
-    videos: 'videos',
-    both: 'images and videos',
+/** Enough for an agent to register Umber in whichever app it runs in. */
+function connectInstructions(url: string): string {
+    return `Add Umber, the image and video app on this computer, as an MCP server named "umber". It is a Streamable HTTP server at ${url} and needs no authentication.
+
+T3 Code: use your t3_mcp_server_update tool, or add the URL in Settings > Tools.
+Claude Code: claude mcp add --transport http --scope user umber ${url}
+Codex: codex mcp add umber --url ${url}
+
+New sessions get the tools.`
 }
 
 /** Whole dollars stay whole, so a limit reads "$10" rather than "$10.00". */
@@ -53,7 +58,7 @@ function EnabledSwitch({
     return (
         <button
             aria-checked={checked}
-            aria-label="Enable local API"
+            aria-label="Enable MCP"
             className={cn(
                 'relative h-6 w-10 shrink-0 cursor-pointer rounded-full outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent disabled:opacity-45',
                 checked ? 'bg-accent' : 'bg-ink/15',
@@ -74,9 +79,8 @@ function EnabledSwitch({
     )
 }
 
-function CopyForAgent({ status }: { readonly status: LocalApiStatus }) {
-    const instructions = `Use Umber to generate ${ACCESS_NOUNS[status.access]} on this computer. Read ${status.baseUrl}/llms.txt first for endpoints, arguments and examples.`
-    const { copied, failed, copy, reset } = useCopyText(instructions)
+function CopyForAgent({ status }: { readonly status: McpStatus }) {
+    const { copied, failed, copy, reset } = useCopyText(connectInstructions(status.url))
     return (
         <Button onBlur={reset} onClick={copy} size="sm" variant="glass">
             {copied ? <Check aria-hidden className="text-accent" /> : <Copy aria-hidden />}
@@ -90,7 +94,7 @@ function StatusLine({
     status,
     error,
 }: {
-    readonly status: LocalApiStatus
+    readonly status: McpStatus
     readonly error: string | null
 }) {
     const problem = error ?? status.error
@@ -98,7 +102,7 @@ function StatusLine({
     if (!status.enabled) return null
     return (
         <p className="mt-0.5 text-[13px] text-muted">
-            {status.listening ? `Running at ${new URL(status.baseUrl).host}` : 'Starting...'}
+            {status.listening ? `Running at ${status.url}` : 'Starting...'}
         </p>
     )
 }
@@ -195,13 +199,13 @@ function SpendingLimits({
 
 /** The settings the section writes, as stable callbacks. */
 function useSettingsActions(
-    status: LocalApiStatus | null,
-    update: (patch: Partial<LocalApiSettings>) => void,
+    status: McpStatus | null,
+    update: (patch: Partial<McpSettings>) => void,
 ) {
     const toggle = useCallback(() => {
         if (status !== null) update({ enabled: !status.enabled })
     }, [status, update])
-    const setAccess = useCallback((access: LocalApiAccess) => update({ access }), [update])
+    const setAccess = useCallback((access: AgentAccess) => update({ access }), [update])
     const setLimits = useCallback(
         (limits: readonly SpendingLimit[]) => update({ limits }),
         [update],
@@ -209,16 +213,16 @@ function useSettingsActions(
     return { toggle, setAccess, setLimits }
 }
 
-export function LocalApiSection() {
-    const { available, busy, error, status, update } = useLocalApi()
+export function McpSection() {
+    const { available, busy, error, status, update } = useMcp()
     const { setAccess, setLimits, toggle } = useSettingsActions(status, update)
     if (!available) return null
     return (
-        <section aria-labelledby="settings-local-api" className="glass rounded-3xl p-6">
+        <section aria-labelledby="settings-mcp" className="glass rounded-3xl p-6">
             <div className="flex items-center gap-3">
                 <div className="min-w-0 flex-1">
-                    <h2 className="font-semibold" id="settings-local-api">
-                        Local API
+                    <h2 className="font-semibold" id="settings-mcp">
+                        MCP
                     </h2>
                     {status === null ? null : <StatusLine error={error} status={status} />}
                 </div>

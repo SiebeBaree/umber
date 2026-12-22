@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url'
 import { app, autoUpdater, BrowserWindow, session, shell, type Event } from 'electron'
 
 import { trustRendererUrl } from './ipc-guard'
-import { registerLocalApiIpc } from './local-api'
+import { registerMcpIpc } from './mcp'
 import { registerNetIpc } from './net'
 import { CONTENT_SECURITY_POLICY, isAllowedExternalUrl, isRendererUrl } from './security'
 import { registerUpdatesIpc } from './updates'
@@ -16,12 +16,12 @@ const APP_USER_MODEL_ID = 'com.umber.app'
 /** Set by `electron-vite dev`; absent in a packaged build. */
 const rendererDevServerUrl = process.env['ELECTRON_RENDERER_URL']
 const isDev = rendererDevServerUrl !== undefined
-let localApi: Awaited<ReturnType<typeof registerLocalApiIpc>> | undefined
+let mcp: Awaited<ReturnType<typeof registerMcpIpc>> | undefined
 let quitting = false
 app.on('before-quit', () => {
     quitting = true
 })
-// Squirrel closes windows before app's before-quit. Let the API window close too.
+// Squirrel closes windows before app's before-quit. Let the window kept for agents close too.
 autoUpdater.on('before-quit-for-update', () => {
     quitting = true
 })
@@ -84,9 +84,9 @@ function createMainWindow(): BrowserWindow {
         return { action: 'deny' }
     })
 
-    // On macOS, keep the renderer available for API calls when the window is closed.
+    // On macOS, keep the renderer available for agents when the window is closed.
     window.on('close', (event) => {
-        if (process.platform === 'darwin' && !quitting && localApi?.keepWindow()) {
+        if (process.platform === 'darwin' && !quitting && mcp?.keepWindow()) {
             event.preventDefault()
             window.hide()
         }
@@ -114,7 +114,7 @@ async function start(): Promise<void> {
     registerVaultIpc()
     registerNetIpc()
     registerUpdatesIpc()
-    localApi = await registerLocalApiIpc()
+    mcp = await registerMcpIpc()
     createMainWindow()
 
     // macOS: clicking the dock icon with no windows open reopens one.

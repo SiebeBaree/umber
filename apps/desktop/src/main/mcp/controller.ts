@@ -1,43 +1,43 @@
-import type { LocalApiSettings, LocalApiStatus } from '@umber/ui/local-api'
+import type { McpSettings, McpStatus } from '@umber/ui/mcp'
 
-import type { Dispatch } from './jobs'
 import { DEFAULT_SETTINGS, parseSettingsPatch, writeJson } from './preferences'
-import { LocalApiServer } from './server'
-import type { SpendLedger } from './spend'
+import { McpListener, type McpListenerOptions } from './server'
 
 const PORT = 19432
 
+export interface McpControllerOptions extends Omit<
+    McpListenerOptions,
+    'port' | 'settings' | 'settled'
+> {
+    readonly changed: (status: McpStatus) => void
+}
+
 /** Serializes settings writes and listener changes so rapid toggles cannot race. */
-export class ApiController {
-    private readonly server: LocalApiServer
+export class McpController {
+    private readonly server: McpListener
     private listening = false
     private error: string | null = null
     private queue: Promise<unknown> = Promise.resolve()
 
     constructor(
         private readonly path: string,
-        private settings: LocalApiSettings,
-        private readonly ledger: SpendLedger,
-        docs: string,
-        dispatch: Dispatch,
-        private readonly changed: (status: LocalApiStatus) => void,
+        private settings: McpSettings,
+        private readonly options: McpControllerOptions,
     ) {
-        this.server = new LocalApiServer({
+        this.server = new McpListener({
+            ...options,
             port: PORT,
-            docs,
-            dispatch,
-            ledger,
             settings: () => this.settings,
             // Spend moved, so the settings page's limits should too.
-            settled: () => this.changed(this.status()),
+            settled: () => options.changed(this.status()),
         })
     }
 
-    status = (): LocalApiStatus => ({
+    status = (): McpStatus => ({
         ...this.settings,
-        limits: this.ledger.usage(this.settings.limits),
+        limits: this.options.ledger.usage(this.settings.limits),
         listening: this.listening,
-        baseUrl: `http://127.0.0.1:${PORT}`,
+        url: `http://127.0.0.1:${PORT}/mcp`,
         error: this.error,
     })
 
@@ -59,10 +59,10 @@ export class ApiController {
             this.listening = false
             try {
                 if (this.server.busy)
-                    throw new Error('Wait for the API generation to finish before erasing data.')
+                    throw new Error('Wait for the running agent generation before erasing data.')
                 await writeJson(this.path, DEFAULT_SETTINGS)
-                await this.ledger.clear()
-                this.server.clearJobs()
+                await this.options.ledger.clear()
+                this.server.clear()
                 this.settings = DEFAULT_SETTINGS
             } catch (error: unknown) {
                 await this.synchronize()
@@ -83,7 +83,7 @@ export class ApiController {
         return result
     }
 
-    private async synchronize(): Promise<LocalApiStatus> {
+    private async synchronize(): Promise<McpStatus> {
         this.error = null
         if (this.settings.enabled) {
             try {
@@ -91,13 +91,13 @@ export class ApiController {
                 this.listening = true
             } catch {
                 this.listening = false
-                this.error = `Could not listen on port ${PORT}. Close the app using it, then turn the API off and on.`
+                this.error = `Could not listen on port ${PORT}. Close the app using it, then turn MCP off and on.`
             }
         } else {
             await this.server.stop()
             this.listening = false
         }
-        this.changed(this.status())
+        this.options.changed(this.status())
         return this.status()
     }
 }

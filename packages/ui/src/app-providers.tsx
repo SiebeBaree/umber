@@ -3,8 +3,8 @@ import type { ReactNode } from 'react'
 import { GenerationProvider } from './features/generate/generation-context'
 import { KeysProvider } from './features/keys/keys-context'
 import type { KeyVault } from './features/keys/vault'
-import type { LocalApiBridge } from './features/local-api/contract'
-import { LocalApiProvider } from './features/local-api/local-api-context'
+import type { McpBridge } from './features/mcp/contract'
+import { McpProvider } from './features/mcp/mcp-context'
 import { NotificationsProvider } from './features/notifications/notifications-context'
 import { ProfileProvider } from './features/profile/profile-context'
 import { TemplatesProvider } from './features/templates/templates-context'
@@ -21,11 +21,11 @@ import { UpdatesProvider, type UpdateChecker } from './features/updates/updates-
  */
 export function AppProviders({
     children,
-    localApi,
+    mcp,
     updates,
     vault,
 }: {
-    readonly localApi: LocalApiBridge | undefined
+    readonly mcp: McpBridge | undefined
     readonly children: ReactNode
     readonly updates: UpdateChecker | undefined
     readonly vault: KeyVault | undefined
@@ -36,9 +36,9 @@ export function AppProviders({
                 <NotificationsProvider>
                     <GenerationProvider>
                         <TemplatesProvider>
-                            <LocalApiProvider bridge={localApi}>
+                            <McpProvider bridge={mcp}>
                                 <UpdatesProvider checker={updates}>{children}</UpdatesProvider>
-                            </LocalApiProvider>
+                            </McpProvider>
                         </TemplatesProvider>
                     </GenerationProvider>
                 </NotificationsProvider>

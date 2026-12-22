@@ -1,16 +1,17 @@
-import type { LocalApiRequest, LocalApiResponse } from '@umber/ui/local-api'
+import { randomUUID } from 'node:crypto'
+
+import { AgentError, type McpAction, type McpCalls, type McpReply } from '@umber/ui/mcp'
 import type { WebContents } from 'electron'
 
-import { LOCAL_API_CHANNELS } from '../../shared/local-api'
-import { HttpError } from './http'
+import { MCP_CHANNELS } from '../../shared/mcp'
 
 /** Event-driven RPC to the already running renderer, with no polling when idle. */
-export class ApiRenderer {
+export class McpRenderer {
     private target: WebContents | undefined
     private readonly pending = new Map<
         string,
         {
-            resolve: (response: LocalApiResponse) => void
+            settle: (reply: McpReply) => void
             reject: (error: Error) => void
             timer: ReturnType<typeof setTimeout>
         }
@@ -39,39 +40,46 @@ export class ApiRenderer {
         this.pending.clear()
     }
 
-    respond(id: string, response: LocalApiResponse, sender: WebContents): void {
+    respond(id: string, reply: McpReply, sender: WebContents): void {
         if (sender !== this.target) return
         const pending = this.pending.get(id)
         if (pending === undefined) return
         clearTimeout(pending.timer)
         this.pending.delete(id)
-        pending.resolve(response)
+        pending.settle(reply)
         if (this.pending.size === 0) this.target?.setBackgroundThrottling(true)
     }
 
-    dispatch = (request: LocalApiRequest): Promise<LocalApiResponse> => {
+    dispatch = <Action extends McpAction>(
+        action: Action,
+        input: McpCalls[Action]['input'],
+    ): Promise<McpCalls[Action]['output']> => {
         const target = this.target
         if (target === undefined || target.isDestroyed())
-            return Promise.reject(
-                new HttpError(503, 'window_unavailable', 'Open the Umber window and try again.'),
-            )
+            return Promise.reject(new AgentError('Open the Umber window and try again.'))
         if (this.pending.size >= 16)
             return Promise.reject(
-                new HttpError(429, 'api_busy', 'Too many requests are in progress.'),
+                new AgentError('Umber is handling too many requests. Try again in a moment.'),
             )
         return new Promise((resolve, reject) => {
+            const id = randomUUID()
             const timer = setTimeout(
                 () => {
-                    this.pending.delete(request.id)
+                    this.pending.delete(id)
                     if (this.pending.size === 0 && !target.isDestroyed())
                         target.setBackgroundThrottling(true)
                     reject(new Error('The Umber renderer did not respond'))
                 },
-                request.action === 'generate' ? 30 * 60_000 : 30_000,
+                action === 'generate' ? 30 * 60_000 : 30_000,
             )
-            this.pending.set(request.id, { resolve, reject, timer })
+            const settle = (reply: McpReply) => {
+                // The id ties this reply to `action`, which IPC cannot express in types.
+                if (reply.ok) resolve(reply.value as McpCalls[Action]['output'])
+                else reject(new AgentError(reply.message))
+            }
+            this.pending.set(id, { settle, reject, timer })
             target.setBackgroundThrottling(false)
-            target.send(LOCAL_API_CHANNELS.request, request)
+            target.send(MCP_CHANNELS.request, { id, action, input })
         })
     }
 }

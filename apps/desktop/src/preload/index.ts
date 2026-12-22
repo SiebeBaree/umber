@@ -1,4 +1,4 @@
-import type { LocalApiRequest, LocalApiStatus } from '@umber/ui/local-api'
+import { UNEXPECTED_FAILURE, type McpRequest, type McpStatus } from '@umber/ui/mcp'
 import type { UpdateStatus } from '@umber/ui/updates'
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 
@@ -13,7 +13,7 @@ import {
     type UmberBridge,
     type VaultSaveDto,
 } from '../shared/bridge'
-import { LOCAL_API_CHANNELS } from '../shared/local-api'
+import { MCP_CHANNELS } from '../shared/mcp'
 
 /**
  * The renderer is sandboxed and context-isolated, so this is the only channel
@@ -21,43 +21,37 @@ import { LOCAL_API_CHANNELS } from '../shared/local-api'
  * the only road credentials travel between the UI and the main process.
  */
 const bridge: UmberBridge = {
-    localApi: {
-        status: () => ipcRenderer.invoke(LOCAL_API_CHANNELS.status),
-        update: (patch) => ipcRenderer.invoke(LOCAL_API_CHANNELS.update, patch),
-        reset: () => ipcRenderer.invoke(LOCAL_API_CHANNELS.reset),
+    mcp: {
+        status: () => ipcRenderer.invoke(MCP_CHANNELS.status),
+        update: (patch) => ipcRenderer.invoke(MCP_CHANNELS.update, patch),
+        reset: () => ipcRenderer.invoke(MCP_CHANNELS.reset),
         onStatus: (listener) => {
-            const receive = (_event: IpcRendererEvent, status: LocalApiStatus) => listener(status)
-            ipcRenderer.on(LOCAL_API_CHANNELS.changed, receive)
+            const receive = (_event: IpcRendererEvent, status: McpStatus) => listener(status)
+            ipcRenderer.on(MCP_CHANNELS.changed, receive)
             return () => {
-                ipcRenderer.removeListener(LOCAL_API_CHANNELS.changed, receive)
+                ipcRenderer.removeListener(MCP_CHANNELS.changed, receive)
             }
         },
         handle: (handler) => {
-            const receive = (_event: IpcRendererEvent, request: LocalApiRequest) => {
+            const receive = (_event: IpcRendererEvent, request: McpRequest) => {
                 void handler(request)
                     .then(
-                        (response) =>
-                            ipcRenderer.invoke(LOCAL_API_CHANNELS.response, request.id, response),
+                        (reply) => ipcRenderer.invoke(MCP_CHANNELS.response, request.id, reply),
                         () =>
-                            ipcRenderer.invoke(LOCAL_API_CHANNELS.response, request.id, {
-                                status: 500,
-                                body: {
-                                    error: {
-                                        code: 'internal_error',
-                                        message: 'Umber could not complete this request.',
-                                    },
-                                },
+                            ipcRenderer.invoke(MCP_CHANNELS.response, request.id, {
+                                ok: false,
+                                message: UNEXPECTED_FAILURE,
                             }),
                     )
                     .catch(() => {
                         /* The renderer or main process is shutting down. */
                     })
             }
-            ipcRenderer.on(LOCAL_API_CHANNELS.request, receive)
-            void ipcRenderer.invoke(LOCAL_API_CHANNELS.ready, true).catch(() => {})
+            ipcRenderer.on(MCP_CHANNELS.request, receive)
+            void ipcRenderer.invoke(MCP_CHANNELS.ready, true).catch(() => {})
             return () => {
-                ipcRenderer.removeListener(LOCAL_API_CHANNELS.request, receive)
-                void ipcRenderer.invoke(LOCAL_API_CHANNELS.ready, false).catch(() => {})
+                ipcRenderer.removeListener(MCP_CHANNELS.request, receive)
+                void ipcRenderer.invoke(MCP_CHANNELS.ready, false).catch(() => {})
             }
         },
     },

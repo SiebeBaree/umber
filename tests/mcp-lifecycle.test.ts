@@ -5,21 +5,23 @@ import { join } from 'node:path'
 
 import { afterEach, expect, test, vi } from 'vitest'
 
-import { ApiController } from '../apps/desktop/src/main/local-api/controller'
-import { readSettings, writeJson } from '../apps/desktop/src/main/local-api/preferences'
-import { SpendLedger } from '../apps/desktop/src/main/local-api/spend'
+import { McpController } from '../apps/desktop/src/main/mcp/controller'
+import { CreationFiles } from '../apps/desktop/src/main/mcp/files'
+import { readSettings, writeJson } from '../apps/desktop/src/main/mcp/preferences'
+import { SpendLedger } from '../apps/desktop/src/main/mcp/spend'
+import { fakeRenderer } from './mcp-renderer'
 
 const listener = vi.hoisted(() => ({
     busy: false,
     start: vi.fn(() => Promise.resolve(19432)),
     stop: vi.fn(() => Promise.resolve()),
-    clearJobs: vi.fn(),
+    clear: vi.fn(),
 }))
-vi.mock('../apps/desktop/src/main/local-api/server', () => ({
-    LocalApiServer: class {
+vi.mock('../apps/desktop/src/main/mcp/server', () => ({
+    McpListener: class {
         start = listener.start
         stop = listener.stop
-        clearJobs = listener.clearJobs
+        clear = listener.clear
         get busy() {
             return listener.busy
         }
@@ -34,54 +36,60 @@ afterEach(async () => {
 })
 
 async function directory() {
-    const created = await mkdtemp(join(tmpdir(), 'umber-api-test-'))
+    const created = await mkdtemp(join(tmpdir(), 'umber-mcp-test-'))
     directories.push(created)
     return created
 }
 
 async function controller() {
     const root = await directory()
-    const path = join(root, 'api.json')
+    const path = join(root, 'mcp.json')
     const changed = vi.fn()
     const ledger = await SpendLedger.open(join(root, 'spend.json'))
-    const api = new ApiController(path, await readSettings(path), ledger, 'docs', vi.fn(), changed)
-    return { path, api, changed, ledger }
+    const mcp = new McpController(path, await readSettings(path), {
+        version: '1.2.3',
+        ledger,
+        files: new CreationFiles(),
+        dispatch: fakeRenderer().dispatch,
+        changed,
+    })
+    return { path, mcp, changed, ledger }
 }
 
-test('disabled startup opens no listener; toggles persist and reset disables the API', async () => {
-    const { path, api } = await controller()
-    await api.ready()
+test('disabled startup opens no listener; toggles persist and reset turns MCP off', async () => {
+    const { path, mcp } = await controller()
+    await mcp.ready()
     expect(listener.start).not.toHaveBeenCalled()
-    await api.update({ enabled: true })
+    await mcp.update({ enabled: true })
     expect(await readSettings(path)).toEqual({ enabled: true, access: 'images', limits: [] })
     expect((await stat(path)).mode & 0o777).toBe(0o600)
-    expect(api.status().listening).toBe(true)
-    await api.update({ enabled: false })
+    expect(mcp.status().listening).toBe(true)
+    await mcp.update({ enabled: false })
     expect(await readSettings(path)).toMatchObject({ enabled: false })
-    await api.reset()
-    expect(api.status()).toMatchObject({ enabled: false, listening: false })
-    expect(listener.clearJobs).toHaveBeenCalledOnce()
+    await mcp.reset()
+    expect(mcp.status()).toMatchObject({ enabled: false, listening: false })
+    expect(listener.clear).toHaveBeenCalledOnce()
 })
 
 test('reset stops admission before checking active generation and preserves access when reset is blocked', async () => {
-    const { path, api } = await controller()
-    await api.update({ enabled: true })
+    const { path, mcp } = await controller()
+    await mcp.update({ enabled: true })
     const previous = await readSettings(path)
     // A request was accepted just before the listener finished closing.
     listener.stop.mockImplementationOnce(() => {
         listener.busy = true
         return Promise.resolve()
     })
-    await expect(api.reset()).rejects.toThrow('Wait for the API generation')
+    await expect(mcp.reset()).rejects.toThrow('Wait for the running agent generation')
     expect(await readSettings(path)).toEqual(previous)
-    expect(listener.clearJobs).not.toHaveBeenCalled()
-    expect(api.status().listening).toBe(true)
+    expect(listener.clear).not.toHaveBeenCalled()
+    expect(mcp.status().listening).toBe(true)
 })
 
 test('port conflicts are visible and a later toggle can recover', async () => {
-    const { api, changed } = await controller()
+    const { mcp, changed } = await controller()
     listener.start.mockRejectedValueOnce(new Error('EADDRINUSE'))
-    await api.update({ enabled: true })
+    await mcp.update({ enabled: true })
     expect(changed).toHaveBeenLastCalledWith(
         expect.objectContaining({
             enabled: true,
@@ -89,24 +97,24 @@ test('port conflicts are visible and a later toggle can recover', async () => {
             error: expect.stringContaining('port 19432'),
         }),
     )
-    await api.update({ enabled: false })
-    await api.update({ enabled: true })
-    expect(api.status()).toMatchObject({ enabled: true, listening: true, error: null })
+    await mcp.update({ enabled: false })
+    await mcp.update({ enabled: true })
+    expect(mcp.status()).toMatchObject({ enabled: true, listening: true, error: null })
 })
 
 test('settings from before access and limits read with images only and no limits', async () => {
-    const path = join(await directory(), 'api.json')
+    const path = join(await directory(), 'mcp.json')
     await writeJson(path, { enabled: true })
     expect(await readSettings(path)).toEqual({ enabled: true, access: 'images', limits: [] })
 })
 
 test('updates validate every field, keep one limit per period and reset clears spend', async () => {
-    const { path, api, ledger } = await controller()
-    await expect(api.update({ access: 'everything' })).rejects.toThrow('Access')
-    await expect(api.update({ limits: [{ usd: -1, days: 7 }] })).rejects.toThrow('positive')
-    await expect(api.update({ limits: [{ usd: 1, days: 3 }] })).rejects.toThrow('period')
+    const { path, mcp, ledger } = await controller()
+    await expect(mcp.update({ access: 'everything' })).rejects.toThrow('Access')
+    await expect(mcp.update({ limits: [{ usd: -1, days: 7 }] })).rejects.toThrow('positive')
+    await expect(mcp.update({ limits: [{ usd: 1, days: 3 }] })).rejects.toThrow('period')
     expect(await readSettings(path)).toEqual({ enabled: false, access: 'images', limits: [] })
-    await api.update({
+    await mcp.update({
         access: 'both',
         limits: [
             { usd: 10, days: null },
@@ -119,12 +127,12 @@ test('updates validate every field, keep one limit per period and reset clears s
         { usd: 10, days: null },
     ])
     await ledger.record(1.5)
-    expect(api.status().limits).toEqual([
+    expect(mcp.status().limits).toEqual([
         { usd: 2, days: 7, spent: 1.5 },
         { usd: 10, days: null, spent: 1.5 },
     ])
-    await api.reset()
-    expect(api.status()).toMatchObject({ access: 'images', limits: [] })
+    await mcp.reset()
+    expect(mcp.status()).toMatchObject({ access: 'images', limits: [] })
     expect(ledger.spent(null)).toBe(0)
 })
 
