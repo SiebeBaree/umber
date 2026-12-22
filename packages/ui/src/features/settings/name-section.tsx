@@ -5,10 +5,10 @@ import { Button } from '../../components/ui/button'
 import { EditNameDialog } from './edit-name-dialog'
 
 /**
- * The name onboarding asked for, with the way to change it. The name itself
- * lives in the dialog rather than on the page: every other change made from
- * here is asked for in a panel, and a lone input that saves as you type is a
- * different promise from the one the rest of the page makes.
+ * The name the create page greets, for whoever wants to give one. It is typed
+ * in a dialog rather than on the page: every other change made from here is
+ * asked for in a panel, and a lone input that saves as you type is a different
+ * promise from the one the rest of the page makes.
  */
 export function NameSection() {
     const [open, setOpen] = useState(false)

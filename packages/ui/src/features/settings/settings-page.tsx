@@ -8,8 +8,8 @@ import { ShortcutsSection } from './shortcuts-section'
 import { UpdateSection } from './update-section'
 
 /**
- * The settings page: any waiting update, the name the app greets, the provider
- * keys you generate with, MCP for agents, shortcuts and data reset.
+ * The settings page: any waiting update, the name the app greets, the keys
+ * you generate with, MCP for agents, shortcuts and data reset.
  *
  * The update notice leads because it is the only section that arrives
  * unannounced, and the version it would replace closes the page.

@@ -39,7 +39,7 @@ function Counts({ creations, keys }: CountsProps) {
     return (
         <ul className="mt-4 divide-y divide-ink/[0.06] rounded-2xl bg-ink/[0.03] px-4 text-[13px]">
             <CountRow label="Creations">{creations === null ? '…' : String(creations)}</CountRow>
-            <CountRow label="Provider keys">{String(keys)}</CountRow>
+            <CountRow label="Keys">{String(keys)}</CountRow>
             <CountRow label="Composer settings">Reset</CountRow>
             <CountRow label="Your name">Cleared</CountRow>
         </ul>
