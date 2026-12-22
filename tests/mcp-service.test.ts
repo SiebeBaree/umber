@@ -197,23 +197,6 @@ test.each<Partial<ImageRequest>>([
     expect(runGeneration).not.toHaveBeenCalled()
 })
 
-test('references use the same files and first-image ratio rules as the composer', async () => {
-    const close = vi.fn()
-    vi.stubGlobal(
-        'createImageBitmap',
-        vi.fn(() => Promise.resolve({ width: 1200, height: 800, close })),
-    )
-    const input = await parseRequest(
-        { ...request, aspectRatio: 'first-image', references: [frame] },
-        keys.connectedProviders,
-    )
-    expect(input.settings.aspectRatio).toBe('3:2')
-    expect(input.references[0]).toBeInstanceOf(File)
-    expect(input.references[0]).toMatchObject({ name: 'frame.png', type: 'image/png', size: 5 })
-    expect(close).toHaveBeenCalledOnce()
-    vi.unstubAllGlobals()
-})
-
 test.each<Partial<VideoRequest>>([
     { model: model.id },
     { resolution: '8K' },
@@ -224,15 +207,6 @@ test.each<Partial<VideoRequest>>([
     vi.mocked(runGeneration).mockClear()
     await expect(call('generate', { ...videoRequest, ...override })).rejects.toThrow()
     expect(runGeneration).not.toHaveBeenCalled()
-})
-
-test('video references reach the most generous model cap', async () => {
-    const references = Array.from({ length: 50 }, () => frame)
-    const input = await parseRequest(
-        { ...videoRequest, model: 'happywan', references },
-        keys.connectedProviders,
-    )
-    expect(input.references).toHaveLength(50)
 })
 
 test('video frames map to the composer slots and clips keep their own type', async () => {

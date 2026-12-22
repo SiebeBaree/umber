@@ -1,5 +1,6 @@
 import { mediaExtension } from '../../lib/media'
 import {
+    assetCapabilitiesOf,
     durationOptions,
     IMAGE_MODELS,
     offerFor,
@@ -64,10 +65,12 @@ function imageOptions(model: ImageModel) {
 
 function videoOptions(model: VideoModel) {
     const { aspectRatio, durationSeconds, resolution } = defaultSettings(model)
+    const { frames, lastFrame, maxReferences, types } = assetCapabilitiesOf(model)
     return {
         durations: durationOptions(model.durations),
-        lastFrame: model.assets.lastFrame,
-        references: { max: model.assets.referenceImages, types: model.assets.types },
+        firstFrame: frames,
+        lastFrame,
+        references: { max: maxReferences, types },
         defaults: { aspectRatio, resolution, durationSeconds },
     }
 }

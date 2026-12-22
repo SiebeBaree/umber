@@ -1,4 +1,5 @@
 import {
+    assetCapabilitiesOf,
     bestOffer,
     durationOptions,
     IMAGE_MODELS,
@@ -119,6 +120,29 @@ async function parseImageRequest(
     }
 }
 
+/** The stills of a clip: only into slots the model has, and only in formats it reads. */
+function checkStills({ firstFrame, lastFrame, references }: VideoRequest, model: VideoModel) {
+    const takes = assetCapabilitiesOf(model)
+    if (firstFrame !== undefined && !takes.frames)
+        throw new AgentError(
+            `${model.name} takes no first frame. Send the image as a reference, or use a model where list_models says firstFrame is true.`,
+        )
+    if (lastFrame !== undefined && !takes.lastFrame)
+        throw new AgentError(
+            `${model.name} takes no last frame. Use a model where list_models says lastFrame is true.`,
+        )
+    if (lastFrame !== undefined && firstFrame === undefined)
+        throw new AgentError('A lastFrame needs a firstFrame.')
+    const stills = [firstFrame, lastFrame, ...references].filter((image) => image !== undefined)
+    if (
+        references.length > takes.maxReferences ||
+        stills.some((image) => !takes.types.includes(image.mediaType))
+    )
+        throw new AgentError(
+            'Use the reference count and media types that list_models gives for this model.',
+        )
+}
+
 function videoSettings(request: VideoRequest, model: VideoModel) {
     const settings = defaultSettings(model)
     if (request.aspectRatio === 'first-image')
@@ -129,18 +153,7 @@ function videoSettings(request: VideoRequest, model: VideoModel) {
             throw new AgentError('Use a duration that list_models gives for this model.')
         settings.durationSeconds = request.durationSeconds
     }
-    const images = [request.firstFrame, request.lastFrame, ...request.references].filter(
-        (image) => image !== undefined,
-    )
-    if (
-        (request.lastFrame !== undefined && (!model.assets.lastFrame || !request.firstFrame)) ||
-        request.references.length > model.assets.referenceImages ||
-        images.some((image) => !model.assets.types.includes(image.mediaType))
-    ) {
-        throw new AgentError(
-            'Use the frames, reference count and media types that list_models gives for this model. A lastFrame needs a firstFrame.',
-        )
-    }
+    checkStills(request, model)
     return settings
 }
 
