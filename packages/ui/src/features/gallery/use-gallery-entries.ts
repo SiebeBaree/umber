@@ -5,7 +5,7 @@ import { useGallery } from './gallery-context'
 import type { MasonryItem } from './masonry'
 import type { Creation } from './records'
 import { knownWords, matchesSearch, parseSearch, type KnownWord } from './search-query'
-import type { Creations } from './use-creations'
+import { NOTHING } from './use-creations'
 
 /** Everything the masonry can hold: a stored creation, or a run in flight. */
 export type GalleryEntry =
@@ -30,7 +30,6 @@ function pendingEntries(jobs: readonly GenerationJob[]): readonly GalleryEntry[]
     )
 }
 
-const NO_CREATIONS: Creations = { kept: [], deleted: [] }
 const NO_WORDS: readonly KnownWord[] = []
 
 export interface GalleryEntries {
@@ -56,7 +55,7 @@ export function useGalleryEntries(): GalleryEntries {
     // The field answers every key at once and the wall catches up behind it.
     const text = useDeferredValue(search)
     const open = text !== null
-    const { deleted, kept } = creations ?? NO_CREATIONS
+    const { deleted, kept } = creations ?? NOTHING
 
     // Worked out each time the field opens, so "today" never means yesterday.
     const known = useMemo(

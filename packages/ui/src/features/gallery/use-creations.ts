@@ -9,9 +9,12 @@ export interface Creations {
     readonly kept: readonly Creation[]
     /** Still possible to put back, most recently deleted first. */
     readonly deleted: readonly Creation[]
+    /** What was in the gallery since the app started and is not now: in the trash, or erased. */
+    readonly gone: ReadonlySet<string>
 }
 
-const NOTHING: Creations = { kept: [], deleted: [] }
+/** Before the first read is in, and when there is no reading it. */
+export const NOTHING: Creations = { kept: [], deleted: [], gone: new Set() }
 
 /** A creation others were edited from is their first version, which its own row cannot know. */
 function withFirstVersions(records: readonly CreationRecord[]): readonly CreationRecord[] {
@@ -62,6 +65,7 @@ export function useCreations(): Creations | null {
 
     useEffect(() => {
         const held = heldCreations()
+        const seen = new Set<string>()
         let latest = 0
 
         const load = async () => {
@@ -71,10 +75,18 @@ export function useCreations(): Creations | null {
 
             // A newer read is on its way, or nobody is listening any more.
             if (turn === latest) {
-                held.releaseExcept(new Set([...kept, ...deleted].map(({ id }) => id)))
+                const here = new Set(kept.map(({ id }) => id))
+                const stored = new Set([...here, ...deleted.map(({ id }) => id)])
+
+                for (const id of stored) {
+                    seen.add(id)
+                }
+
+                held.releaseExcept(stored)
                 setCreations({
                     kept: withFirstVersions(kept).map((record) => held.show(record)),
                     deleted: deleted.map((record) => held.show(record)),
+                    gone: new Set([...seen].filter((id) => !here.has(id))),
                 })
             }
         }
