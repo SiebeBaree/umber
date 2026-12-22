@@ -45,12 +45,16 @@ function find(selector: string): HTMLElement {
     return found
 }
 
+function strike(key: string, meta = false) {
+    const target = document.activeElement ?? document.body
+    target.dispatchEvent(
+        new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key, metaKey: meta }),
+    )
+}
+
 async function press(key: string, meta = false) {
     await act(async () => {
-        const target = document.activeElement ?? document.body
-        target.dispatchEvent(
-            new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key, metaKey: meta }),
-        )
+        strike(key, meta)
         await Promise.resolve()
     })
 }
@@ -108,4 +112,25 @@ test('the page behind the viewer gets no keys', async () => {
     expect(shown()).toBeUndefined()
     await press('a', true)
     expect(selected()).toBe(2)
+})
+
+test('deleting faster than the gallery answers never ends on a deleted picture', async () => {
+    act(() => find('[data-creation-id="old"] button').click())
+
+    // Twice on the last one of the wall, with nothing awaited in between.
+    act(() => strike('Backspace', true))
+    act(() => strike('Backspace', true))
+    await vi.waitFor(() => {
+        expect(shown()).toBe('middle')
+    })
+    expect((await listTrash()).map(({ id }) => id)).toEqual(['old'])
+
+    await press('Backspace', true)
+    await vi.waitFor(() => {
+        expect(shown()).toBe('new')
+    })
+    await press('Backspace', true)
+    await vi.waitFor(() => {
+        expect(shown()).toBeUndefined()
+    })
 })
