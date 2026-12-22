@@ -10,6 +10,7 @@ import { generateKlingImages, generateKlingVideo } from './kling-three'
 import { generateMinimaxImages, generateMinimaxVideo } from './minimax'
 import { generateOmniVideo } from './omni'
 import { generateOpenAiImages } from './openai'
+import { generateOpenRouterImages, generateOpenRouterVideo } from './openrouter'
 import { generateRecraftImages } from './recraft'
 import type { EngineRequest } from './request'
 import { generateRunwayImages, generateRunwayVideo } from './runway'
@@ -28,6 +29,7 @@ export type { EngineRequest } from './request'
 type Generator = (request: EngineRequest) => Promise<Blob[]>
 
 const IMAGE_GENERATORS: Readonly<Record<string, Generator>> = {
+    openrouter: generateOpenRouterImages,
     openai: generateOpenAiImages,
     google: generateGoogleImages,
     blackForestLabs: generateBflImages,
@@ -43,6 +45,7 @@ const IMAGE_GENERATORS: Readonly<Record<string, Generator>> = {
 }
 
 const VIDEO_GENERATORS: Readonly<Record<string, Generator>> = {
+    openrouter: generateOpenRouterVideo,
     google: generateOmniVideo,
     runway: generateRunwayVideo,
     kuaishou: generateKlingVideo,
