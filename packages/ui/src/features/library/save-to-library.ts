@@ -1,7 +1,10 @@
 import type { CreationRecord } from '../gallery/records'
 import type { LibraryBridge } from './contract'
 
-/** Writes one creation to the folder, exactly as its maker sent it. */
+/**
+ * Writes one creation to the folder as its maker sent it. The shell only adds
+ * the standard AI label to a picture that arrived without any mark of origin.
+ */
 export async function saveToLibrary(
     library: LibraryBridge,
     { id, image, via, ...record }: CreationRecord,
@@ -9,7 +12,6 @@ export async function saveToLibrary(
     await library.save({
         id,
         bytes: new Uint8Array(await image.arrayBuffer()),
-        mediaType: image.type,
         details: {
             prompt: record.prompt,
             modelId: record.modelId,

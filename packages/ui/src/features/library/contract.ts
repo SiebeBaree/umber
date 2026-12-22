@@ -25,7 +25,6 @@ export interface LibraryFile {
     /** The creation's id. The shell remembers which file belongs to it. */
     readonly id: string
     readonly bytes: Uint8Array
-    readonly mediaType: string
     readonly details: LibraryDetails
 }
 
@@ -34,8 +33,15 @@ export interface LibraryBridge {
     folder(): Promise<string>
     /** Opens the system's folder picker. Resolves with the folder in use afterwards. */
     chooseFolder(): Promise<string>
+    /** Shows the folder itself in Finder or Explorer. */
+    openFolder(): Promise<void>
+    /** Does nothing for a creation that still has its file. Rejects when the folder cannot be written. */
     save(file: LibraryFile): Promise<void>
-    /** Moves the files to the system trash. Ids without a file are skipped. */
+    /**
+     * Moves the files to the system trash. Ids without a file are skipped, and
+     * so is a file that was moved or deleted. Rejects when some would not go,
+     * after trying them all.
+     */
     trash(ids: readonly string[]): Promise<void>
     /** Shows the file in Finder or Explorer. Resolves with false when the creation has no file. */
     reveal(id: string): Promise<boolean>

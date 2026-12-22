@@ -10,7 +10,11 @@ import type { LibraryBridge } from '../library/contract'
 export interface Host {
     /** Copies of every creation in a normal folder. */
     readonly library?: LibraryBridge | undefined
-    /** Opens OpenRouter in the browser and resolves with the key it hands back. */
+    /**
+     * Opens OpenRouter in the browser and resolves with the key it hands back,
+     * which the caller saves. Rejects with a sentence to show, after five minutes
+     * at the latest. Calling it again starts over and rejects the call before it.
+     */
     readonly signInToOpenRouter?: (() => Promise<string>) | undefined
     /**
      * Hears how many running jobs would be lost by quitting now, so the shell

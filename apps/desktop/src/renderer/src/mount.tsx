@@ -1,4 +1,4 @@
-import { App, type HttpTransport, type KeyVault } from '@umber/ui'
+import { App, type Host, type HttpTransport, type KeyVault } from '@umber/ui'
 import { StrictMode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 
@@ -26,6 +26,24 @@ function toTransport(bridge: UmberBridge): HttpTransport {
     return (request) => bridge.net.fetch(request)
 }
 
+/** What the shell adds to the page: the folder, the sign-in and the question before quitting. */
+function toHost(bridge: UmberBridge): Host {
+    return {
+        library: bridge.library,
+        signInToOpenRouter: async () => {
+            const result = await bridge.signInToOpenRouter()
+            if ('error' in result) {
+                throw new Error(result.error)
+            }
+
+            return result.key
+        },
+        onRunsAtRisk: (count) => {
+            bridge.reportRunsAtRisk(count)
+        },
+    }
+}
+
 /**
  * Mounts the shared UI into `container`. Kept separate from `main.tsx` so the
  * wiring can be exercised in tests without an Electron window.
@@ -36,6 +54,7 @@ export function mount(container: HTMLElement): Root {
     root.render(
         <StrictMode>
             <App
+                host={window.umber === undefined ? undefined : toHost(window.umber)}
                 mcp={window.umber?.mcp}
                 overlaidWindowControls={window.umber?.os === 'macos'}
                 runtime={describeRuntime(window.umber)}

@@ -1,3 +1,4 @@
+import type { LibraryBridge } from '@umber/ui/library'
 import type { McpBridge } from '@umber/ui/mcp'
 import type { UpdateChecker } from '@umber/ui/updates'
 
@@ -119,8 +120,33 @@ export const UPDATE_CHANNELS = {
     changed: 'umber:updates:changed',
 } as const
 
+/** The IPC channel per library method. */
+export const LIBRARY_CHANNELS = {
+    folder: 'umber:library:folder',
+    chooseFolder: 'umber:library:choose-folder',
+    openFolder: 'umber:library:open-folder',
+    save: 'umber:library:save',
+    trash: 'umber:library:trash',
+    reveal: 'umber:library:reveal',
+} as const
+
+export const OPENROUTER_CHANNEL = 'umber:openrouter:sign-in'
+
+/**
+ * How a sign-in ended. The error is a sentence to show, and travels as a value
+ * because Electron puts its own words in front of anything thrown across IPC.
+ */
+export type SignInDto = { readonly key: string } | { readonly error: string }
+
+export const RUNS_AT_RISK_CHANNEL = 'umber:runs-at-risk'
+
 export interface UmberBridge {
     readonly mcp?: McpBridge
+    readonly library: LibraryBridge
+    /** Opens OpenRouter in the browser. Calling it again ends the try before it. */
+    signInToOpenRouter(): Promise<SignInDto>
+    /** Keeps the shell informed of how many runs quitting would lose. */
+    reportRunsAtRisk(count: number): void
 
     readonly os: UmberOperatingSystem
     readonly versions: UmberVersions
