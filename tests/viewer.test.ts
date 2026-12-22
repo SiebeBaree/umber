@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest'
 
-import { REMOVE_BACKGROUND, UPSCALE } from '../packages/ui/src/features/create/catalog'
+import { UPSCALE } from '../packages/ui/src/features/create/catalog'
 import type { Creation } from '../packages/ui/src/features/gallery/records'
-import { newJob, type GenerationJob } from '../packages/ui/src/features/generate/job'
+import { newJob } from '../packages/ui/src/features/generate/job'
 import {
     afterDeleting,
     beside,
@@ -39,8 +39,8 @@ function picture(id: string, rest: Partial<Creation> = {}): Creation {
     }
 }
 
-const version = (id: string, rootId: string, number: number) =>
-    picture(id, { rootId, version: number })
+const version = (id: string, rootId: string, number: number, compareId?: string) =>
+    picture(id, { rootId, version: number, compareId })
 
 const poolWith = (...kept: readonly Creation[]): Pool => poolOf([], [], { kept, gone: new Set() })
 const ids = (creations: readonly Creation[]) => creations.map(({ id }) => id)
@@ -51,32 +51,39 @@ const WALL = [first, second, third]
 test('the thumbnails of an edited picture are its versions, oldest first', () => {
     const v2 = version('v2', 'first', 2)
     const v3 = version('v3', 'first', 3)
-    const row = rowOf(v2, WALL, poolWith(v3, second, v2, first))
+    const row = rowOf(v2, poolWith(v3, second, v2, first))
 
     expect(ids(row.pictures)).toEqual(['first', 'v2', 'v3'])
     expect(ids(row.versions)).toEqual(['first', 'v2', 'v3'])
     expect(row.compared).toEqual([])
-    expect(ids(rowOf(second, WALL, poolWith(...WALL)).pictures)).toEqual(['second'])
+    expect(ids(rowOf(second, poolWith(...WALL)).pictures)).toEqual(['second'])
 })
 
 test('compared results keep the order of the page and their edits follow', () => {
-    const slow = picture('slow', { compareId: 'c', createdAt: 30 })
-    const quick = picture('quick', { compareId: 'c', createdAt: 10 })
+    const slow = picture('slow', { compareId: 'c' })
+    const quick = picture('quick', { compareId: 'c' })
     const edit = version('edit', 'quick', 2)
-    const pool = poolWith(slow, edit, quick, first)
+    const kept = [edit, quick, slow, first]
+    const poolOn = (...page: readonly Creation[]) => poolOf(page, [], { kept, gone: new Set() })
+    const onCreate = poolOn(slow, quick)
 
-    // Create shows them in the order they were chosen, the gallery as they landed.
-    expect(ids(rowOf(quick, [slow, quick], pool).pictures)).toEqual(['slow', 'quick', 'edit'])
-    expect(ids(rowOf(quick, [first, quick, slow], pool).pictures)).toEqual([
-        'quick',
-        'slow',
-        'edit',
-    ])
+    // Create shows them in the order they were chosen, the gallery the newest first.
+    expect(ids(rowOf(quick, onCreate).pictures)).toEqual(['slow', 'quick', 'edit'])
+    expect(ids(rowOf(quick, poolOn(...kept)).pictures)).toEqual(['quick', 'slow', 'edit'])
 
     // From an edit, 1 to 4 still pick the compared ones and Up leads back to its own first version.
-    const fromEdit = rowOf(edit, [slow, quick], pool)
+    const fromEdit = rowOf(edit, onCreate)
     expect(ids(fromEdit.compared)).toEqual(['slow', 'quick'])
     expect(ids(fromEdit.versions)).toEqual(['quick', 'edit'])
+})
+
+test('compared edits of one picture are its versions, and 1 to 4 count them in that order', () => {
+    const v2 = version('v2', 'first', 2, 'c')
+    const v3 = version('v3', 'first', 3, 'c')
+    const row = rowOf(first, poolWith(v3, v2, first))
+
+    expect(ids(row.pictures)).toEqual(['first', 'v2', 'v3'])
+    expect(ids(row.compared)).toEqual(['v2', 'v3'])
 })
 
 test('walking stops at both ends and steps over what was deleted', () => {
@@ -88,31 +95,30 @@ test('walking stops at both ends and steps over what was deleted', () => {
 })
 
 test('deleting goes on to the next picture, and back after the last', () => {
-    const lead = (current: Creation, pool: Pool) =>
-        afterDeleting(current, current.id, WALL, rowOf(current, WALL, pool), pool)
+    const from = ({ id }: Creation, ...left: readonly Creation[]) => {
+        const pool = poolWith(...left)
 
-    expect(lead(second, poolWith(...WALL))).toBe(third)
-    expect(lead(third, poolWith(...WALL))).toBe(second)
-    expect(lead(third, poolWith(third))).toBeUndefined()
+        return afterDeleting(id, WALL, rowOf(second, pool), pool)
+    }
+
+    expect(from(second, first, third)).toBe(third)
+    expect(from(third, first, second)).toBe(second)
+    expect(from(third)).toBeUndefined()
 })
 
 test('deleting a new version goes back to the picture it was made from', () => {
     const edit = version('edit', 'second', 2)
-    const pool = poolWith(...WALL, edit)
+    const pool = poolWith(...WALL)
 
-    expect(afterDeleting(edit, 'second', WALL, rowOf(edit, WALL, pool), pool)).toBe(second)
+    expect(afterDeleting('second', WALL, rowOf(edit, pool), pool)).toBe(second)
 })
 
-test('a tool run is the next version of its picture, after the runs still working', () => {
+test('a tool run is the next version of the picture it was made from', () => {
     const v2 = version('v2', 'first', 2)
-    const pool = poolWith(first, v2)
-    const connected = new Set(['recraft'])
-    const file = referenceImage()
-    const run = (tool: typeof UPSCALE, jobs: readonly GenerationJob[]) =>
-        newJob(toolRun(tool, v2, file, nextVersion(v2, pool, jobs), connected))
+    const row = rowOf(v2, poolWith(first, v2))
+    const input = toolRun(UPSCALE, v2, referenceImage(), nextVersion(row), new Set(['recraft']))
 
-    const upscale = run(UPSCALE, [])
-    expect(upscale).toMatchObject({
+    expect(newJob(input)).toMatchObject({
         parentId: 'v2',
         rootId: 'first',
         version: 3,
@@ -122,7 +128,6 @@ test('a tool run is the next version of its picture, after the runs still workin
         count: 1,
         estimatedCost: 0.004,
     })
-    expect(run(REMOVE_BACKGROUND, [upscale])).toMatchObject({ rootId: 'first', version: 4 })
 })
 
 test('an edit starts from the settings of its picture', () => {

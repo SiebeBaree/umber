@@ -97,10 +97,10 @@ test('the page behind the viewer gets no keys', async () => {
 
     // Only the one on show is deleted, once, and the viewer moves on.
     await press('Backspace', true)
-    expect(shown()).toBe('old')
-    await vi.waitFor(async () => {
-        expect((await listTrash()).map(({ id }) => id)).toEqual(['middle'])
+    await vi.waitFor(() => {
+        expect(shown()).toBe('old')
     })
+    expect((await listTrash()).map(({ id }) => id)).toEqual(['middle'])
     expect(await listCreations()).toHaveLength(2)
 
     // The same key is the page's own again once the viewer is gone.

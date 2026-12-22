@@ -11,7 +11,6 @@ export interface Place {
     /** The one on show. */
     readonly current: Creation
     readonly row: Row
-    readonly pool: Pool
     /** What the current one was made from, while that is still there. */
     readonly parent: Creation | undefined
     readonly go: (id: string) => void
@@ -19,7 +18,7 @@ export interface Place {
     readonly walk: (by: -1 | 1) => void
     /** To the version before or after this one. */
     readonly turn: (by: -1 | 1) => void
-    /** Deletes the one on show and moves on, or closes after the last. */
+    /** Deletes the one on show, which leads on to the next. */
     readonly remove: () => void
 }
 
@@ -44,38 +43,6 @@ function useCurrent(id: string, pool: Pool, first: Creation): Creation {
 }
 
 /**
- * Goes to what was waited for here: the first result of a run made from the
- * picture on show, and a picture deleted here that was put back. Nobody is
- * taken away from a prompt they are writing, so `busy` lets them pass.
- */
-function useArrivals(current: Creation, pool: Pool, busy: boolean, go: (id: string) => void) {
-    const { jobs } = useGeneration()
-    const deleted = useRef(new Set<string>())
-    const before = useRef({ jobs, pool })
-
-    useEffect(() => {
-        const last = before.current
-        before.current = { jobs, pool }
-
-        const wasRunning = (id: string) =>
-            last.jobs.some((job) => job.id === id && job.status === 'running')
-        const landed = jobs.flatMap((job) =>
-            job.status === 'done' && job.parentId === current.id && wasRunning(job.id)
-                ? job.outputs
-                : [],
-        )[0]
-        const returned = [...deleted.current].find((id) => pool.has(id) && !last.pool.has(id))
-        const arrived = landed?.id ?? returned
-
-        if (arrived !== undefined && !busy) {
-            go(arrived)
-        }
-    }, [busy, current.id, go, jobs, pool])
-
-    return deleted
-}
-
-/**
  * The one on show, and the last one that is on the page itself: a version made
  * here is not, and Left and Right go on from where it was made.
  */
@@ -97,16 +64,68 @@ function usePosition({ creation, siblings }: Opened) {
     return { anchor, go, id }
 }
 
+interface Following extends Pick<Place, 'current' | 'go' | 'row'> {
+    readonly anchor: string
+    readonly pool: Pool
+    readonly siblings: readonly Creation[]
+    readonly busy: boolean
+}
+
+/**
+ * Goes along with what happens to the pictures: on from the one on show once it
+ * is gone, to the first result of a run made from it, and back to one deleted
+ * here that was put back. Nobody is taken away from a prompt they are writing,
+ * so `busy` lets those last two pass.
+ */
+function useFollow({ anchor, busy, current, go, pool, row, siblings }: Following) {
+    const { close } = useViewer()
+    const { jobs } = useGeneration()
+    const deleted = useRef(new Set<string>())
+    const before = useRef({ jobs, pool })
+
+    useEffect(() => {
+        const last = before.current
+        before.current = { jobs, pool }
+
+        if (last.pool.has(current.id) && !pool.has(current.id)) {
+            const next = afterDeleting(anchor, siblings, row, pool)
+
+            if (next === undefined) {
+                close()
+            } else {
+                go(next.id)
+            }
+
+            return
+        }
+
+        const wasRunning = (id: string) =>
+            last.jobs.some((job) => job.id === id && job.status === 'running')
+        const landed = jobs.flatMap((job) =>
+            job.status === 'done' && job.parentId === current.id && wasRunning(job.id)
+                ? job.outputs
+                : [],
+        )[0]
+        const returned = [...deleted.current].find((id) => pool.has(id) && !last.pool.has(id))
+        const arrived = landed?.id ?? returned
+
+        if (arrived !== undefined && !busy) {
+            go(arrived)
+        }
+    }, [anchor, busy, close, current.id, go, jobs, pool, row, siblings])
+
+    return deleted
+}
+
 /** Where the viewer is, and every way to somewhere else. */
 export function usePlace(opened: Opened, busy: boolean): Place {
     const { siblings } = opened
-    const { close } = useViewer()
     const { remove: moveToTrash } = useGallery()
     const pool = usePool(siblings)
     const { anchor, go, id } = usePosition(opened)
     const current = useCurrent(id, pool, opened.creation)
-    const row = useMemo(() => rowOf(current, siblings, pool), [current, pool, siblings])
-    const deleted = useArrivals(current, pool, busy, go)
+    const row = useMemo(() => rowOf(current, pool), [current, pool])
+    const deleted = useFollow({ anchor, busy, current, go, pool, row, siblings })
 
     const walk = useCallback(
         (by: -1 | 1) => go((beside(siblings, anchor, by, pool) ?? current).id),
@@ -119,19 +138,11 @@ export function usePlace(opened: Opened, busy: boolean): Place {
     )
 
     const remove = useCallback(() => {
-        const next = afterDeleting(current, anchor, siblings, row, pool)
-
         deleted.current.add(current.id)
         moveToTrash([current.id])
-
-        if (next === undefined) {
-            close()
-        } else {
-            go(next.id)
-        }
-    }, [anchor, close, current, deleted, go, moveToTrash, pool, row, siblings])
+    }, [current.id, deleted, moveToTrash])
 
     const parent = current.parentId === undefined ? undefined : pool.get(current.parentId)
 
-    return { current, row, pool, parent, go, walk, turn, remove }
+    return { current, row, parent, go, walk, turn, remove }
 }

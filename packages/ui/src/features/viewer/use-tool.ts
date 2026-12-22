@@ -18,26 +18,23 @@ export interface Tool {
 }
 
 /** One of the things a maker does to a finished picture, ready to run on this one. */
-export function useTool(
-    tool: ImageModel,
-    { current, pool }: Pick<Place, 'current' | 'pool'>,
-): Tool {
+export function useTool(tool: ImageModel, { current, row }: Pick<Place, 'current' | 'row'>): Tool {
     const { connectedProviders } = useKeys()
-    const { jobs, start } = useGeneration()
+    const { start } = useGeneration()
     const { notify } = useNotifications()
     const { dialog, withKey } = useKeyGate(tool, 'Connect a key to make this')
 
     const run = useCallback(() => {
         const begin = async () => {
-            const version = nextVersion(current, pool, jobs)
+            const file = await fileOf(current)
 
-            void start(toolRun(tool, current, await fileOf(current), version, connectedProviders))
+            void start(toolRun(tool, current, file, nextVersion(row), connectedProviders))
         }
 
         withKey(() => {
             begin().catch(() => notify('Umber could not open this file', 'Try again.'))
         })
-    }, [connectedProviders, current, jobs, notify, pool, start, tool, withKey])
+    }, [connectedProviders, current, notify, row, start, tool, withKey])
 
     return { price: formatCost(estimateCost(tool, toolSettings(tool, current), 1)), run, dialog }
 }

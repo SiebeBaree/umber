@@ -8,7 +8,7 @@ import type { GenerationJob, RunningJob } from '../generate/job'
  * picture are its versions, and whatever it was compared with.
  */
 
-/** Everything that can be shown, by id. What was deleted is not in it. */
+/** Everything that can be shown, by id, the page's own first and in its order. What was deleted is not in it. */
 export type Pool = ReadonlyMap<string, Creation>
 
 /**
@@ -48,33 +48,23 @@ export interface Row {
 }
 
 /**
- * A comparison keeps the order it has on Create. Opened from anywhere else, the
- * first to land leads.
+ * The compared results come first, in the order of the page, and what was made
+ * from them follows. So 1 to 4 stay in place, and Right goes right.
  */
-function comparisonOf(id: string, siblings: readonly Creation[], pool: Pool) {
-    const results = [...pool.values()]
-        .filter(({ compareId }) => compareId === id)
-        .toSorted((a, b) => a.createdAt - b.createdAt)
-    const first = siblings.every(({ compareId }) => compareId === id) ? siblings : []
-
-    return [...new Set([...first, ...results].map((result) => result.id))].flatMap(
-        (each) => pool.get(each) ?? [],
-    )
-}
-
-/** The compared results come first and what was made from them follows, so 1 to 4 stay in place. */
-export function rowOf(current: Creation, siblings: readonly Creation[], pool: Pool): Row {
+export function rowOf(current: Creation, pool: Pool): Row {
     const all = [...pool.values()]
     const versions = all
         .filter((creation) => rootOf(creation) === rootOf(current))
         .toSorted(byVersion)
     const compareId =
         current.compareId ?? versions.find((version) => version.compareId !== undefined)?.compareId
-    const compared = compareId === undefined ? [] : comparisonOf(compareId, siblings, pool)
+    const compared =
+        compareId === undefined ? [] : all.filter((creation) => creation.compareId === compareId)
+    const own = versions.filter((version) => compared.includes(version))
 
     // Compared edits of one picture are versions of it, and already in order.
-    if (compared.every((result) => rootOf(result) === rootOf(current))) {
-        return { pictures: versions, versions, compared }
+    if (own.length === compared.length) {
+        return { pictures: versions, versions, compared: own }
     }
 
     const roots = new Set(compared.map((result) => rootOf(result)))
@@ -92,17 +82,9 @@ export function runningFor(current: Creation, jobs: readonly GenerationJob[]) {
     )
 }
 
-/** One past the newest version there is, counting the ones being made. */
-export function nextVersion(current: Creation, pool: Pool, jobs: readonly GenerationJob[]): number {
-    const made = [...pool.values()].filter((creation) => rootOf(creation) === rootOf(current))
-    const making = runningFor(current, jobs)
-
-    return (
-        Math.max(
-            ...[current, ...made].map(({ version = 1 }) => version),
-            ...making.map(({ count, version = 1 }) => version + count - 1),
-        ) + 1
-    )
+/** One past the newest version there is. Storing it settles the number when two runs land together. */
+export function nextVersion({ versions }: Row): number {
+    return (versions.at(-1)?.version ?? 1) + 1
 }
 
 /** The nearest one still there in a direction, or undefined at the end. */
@@ -119,25 +101,20 @@ export function beside(
 }
 
 /**
- * Where deleting leads: on to the next, or back when it was the last one. A
- * version that is not on the page itself gives way to the one it was opened
- * from, `anchor`. Undefined once nothing is left.
+ * Where to go from one that is gone: on to the next, or back when it was the last
+ * one. A version that was not on the page itself gives way to the one it was
+ * opened from, `anchor`. Undefined once nothing is left.
  */
 export function afterDeleting(
-    current: Creation,
     anchor: string,
     siblings: readonly Creation[],
-    row: Row,
+    { pictures }: Row,
     pool: Pool,
 ): Creation | undefined {
-    const others = new Map(pool)
-    others.delete(current.id)
-
     return (
-        others.get(anchor) ??
-        beside(siblings, anchor, 1, others) ??
-        beside(siblings, anchor, -1, others) ??
-        beside(row.pictures, current.id, 1, others) ??
-        beside(row.pictures, current.id, -1, others)
+        pool.get(anchor) ??
+        beside(siblings, anchor, 1, pool) ??
+        beside(siblings, anchor, -1, pool) ??
+        pictures.at(-1)
     )
 }
