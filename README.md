@@ -44,7 +44,7 @@ Umber downloads new versions in the background and asks before it restarts.
 
 ## Use it from Claude Code or Codex
 
-Turn on **MCP** in Settings and press **Connect** next to your agent. Start a new session and ask for a picture. An agent can spend $5 a day until you change that, and Umber asks you before a job over $1. [docs/MCP.md](docs/MCP.md) has the manual setup and every tool.
+Turn on **MCP** in Settings and press **Connect** next to your agent. Start a new session and ask for a picture. A new install lets agents spend $5 a day until you change that, and Umber asks you before a job over $1. [docs/MCP.md](docs/MCP.md) has the manual setup and every tool.
 
 ## Where things go
 
