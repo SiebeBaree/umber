@@ -82,7 +82,7 @@ export function totalCostLabel({
     estimated,
     unknown,
 }: Pick<Totals, 'cost' | 'count' | 'estimated' | 'unknown'>): string {
-    if (count > 0 && unknown === count) return '—'
+    if (count > 0 && unknown === count) return 'Unknown'
     const amount = costLabel({ cost: estimated > 0 ? undefined : cost, estimatedCost: cost })
     return `${amount ?? ''}${unknown > 0 ? '+' : ''}`
 }

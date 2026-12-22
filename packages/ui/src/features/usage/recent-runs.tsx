@@ -25,7 +25,7 @@ function chargeLabel(run: UsageRecord): string {
         return run.failure.charged === 'no' ? 'Not charged' : 'May have been charged'
     }
 
-    return costLabel(run) ?? '—'
+    return costLabel(run) ?? 'Unknown'
 }
 
 function RunRow({ run }: { readonly run: UsageRecord }) {

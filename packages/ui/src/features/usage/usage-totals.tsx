@@ -2,7 +2,7 @@ import { Tooltip } from '../../components/ui/tooltip'
 import { totalCostLabel, type UsageSummary } from './usage-summary'
 
 function duration(ms: number | null) {
-    return ms === null ? '—' : `${(ms / 1000).toFixed(1)}s`
+    return ms === null ? 'Unknown' : `${(ms / 1000).toFixed(1)}s`
 }
 export function UsageTotals({ summary }: { readonly summary: UsageSummary }) {
     return (

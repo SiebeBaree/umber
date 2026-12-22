@@ -281,7 +281,7 @@ export async function verifyXaiKey(apiKey: string): Promise<KeyVerification> {
         return {
             ok: true,
             warning:
-                'The key works, but its team is blocked — usually credits that ran out or sit on a different team. Check billing in the xAI console.',
+                'The key works, but its team is blocked. Usually the credits ran out or sit on a different team. Check billing in the xAI console.',
         }
     }
 
