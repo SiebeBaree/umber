@@ -1,9 +1,9 @@
-import type { AspectRatio } from '../create/catalog'
+import type { AspectRatio } from '../../create/catalog'
 
 /**
- * The profiles Templates makes photos for, and what a believable set looks
- * like on each. The scene picker reads these; nothing else needs to know a
- * platform exists.
+ * The profiles this template makes photos for, and what a believable set looks
+ * like on each. The scene picker and the prompt read these; nothing else needs
+ * to know a platform exists.
  */
 
 export const PLATFORMS = ['linkedin', 'instagram', 'tinder'] as const
@@ -25,6 +25,8 @@ export interface PlatformRecipe {
     readonly opening: readonly Slot[]
     /** Most photos of one slot a set may hold, where a platform cares. */
     readonly limits: Partial<Readonly<Record<Slot, number>>>
+    /** How much of a set may look somewhere else than into the camera. */
+    readonly awayShare: number
 }
 
 export const RECIPES: Readonly<Record<Platform, PlatformRecipe>> = {
@@ -36,6 +38,7 @@ export const RECIPES: Readonly<Record<Platform, PlatformRecipe>> = {
         defaultCount: 4,
         opening: ['face'],
         limits: {},
+        awayShare: 0.25,
     },
     instagram: {
         id: 'instagram',
@@ -45,6 +48,7 @@ export const RECIPES: Readonly<Record<Platform, PlatformRecipe>> = {
         opening: ['everyday', 'travel', 'hobby'],
         // The place carries an Instagram photo, not the face.
         limits: { face: 2 },
+        awayShare: 0.6,
     },
     tinder: {
         id: 'tinder',
@@ -54,6 +58,7 @@ export const RECIPES: Readonly<Record<Platform, PlatformRecipe>> = {
         opening: ['face', 'full-body', 'hobby', 'social', 'hobby', 'travel'],
         // Friends in these are strangers the model made up; two is plenty.
         limits: { social: 2 },
+        awayShare: 0.5,
     },
 }
 

@@ -1,0 +1,67 @@
+import { useCallback, useMemo } from 'react'
+
+import { fitPhoto } from '../fit-photo'
+import { PICTURE_MODEL } from '../template-model'
+import type { Shot } from '../template-set'
+import { useBriefSet, type BriefTemplate } from '../use-brief-set'
+import type { ShotRequest } from '../use-render-queue'
+import { followUpsOf, heroOf, websiteSet, withFollowUps, type WebsiteSet } from './website-set'
+import { directionPrompt, followUpPrompt } from './website-shots'
+
+/** The chosen direction as a reference: smaller, so four requests with it go out quickly. */
+async function heroReference(hero: Blob): Promise<File> {
+    const original = new File([hero], 'main-picture', { type: hero.type })
+    const small = await fitPhoto(original).catch(() => original)
+
+    return new File([small], 'main-picture', { type: small.type })
+}
+
+async function websiteRequest(shot: Shot, set: WebsiteSet): Promise<ShotRequest> {
+    const { photos, text } = set.brief
+    const hero = heroOf(set, shot)?.photo?.file
+
+    return hero === undefined
+        ? {
+              prompt: directionPrompt(text, shot.scene, photos.length),
+              references: photos.map((photo) => photo.file),
+          }
+        : { prompt: followUpPrompt(text, shot.scene), references: [await heroReference(hero)] }
+}
+
+const WEBSITE: BriefTemplate<WebsiteSet> = {
+    maxPhotos: 3,
+    model: PICTURE_MODEL,
+    plan: websiteSet,
+    request: websiteRequest,
+}
+
+/** The website set: three directions, one choice and everything that follows from it. */
+export function useWebsiteSet() {
+    const template = useBriefSet(WEBSITE)
+    const { change, make, set } = template
+
+    const pick = useCallback(
+        (id: string) => {
+            change((current) => ({ ...current, picked: id }))
+        },
+        [change],
+    )
+
+    /** Makes the rest of the pictures for the chosen direction. */
+    const follow = useCallback(() => {
+        const picked = set?.picked
+
+        if (set == null || picked == null) {
+            return
+        }
+
+        const next = withFollowUps(set, picked)
+
+        change(() => next)
+        make(followUpsOf(next).map((shot) => shot.id))
+    }, [change, make, set])
+
+    return useMemo(() => ({ ...template, pick, follow }), [follow, pick, template])
+}
+
+export type WebsiteApi = ReturnType<typeof useWebsiteSet>

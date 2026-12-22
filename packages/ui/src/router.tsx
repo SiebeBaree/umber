@@ -1,3 +1,4 @@
+/* eslint-disable import/max-dependencies -- The route table names every page there is. */
 import {
     createHashHistory,
     createRootRouteWithContext,
@@ -12,7 +13,10 @@ import { CreatePage } from './features/create/create-page'
 import { GalleryPage } from './features/gallery/gallery-page'
 import { LaunchKitPage } from './features/launch-kit/launch-kit-page'
 import { SettingsPage } from './features/settings/settings-page'
-import { TemplatesPage } from './features/templates/templates-page'
+import { ProductPage } from './features/templates/product/product-page'
+import { ProfilePage } from './features/templates/profile/profile-page'
+import { TemplatesHome } from './features/templates/templates-home'
+import { WebsitePage } from './features/templates/website/website-page'
 import { UsagePage } from './features/usage/usage-page'
 
 /**
@@ -66,7 +70,25 @@ const settingsRoute = createRoute({
 const templatesRoute = createRoute({
     getParentRoute: () => rootRoute,
     path: '/templates',
-    component: TemplatesPage,
+    component: TemplatesHome,
+})
+
+const profileTemplateRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/templates/profile',
+    component: ProfilePage,
+})
+
+const websiteTemplateRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/templates/website',
+    component: WebsitePage,
+})
+
+const productTemplateRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/templates/product',
+    component: ProductPage,
 })
 
 const launchKitRoute = createRoute({
@@ -84,7 +106,10 @@ const routeTree = rootRoute.addChildren([
     createRouteDefinition,
     galleryRoute,
     templatesRoute,
+    profileTemplateRoute,
     launchKitRoute,
+    websiteTemplateRoute,
+    productTemplateRoute,
     settingsRoute,
     usageRoute,
 ])

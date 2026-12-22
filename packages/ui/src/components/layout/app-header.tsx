@@ -38,6 +38,11 @@ const NAV_LINK_CLASSES = cn(
     'data-[status=active]:text-ink',
 )
 
+/** Whether a page belongs to a nav item: Create is only itself, the rest own what is under them. */
+function owns(to: NavItem['to'], pathname: string): boolean {
+    return pathname === to || (to !== '/' && pathname.startsWith(`${to}/`))
+}
+
 /** The page switcher, with the pill sliding between them. */
 function PrimaryNav() {
     const pathname = useRouterState({ select: (state) => state.location.pathname })
@@ -46,7 +51,9 @@ function PrimaryNav() {
         <nav aria-label="Primary" className="no-drag glass flex h-11 items-center rounded-full p-1">
             {NAV_ITEMS.map((item) => (
                 <Link className={NAV_LINK_CLASSES} key={item.to} to={item.to}>
-                    {pathname === item.to ? <SlidingIndicator layoutId={NAV_INDICATOR_ID} /> : null}
+                    {owns(item.to, pathname) ? (
+                        <SlidingIndicator layoutId={NAV_INDICATOR_ID} />
+                    ) : null}
                     <item.icon aria-hidden className="size-4" />
                     {item.label}
                 </Link>

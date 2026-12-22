@@ -1,12 +1,12 @@
 import { ImagePlus } from 'lucide-react'
 
-import { Button } from '../../components/ui/button'
-import { Tooltip } from '../../components/ui/tooltip'
-import { useTemplates } from './templates-context'
+import { Button } from '../../../components/ui/button'
+import { Tooltip } from '../../../components/ui/tooltip'
+import { useTemplates } from '../templates-context'
 
 /** The bar's way into the user's photos: a few faces, or the ask for them. */
 export function YouButton({ onOpen }: { readonly onOpen: () => void }) {
-    const { you } = useTemplates()
+    const { you } = useTemplates().profile
 
     if (you.ready && you.photos.length === 0) {
         return (
