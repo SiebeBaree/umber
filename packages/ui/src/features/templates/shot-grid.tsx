@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, type Ref } from 'react'
 
 import { cn } from '../../lib/cn'
 import { ratioParts, type ImageModel } from '../create/catalog'
@@ -11,8 +11,13 @@ interface ShotGridProps {
     readonly model: ImageModel
 }
 
-/** A set whose pictures all have one shape. */
-export function ShotGrid({ actions, model, shots }: ShotGridProps) {
+/** A set whose pictures all have one shape. The `ref` is for moving the keyboard to it. */
+export function ShotGrid({
+    actions,
+    model,
+    ref,
+    shots,
+}: ShotGridProps & { readonly ref?: Ref<HTMLUListElement> }) {
     // Portrait sets fit four across on a wide window; square cards need the
     // width of three to hold their prompt without scrolling.
     const portrait = shots.some((shot) => shot.card.ratio !== '1:1')
@@ -20,9 +25,11 @@ export function ShotGrid({ actions, model, shots }: ShotGridProps) {
     return (
         <ul
             className={cn(
-                'grid grid-cols-2 gap-x-4 gap-y-3 md:grid-cols-3',
+                'grid grid-cols-2 gap-x-4 gap-y-3 outline-none md:grid-cols-3',
                 portrait && 'lg:grid-cols-4',
             )}
+            ref={ref}
+            tabIndex={-1}
         >
             {shots.map((shot) => (
                 <li key={shot.id}>

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useMemo, type FormEvent, type MouseEvent, type ReactNode } from 'react'
 
 import { Button } from '../../components/ui/button'
 import { Tooltip } from '../../components/ui/tooltip'
@@ -49,6 +49,13 @@ export interface TemplateBarProps {
     readonly children: ReactNode
 }
 
+/** The second click of a double click would press the next step, and that one may cost money. */
+function onlyOnce(event: MouseEvent) {
+    if (event.detail > 1) {
+        event.preventDefault()
+    }
+}
+
 /** The glass bar of every template: what goes in, then the price and the one button. */
 export function TemplateBar({ children, model, step }: TemplateBarProps) {
     const { ready } = useKeys()
@@ -83,6 +90,7 @@ export function TemplateBar({ children, model, step }: TemplateBarProps) {
                         )}
                         <Button
                             disabled={step.disabled === true || (step.paid === true && !ready)}
+                            onClick={onlyOnce}
                             type="submit"
                         >
                             {step.label}
