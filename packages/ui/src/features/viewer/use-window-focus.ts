@@ -1,4 +1,4 @@
-import { useCallback, type MouseEvent } from 'react'
+import { useCallback, useEffect, type MouseEvent, type RefObject } from 'react'
 
 import { useReturnFocus } from '../../components/ui/dialog'
 
@@ -19,10 +19,21 @@ function keepFocus(event: MouseEvent) {
 }
 
 /**
- * Who has the keyboard: the viewer while it is open, and what it was opened from
- * once it closes. Spread the result on the dialog's content.
+ * Who has the keyboard: the viewer as it opens and after its composer, and what
+ * it was opened from once it closes. Spread the result on the dialog's content.
  */
-export function useWindowFocus(openedId: string, currentId: string) {
+export function useWindowFocus(
+    windowRef: RefObject<HTMLElement | null>,
+    openedId: string,
+    currentId: string,
+    editing: boolean,
+) {
+    useEffect(() => {
+        if (!editing && document.activeElement === document.body) {
+            windowRef.current?.focus()
+        }
+    }, [editing, windowRef])
+
     const giveBack = useCallback(
         (event: Event) => {
             // The wall may have been laid out anew since, with another tile for the same

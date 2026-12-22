@@ -40,13 +40,14 @@ function useNavigationShortcuts() {
 }
 
 /**
- * Marks the document while the window is in the background, which is what the
- * stylesheet's paused decorative animations key off. One attribute rather than
- * a prop threaded to every animated element: the drift, the sheens and the
- * breathing marks are CSS, and none of them are worth re-rendering to stop.
+ * Marks the document while nobody sees the canvas, because the window is in the
+ * background or the viewer lies over it. The stylesheet's paused decorative
+ * animations key off that. One attribute rather than a prop threaded to every
+ * animated element: the drift, the sheens and the breathing marks are CSS, and
+ * none of them are worth re-rendering to stop.
  */
-function useRestWhenUnwatched() {
-    const watched = useAppActive()
+function useRestWhenUnwatched(covered: boolean) {
+    const watched = useAppActive() && !covered
 
     useEffect(() => {
         document.documentElement.toggleAttribute('data-resting', !watched)
@@ -67,8 +68,8 @@ export function AppShell() {
     useNavigationShortcuts()
     // Every route renders inside this, so nowhere in the app is left without it.
     useDropGuard()
-    useRestWhenUnwatched()
     const { isOpen } = useViewer()
+    useRestWhenUnwatched(isOpen)
 
     return (
         <TooltipProvider>

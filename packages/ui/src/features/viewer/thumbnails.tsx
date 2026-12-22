@@ -48,7 +48,7 @@ function Thumbnail({
                 aria-current={current}
                 aria-label={label}
                 className={cn(
-                    'size-11 shrink-0 cursor-pointer overflow-hidden rounded-lg outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+                    'size-11 shrink-0 scroll-mx-1 cursor-pointer overflow-hidden rounded-lg outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
                     current && 'ring-2 ring-accent',
                 )}
                 onClick={go}
