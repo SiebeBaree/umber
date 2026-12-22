@@ -26,7 +26,7 @@ export interface AssetFilePicker {
 
 export function useAssetFilePicker(
     capabilities: AssetCapabilities,
-    onAdd: (files: FileList, slot: AssetSlot) => void,
+    onAdd: (files: readonly File[], slot: AssetSlot) => void,
 ): AssetFilePicker {
     const inputRef = useRef<HTMLInputElement>(null)
     const slotRef = useRef<AssetSlot>('reference')
@@ -46,12 +46,15 @@ export function useAssetFilePicker(
 
     const handleChange = useCallback(
         (event: ChangeEvent<HTMLInputElement>) => {
-            if (event.target.files !== null && event.target.files.length > 0) {
-                onAdd(event.target.files, slotRef.current)
-            }
+            const files = [...(event.target.files ?? [])]
 
-            // Lets the same file be picked again after it has been removed.
+            // Lets the same file be picked again after it has been removed. It
+            // also empties the input's own list, so `onAdd` gets a copy.
             event.target.value = ''
+
+            if (files.length > 0) {
+                onAdd(files, slotRef.current)
+            }
         },
         [onAdd],
     )

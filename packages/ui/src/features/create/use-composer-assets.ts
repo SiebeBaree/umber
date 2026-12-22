@@ -18,7 +18,7 @@ export interface ComposerAssets {
     readonly capabilities: AssetRoom
     /** One short line about what the last change did to the set, if anything. */
     readonly notice: string | null
-    readonly add: (files: FileList, slot: AssetSlot) => void
+    readonly add: (files: readonly File[], slot: AssetSlot) => void
     /** Replaces the whole set, for a draft that brings its own pictures. */
     readonly load: (files: readonly File[]) => void
     readonly remove: (id: string) => void
@@ -131,8 +131,7 @@ export function useComposerAssets(
     useModelRefit(model, capabilities, list, setNotice)
 
     const add = useCallback(
-        (files: FileList, slot: AssetSlot) => {
-            const picked = [...files]
+        (picked: readonly File[], slot: AssetSlot) => {
             const accepted = picked.filter((file) => capabilities.types.includes(file.type))
             const notices: string[] = []
 

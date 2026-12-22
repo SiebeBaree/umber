@@ -30,7 +30,7 @@ interface AssetDropzone {
     readonly slot: AssetSlot | null
 }
 
-type AddFiles = (files: FileList, slot: AssetSlot) => void
+type AddFiles = (files: readonly File[], slot: AssetSlot) => void
 
 /** Whether a drag is one for this composer: it carries files, and nothing covers the panel. */
 type IsMine = (event: DragEvent) => boolean
@@ -52,7 +52,7 @@ function usePasteIntake(
                 // Some sources put a text rendition beside the file — an
                 // `<img>` fragment, a filename. The file is what was meant.
                 event.preventDefault()
-                onAdd(files, slot)
+                onAdd([...files], slot)
             }
         }
 
@@ -135,7 +135,7 @@ function dragHandlers(
             const files = event.dataTransfer?.files
 
             if (files !== undefined && files.length > 0) {
-                onAdd(files, slot)
+                onAdd([...files], slot)
             }
         },
     }
