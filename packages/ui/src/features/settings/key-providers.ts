@@ -118,7 +118,7 @@ export const KEY_PROVIDERS: readonly KeyProvider[] = [
             },
             {
                 title: 'Turn on billing',
-                detail: 'Google makes no images or video for free, so a key without billing does nothing here.',
+                detail: 'Without it Google makes no images or video.',
             },
         ],
         fields: [apiKeyField('AQ.… or AIza…')],
