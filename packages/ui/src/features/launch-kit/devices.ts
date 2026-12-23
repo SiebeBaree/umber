@@ -38,8 +38,14 @@ const KNOWN_SIZES: Readonly<Record<Exclude<Device, 'desktop'>, readonly ScreenSi
         [1284, 2778],
         // Android
         [1080, 2400],
+        [1080, 2408],
+        [1080, 2412],
         [1080, 2424],
+        [1280, 2856],
+        [1344, 2992],
+        [1440, 3088],
         [1440, 3120],
+        [1440, 3200],
     ],
     // Outside and inside. An iPad has nearly the same shape.
     duo: [

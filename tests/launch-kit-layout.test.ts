@@ -167,6 +167,22 @@ test('a screenshot gets the frame of what it was taken on', () => {
     ])
 })
 
+test('a device leaves the headline of the next board free, also from a board without one', () => {
+    const bare = { width: 1320, height: 2868, headline: '' }
+    const boards = [bare, { ...bare, headline: 'Plan the whole month in one view' }]
+
+    for (const size of SIZES.filter(({ height, width }) => height > width)) {
+        const { devices, headline } = layoutBoard('bold', { boards, index: 1, size, measure })
+        if (headline === null) throw new Error('The headline is gone')
+
+        for (const { angle, height, width, y } of devices) {
+            // The highest corner of a leaning device.
+            const reach = (height * Math.cos(angle) + width * Math.sin(angle)) / 2
+            expect(y + height / 2 - reach).toBeGreaterThanOrEqual(headline.y + headline.height)
+        }
+    }
+})
+
 test('a wide picture is a window, unless a phone or tablet is known to make one that size', () => {
     const wide = [
         [1440, 1000],
@@ -174,9 +190,10 @@ test('a wide picture is a window, unless a phone or tablet is known to make one 
         [1800, 850],
         [3440, 1440],
         [1920, 1080],
-        // iPhone SE, Pixel, iPad mini, iPad.
+        // iPhone SE, two Pixels, iPad mini, iPad.
         [1334, 750],
         [2400, 1080],
+        [2992, 1344],
         [2266, 1488],
         [2160, 1620],
     ] as const
@@ -187,6 +204,7 @@ test('a wide picture is a window, unless a phone or tablet is known to make one 
         'desktop',
         'desktop',
         'desktop',
+        'phone',
         'phone',
         'phone',
         'tablet',

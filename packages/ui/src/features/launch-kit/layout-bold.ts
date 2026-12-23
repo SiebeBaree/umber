@@ -61,11 +61,21 @@ function zoneOf(size: Size) {
     return { y: size.height * 0.05, height: rowsOf(size) * type * STYLE.leading, size: type }
 }
 
-/** The device of a stacked board. It hangs over the right edge. */
-function hanging(board: number, shot: BoardContent, size: Size): PlacedDevice {
+/** A board of another shape does not run on into the next one. */
+function runsOn(shot: BoardContent, next: BoardContent | undefined): next is BoardContent {
+    return next !== undefined && isLandscape(next) === isLandscape(shot)
+}
+
+/**
+ * The device of a stacked board. It hangs over the right edge, so it stays below
+ * the headline of the next board as well as its own.
+ */
+function hanging({ boards, size }: LayoutInput, board: number, shot: BoardContent): PlacedDevice {
     const { height, width } = size
     const zone = zoneOf(size)
-    const top = shot.headline === '' ? height * 0.08 : zone.y + zone.height + height * 0.015
+    const next = boards[board + 1]
+    const isBare = shot.headline === '' && !(runsOn(shot, next) && next.headline !== '')
+    const top = isBare ? height * 0.08 : zone.y + zone.height + height * 0.015
     const ratio = outerRatio(shot)
     const outer = Math.min(width * 0.8, ((height - top) * 1.6) / ratio)
     const reach = (outer * (Math.cos(LEAN) + ratio * Math.sin(LEAN))) / 2
@@ -75,15 +85,16 @@ function hanging(board: number, shot: BoardContent, size: Size): PlacedDevice {
     return leaning(board, shot, { centre, top, width: outer }, height)
 }
 
-/** The rest of the device before this one. A board of another shape does not run on into this one. */
-function carriedOver({ boards, index, size }: LayoutInput, shot: BoardContent) {
+/** The rest of the device before this one. */
+function carriedOver(input: LayoutInput, shot: BoardContent): readonly PlacedDevice[] {
+    const { boards, index, size } = input
     const before = boards[index - 1]
 
-    if (before === undefined || isLandscape(before) !== isLandscape(shot)) {
+    if (before === undefined || !runsOn(before, shot)) {
         return []
     }
 
-    const device = hanging(index - 1, before, size)
+    const device = hanging(input, index - 1, before)
 
     return [{ ...device, x: device.x - size.width }]
 }
@@ -98,7 +109,7 @@ function stacked(input: LayoutInput, shot: BoardContent): BoardLayout {
             { ...zoneOf(size), x: size.width * 0.075, width: size.width * 0.86, anchor: 'top' },
             measure,
         ),
-        devices: [...carriedOver(input, shot), hanging(index, shot, size)],
+        devices: [...carriedOver(input, shot), hanging(input, index, shot)],
     }
 }
 
