@@ -1,6 +1,6 @@
 import { useCallback, type Dispatch, type SetStateAction } from 'react'
 
-import { useNotifications } from '../notifications/notifications-context'
+import { PASSING_MS, useNotifications } from '../notifications/notifications-context'
 import { added, MAX_BOARDS, type Board, type Kit } from './kit'
 import { readPicture } from './read-picture'
 
@@ -30,13 +30,16 @@ export function usePictures(kit: Kit, setKit: Dispatch<SetStateAction<Kit>>) {
             setKit((current) => added(current, boards))
 
             if (boards.length < taken.length) {
-                notify('That file did not open', 'Use PNG, JPEG or WebP screenshots.')
+                notify('That file did not open', 'Use PNG, JPEG or WebP screenshots.', {
+                    lifetime: PASSING_MS,
+                })
             }
 
             if (files.length > room) {
                 notify(
                     `Up to ${MAX_BOARDS} screenshots fit`,
                     `Umber left out ${files.length - room}.`,
+                    { lifetime: PASSING_MS },
                 )
             }
         },

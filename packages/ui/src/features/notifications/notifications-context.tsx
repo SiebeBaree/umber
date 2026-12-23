@@ -5,9 +5,12 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
  *
  * A notice about something that went wrong stays until it is dismissed: a
  * message about a failed run that vanishes while they were looking elsewhere is
- * worse than no message at all. Only a notice that confirms something the user
- * just did says how long it stays.
+ * worse than no message at all. Only a notice about what the user did a moment
+ * ago, like a deletion or a picture that did not fit, says how long it stays.
  */
+
+/** How long a notice stays that is only about what the user just did, in milliseconds. */
+export const PASSING_MS = 8000
 
 /** The one thing a notice can offer to do about its news. Pressing it closes the notice. */
 export interface NotificationAction {

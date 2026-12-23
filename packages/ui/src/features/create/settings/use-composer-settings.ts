@@ -4,7 +4,7 @@ import { usePersistedState } from '../../../lib/persisted-state'
 import { useKeys } from '../../keys/keys-context'
 import { bestOffer, type GenerationMode, type Model, type Offer } from '../catalog'
 import { takesPicture, type ComposerSource } from '../source'
-import { nearestRatio } from './nearest-shape'
+import { nearestListed, nearestRatio } from './nearest-shape'
 import { defaultModeSettings, modelFor, reconcileToModel } from './reconcile'
 import {
     composerSettingsSchema,
@@ -131,6 +131,21 @@ function settled(settings: ModeSettings, model: Model, source: ComposerSource | 
 }
 
 /**
+ * Create's choices after a change. A picture that is made again can bring a
+ * shape its model does not list, and starts on the nearest one it does. A
+ * switch to another model goes to that model's own first shape instead.
+ */
+function changed(settings: ModeSettings, patch: Partial<ModeSettings>, model: Model) {
+    const asked = patch.aspectRatio
+    const shape =
+        asked === undefined || asked === 'first-image'
+            ? {}
+            : { aspectRatio: nearestListed(asked, model) }
+
+    return reconcileToModel({ ...settings, ...patch, ...shape }, model)
+}
+
+/**
  * The composer's choices for one mode.
  *
  * Everything is reconciled against the selected model on the way out, so a
@@ -155,9 +170,13 @@ export function useComposerSettings(
 
     const update = useCallback(
         (patch: Partial<ModeSettings>) => {
-            const next = { ...settings, ...patch }
-            const wanted = modelFor(mode, next.modelId, connectedProviders, fits)
-            const kept = reconcileToModel(next, bestOffer(wanted, connectedProviders).model)
+            const wanted = modelFor(
+                mode,
+                patch.modelId ?? settings.modelId,
+                connectedProviders,
+                fits,
+            )
+            const kept = changed(settings, patch, bestOffer(wanted, connectedProviders).model)
             // The shape of a source is not forgotten on the way through a model without it.
             const shape = patch.aspectRatio ?? chosen[mode].aspectRatio
 

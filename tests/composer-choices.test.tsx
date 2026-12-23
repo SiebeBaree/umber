@@ -7,7 +7,7 @@ import { useComposer, type Composer } from '../packages/ui/src/features/create/u
 import type { Creation } from '../packages/ui/src/features/gallery/records'
 import { KeysProvider } from '../packages/ui/src/features/keys/keys-context'
 import type { KeyVault } from '../packages/ui/src/features/keys/vault'
-import { editSettingsOf } from '../packages/ui/src/features/viewer/source-of'
+import { editSettingsOf, settingsOf } from '../packages/ui/src/features/viewer/source-of'
 import { referenceImage } from './model-request'
 
 /** What the composers on Create and in the viewer choose and remember, through the hook both use. */
@@ -148,10 +148,31 @@ test("an edit starts on the picture's shape, or on the nearest its model makes",
     // A clip is 16:9 or 9:16 on this one.
     act(() => odd.now().setMode('video'))
     expect(shape(odd)).toBe('9:16')
+    use(odd, 'grok-imagine-video-1-5')
+    expect(shape(odd)).toBe('3:4')
 
     // Whoever asks for the picture's own shape keeps it, and hears why when it cannot be sent.
     act(() => gone.now().choices.update({ aspectRatio: 'first-image' }))
     expect(shape(gone)).toBe('first-image')
+})
+
+test('a picture that is made again starts on the nearest shape its model lists', async () => {
+    const create = composer()
+    await show(vaultWith(['google', 'openai']), <create.Probe />)
+    const reuse = (rest: Partial<Creation>) =>
+        act(() => create.now().choices.update(settingsOf({ ...PICTURE, ...rest })))
+
+    reuse({ ratio: '21:9' })
+    expect(shape(create)).toBe('21:9')
+    reuse({ ratio: '880:1184' })
+    expect(shape(create)).toBe('3:4')
+
+    // GPT Image could make the exact shape, but there is no picture here to take it from.
+    reuse({ modelId: 'gpt-image-2.6-flare', ratio: '1184:880' })
+    expect(shape(create)).toBe('4:3')
+
+    act(() => create.now().choices.update({ aspectRatio: 'first-image' }))
+    expect(shape(create)).toBe('first-image')
 })
 
 test('taking the selected model out of a comparison never selects one nobody chose', async () => {

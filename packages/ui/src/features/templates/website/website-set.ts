@@ -35,13 +35,13 @@ export function heroOf(set: WebsiteSet, shot: Shot): Shot | undefined {
     return set.shots.find((candidate) => candidate.id === set.follows[shot.id])
 }
 
-/** Adds the rest of the pictures for a direction. */
+/** Adds the rest of the pictures for a direction, in place of the rest that was made for it before. */
 export function withFollowUps(set: WebsiteSet, direction: string): WebsiteSet {
     const added = FOLLOW_UPS.map((card) => freshShot(card))
 
     return {
         ...set,
-        shots: [...set.shots, ...added],
+        shots: [...set.shots.filter((shot) => set.follows[shot.id] !== direction), ...added],
         follows: {
             ...set.follows,
             ...Object.fromEntries(added.map((shot) => [shot.id, direction])),

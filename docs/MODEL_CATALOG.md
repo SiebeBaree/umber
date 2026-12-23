@@ -11,6 +11,7 @@ The maker's key wins, then OpenRouter, then Runway. Runway lists only what OpenR
 - Meta, Microsoft, PixVerse and HeyGen have no key in Umber. Their models need a row in one of the tables.
 - FLUX 3.1 Image and FLUX 3.1 Video share one OpenRouter id with their Fast versions. Quality `high` is the full model and `low` is Fast.
 - Runway sells Kling 3.0 under one id per size, and the integration picks it. Kling 3.0 runs without sound, as on Kling's own key: $0.09, $0.12 and $0.43 a second at 720p, 1080p and 4K. Omni always has sound: $0.13, $0.17 and $0.43.
+- Runway reads JPEG, PNG and WebP for every model it sells. Kling itself reads no WebP, so on a Kling key Umber sends a JPEG copy.
 - Runway bills whole credits of $0.01 and rounds up, so a run can cost a cent more than the estimate.
 
 ## Models that end

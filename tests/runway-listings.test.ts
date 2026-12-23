@@ -2,6 +2,7 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 
 import {
+    assetCapabilitiesOf,
     IMAGE_MODELS,
     offersOf,
     VIDEO_MODELS,
@@ -161,10 +162,22 @@ test.each([
     await expect(runGeneration(video({ listingId: 'kling3.0_pro' }))).rejects.toThrow(sentence)
 })
 
+const MODELS: readonly Model[] = [...IMAGE_MODELS, ...VIDEO_MODELS]
+
+/** A WebP that is drawn again as something else can outgrow what Runway takes. */
+test('a WebP goes to Runway as it is, also for a maker who does not read one', () => {
+    for (const { model, via } of MODELS.flatMap((each) => offersOf(each))) {
+        const { frames, maxReferences, types } = assetCapabilitiesOf(model)
+
+        if (via === 'runway' && (frames || maxReferences > 0)) {
+            expect(types, model.name).toContain('image/webp')
+        }
+    }
+})
+
 /** Whatever the catalog lists under Runway has to be something this integration can send. */
 test('every Runway listing can be sent at every size it is offered in', async () => {
-    const models: readonly Model[] = [...IMAGE_MODELS, ...VIDEO_MODELS]
-    const offers = models.flatMap((model) => offersOf(model)).filter(({ via }) => via === 'runway')
+    const offers = MODELS.flatMap((model) => offersOf(model)).filter(({ via }) => via === 'runway')
 
     const runs = offers.flatMap(({ listingId, model }) =>
         listingId === undefined

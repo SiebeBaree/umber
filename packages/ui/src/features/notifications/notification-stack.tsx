@@ -130,8 +130,9 @@ function CardContent({
     return (
         <div
             className={cn(
-                'glass-raised group pointer-events-auto relative flex items-center gap-3 rounded-2xl py-3 pl-3.5',
-                closes ? 'pr-9' : 'pr-2',
+                'glass-raised group pointer-events-auto relative flex items-center gap-3 rounded-2xl px-3.5 py-3',
+                closes && 'pr-9',
+                !closes && action !== undefined && 'pr-2',
             )}
         >
             <div className="flex-1">

@@ -21,7 +21,8 @@ function useShown<Set extends ShotSet>(held: Set | null): Set | null {
  *
  * `set` leaves out what was deleted from the gallery. The ref still has it, so
  * a picture that is put back returns to its place, and the rest of a website
- * can still be made again from a main picture that was deleted.
+ * can still be made again from a main picture that was deleted. That is why a
+ * change builds on what `change` hands over and never on `set`.
  */
 export function useSetState<Set extends ShotSet>() {
     const [held, setHeld] = useState<Set | null>(null)
@@ -39,15 +40,14 @@ export function useSetState<Set extends ShotSet>() {
 
         setRef.current = next
         setHeld(next)
+
+        return next
     }, [])
 
-    /** Changes the current set, if there is one. Returning null ends the set. */
+    /** Changes the current set, if there is one, and returns what it became. Null ends the set. */
     const change = useCallback(
-        (update: (current: Set) => Set | null) => {
-            if (setRef.current !== null) {
-                commit(update(setRef.current))
-            }
-        },
+        (update: (current: Set) => Set | null) =>
+            setRef.current === null ? null : commit(update(setRef.current)),
         [commit],
     )
 

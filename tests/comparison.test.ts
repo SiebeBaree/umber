@@ -149,15 +149,22 @@ test('a clip on a model without frames takes the picture as its first reference'
     expect(run?.references).toEqual([SOURCE.file])
 })
 
-test('a picture goes out in a format each model reads', async () => {
+test.each([
+    ['a JPEG', 255, 'image/jpeg'],
+    ['a PNG when some of it is see-through', 254, 'image/png'],
+])('a model that cannot read a picture gets %s', async (_what, alpha, format) => {
     vi.stubGlobal('createImageBitmap', () =>
-        Promise.resolve({ width: 4, height: 3, close: () => null }),
+        Promise.resolve({ width: 2, height: 1, close: () => null }),
     )
     vi.stubGlobal(
         'OffscreenCanvas',
         class {
-            getContext = () => ({ drawImage: () => null })
-            convertToBlob = () => Promise.resolve(new Blob(['png'], { type: 'image/png' }))
+            getContext = () => ({
+                drawImage: () => null,
+                getImageData: () => ({ data: Uint8ClampedArray.of(0, 0, 0, 255, 0, 0, 0, alpha) }),
+            })
+            convertToBlob = ({ type }: ImageEncodeOptions) =>
+                Promise.resolve(new Blob(['drawn'], { type: type ?? '' }))
         },
     )
 
@@ -173,6 +180,6 @@ test('a picture goes out in a format each model reads', async () => {
     // MAI-Image-2.7 reads JPEG and PNG only.
     expect(types).toEqual([
         ['image/webp', 'image/webp'],
-        ['image/png', 'image/png'],
+        [format, format],
     ])
 })

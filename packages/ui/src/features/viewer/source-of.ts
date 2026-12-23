@@ -12,7 +12,10 @@ export async function fileOf({ id, url }: Creation): Promise<File> {
     return new File([blob], id, { type: blob.type })
 }
 
-/** The frame a clip stands at, as a picture. The clip stops there. */
+/**
+ * The frame a clip stands at, as a picture. The clip stops there. A JPEG,
+ * because a PNG of a 4K frame is more than some sellers take.
+ */
 export async function frameOf(clip: HTMLVideoElement): Promise<File> {
     clip.pause()
 
@@ -28,13 +31,17 @@ export async function frameOf(clip: HTMLVideoElement): Promise<File> {
     canvas.getContext('2d')?.drawImage(clip, 0, 0)
 
     return await new Promise((resolve, reject) => {
-        canvas.toBlob((frame) => {
-            if (frame === null) {
-                reject(new Error('The frame could not be drawn.'))
-            } else {
-                resolve(new File([frame], 'frame.png', { type: frame.type }))
-            }
-        }, 'image/png')
+        canvas.toBlob(
+            (frame) => {
+                if (frame === null) {
+                    reject(new Error('The frame could not be drawn.'))
+                } else {
+                    resolve(new File([frame], 'frame.jpg', { type: frame.type }))
+                }
+            },
+            'image/jpeg',
+            0.95,
+        )
     })
 }
 

@@ -56,19 +56,20 @@ export function useWebsiteSet() {
         [change],
     )
 
+    const picked = set?.picked ?? null
+
     /** Makes the rest of the pictures for the chosen direction. */
     const follow = useCallback(() => {
-        const picked = set?.picked
-
-        if (set === null || picked == null) {
+        if (picked === null) {
             return
         }
 
-        const next = withFollowUps(set, picked)
+        const next = change((current) => withFollowUps(current, picked))
 
-        change(() => next)
-        make(followUpsOf(next).map((shot) => shot.id))
-    }, [change, make, set])
+        if (next !== null) {
+            make(followUpsOf(next).map((shot) => shot.id))
+        }
+    }, [change, make, picked])
 
     return useMemo(() => ({ ...template, set, pick, follow }), [follow, pick, set, template])
 }
