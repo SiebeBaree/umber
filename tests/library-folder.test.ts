@@ -246,6 +246,19 @@ test('erasing goes back to the usual folder, but not before the last file has go
     expect((await open()).folder).toBe(pictures())
 })
 
+test('erasing on a drive without a trash is done once the pictures were deleted by hand', async () => {
+    const library = await open(() => Promise.reject(new Error('no trash here')))
+    await library.useFolder(join(root, 'Drive'))
+    await library.save(creation('a fox'))
+    await expect(library.trashAll()).rejects.toThrow('1 files')
+
+    // The details are in a hidden folder, so nobody can be asked to delete those.
+    await rm(join(root, 'Drive', '2026-12-22 a fox.png'))
+    await library.trashAll()
+    expect(await readdir(join(root, 'Drive', '.umber'))).toEqual([])
+    expect(library.folder).toBe(pictures())
+})
+
 test('an index nobody can read starts empty instead of stopping Umber', async () => {
     await writeFile(join(root, 'library.json'), '{"files": [1]')
     const library = await open()

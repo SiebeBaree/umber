@@ -6,7 +6,7 @@ import { TextInput } from '../../components/ui/text-input'
 import { useCreationCount } from '../gallery/gallery-context'
 import { useHost } from '../host/host-context'
 import { useKeys } from '../keys/keys-context'
-import { useEraseEverything } from './erase-everything'
+import { CopiesLeftError, useEraseEverything } from './erase-everything'
 
 /**
  * The question asked before the app is emptied.
@@ -52,17 +52,24 @@ function Counts({ creations, keys }: CountsProps) {
     )
 }
 
+/** What is left after a try that did not finish, and what to do about it. */
+function failureOf(error: unknown): string {
+    return error instanceof CopiesLeftError
+        ? 'Some copies in your folder could not go to the trash, so delete them there and try again.'
+        : 'Some of it could not be erased. Try again.'
+}
+
 /** The typed word and the erase itself, reset each time the dialog opens. */
 function useEraseFlow(open: boolean, onDone: () => void) {
     const erase = useEraseEverything()
     const [typed, setTyped] = useState('')
     const [busy, setBusy] = useState(false)
-    const [failed, setFailed] = useState(false)
+    const [failure, setFailure] = useState<string | null>(null)
 
     useEffect(() => {
         setTyped('')
         setBusy(false)
-        setFailed(false)
+        setFailure(null)
     }, [open])
 
     const onTypedChange = useCallback((event: ChangeEvent<HTMLInputElement>) => {
@@ -77,14 +84,14 @@ function useEraseFlow(open: boolean, onDone: () => void) {
         }
 
         setBusy(true)
-        setFailed(false)
+        setFailure(null)
 
         const erased = async () => {
             try {
                 await erase()
                 onDone()
-            } catch {
-                setFailed(true)
+            } catch (error: unknown) {
+                setFailure(failureOf(error))
             } finally {
                 setBusy(false)
             }
@@ -93,7 +100,7 @@ function useEraseFlow(open: boolean, onDone: () => void) {
         void erased()
     }, [confirmed, busy, erase, onDone])
 
-    return { typed, onTypedChange, confirmed, busy, failed, run }
+    return { typed, onTypedChange, confirmed, busy, failure, run }
 }
 
 type EraseFlow = ReturnType<typeof useEraseFlow>
@@ -117,11 +124,9 @@ function ConfirmField({ flow }: { readonly flow: EraseFlow }) {
                 value={flow.typed}
             />
 
-            {flow.failed ? (
-                <p className="mt-2 text-[13px] text-rose-600">
-                    Some of it could not be erased. Try again.
-                </p>
-            ) : null}
+            {flow.failure === null ? null : (
+                <p className="mt-2 text-[13px] text-rose-600">{flow.failure}</p>
+            )}
         </>
     )
 }

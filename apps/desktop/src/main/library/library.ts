@@ -203,7 +203,11 @@ export class Library {
         if (path === undefined) return true
         try {
             if (await exists(path)) await this.options.moveToTrash(path)
-            if (await exists(detailsPath(path))) await this.options.moveToTrash(detailsPath(path))
+            const details = detailsPath(path)
+            // Out of sight, so where there is no trash nobody else would ever delete them.
+            if (await exists(details)) {
+                await this.options.moveToTrash(details).catch(() => rm(details))
+            }
             return true
         } catch (error: unknown) {
             console.warn('Could not move a file to the trash', error)
