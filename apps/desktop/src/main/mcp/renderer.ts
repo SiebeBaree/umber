@@ -19,6 +19,9 @@ const GENERATE_TIMEOUT = 60 * 60_000
 /** Event-driven RPC to the already running renderer, with no polling when idle. */
 export class McpRenderer {
     private target: WebContents | undefined
+    /** Settles once a page that crashed is back, or has had long enough to be. */
+    private returning: Promise<void> | undefined
+    private back: (() => void) | undefined
     private readonly pending = new Map<
         string,
         {
@@ -32,10 +35,17 @@ export class McpRenderer {
         if (this.target === target) return
         this.disconnect()
         this.target = target
+        this.back?.()
         // Not when the window closes. That is Umber quitting, and failing the running
         // jobs then would start the next ones in the queue.
         target.once('render-process-gone', () => {
-            if (this.target === target) this.disconnect()
+            if (this.target !== target) return
+            // The window loads the page again. What is still in the queue waits for it.
+            this.returning = new Promise((resolve) => {
+                this.back = resolve
+                setTimeout(resolve, LOOKUP_TIMEOUT)
+            })
+            this.disconnect()
         })
     }
 
@@ -60,17 +70,16 @@ export class McpRenderer {
         if (this.pending.size === 0) this.target?.setBackgroundThrottling(true)
     }
 
-    dispatch = <Action extends McpAction>(
+    dispatch = async <Action extends McpAction>(
         action: Action,
         input: McpCalls[Action]['input'],
     ): Promise<McpCalls[Action]['output']> => {
+        if (this.target === undefined) await this.returning
         const target = this.target
         if (target === undefined || target.isDestroyed())
-            return Promise.reject(new AgentError('Open the Umber window and try again.'))
+            throw new AgentError('Open the Umber window and try again.')
         if (this.pending.size >= MAX_PENDING)
-            return Promise.reject(
-                new AgentError('Umber is handling too many requests. Try again in a moment.'),
-            )
+            throw new AgentError('Umber is handling too many requests. Try again in a moment.')
         return new Promise((resolve, reject) => {
             const id = randomUUID()
             const timer = setTimeout(
