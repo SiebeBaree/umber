@@ -50,10 +50,6 @@ interface IdeogramResponse {
 }
 
 function toGenerationError(response: Response): GenerationError {
-    if (response.status === 401 || response.status === 403) {
-        return new GenerationError('Ideogram rejected the API key. Check it in Settings.')
-    }
-
     if (response.status === 429) {
         return new GenerationError(
             'Ideogram is rate limiting this key. Give it a moment and try again.',

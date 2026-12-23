@@ -62,8 +62,15 @@ export function unexpectedError(providerName: string, status: number): Generatio
         )
     }
 
-    if (status === 401 || status === 403) {
+    if (status === 401) {
         return new AccessError(`${providerName} rejected the API key. Check it in Settings.`)
+    }
+
+    // The key is known. What stops the run is an unpaid bill, a quota or a model it may not use.
+    if (status === 403) {
+        return new AccessError(
+            `${providerName} does not let this key make this. Check your ${providerName} account.`,
+        )
     }
 
     if (status === 404) {

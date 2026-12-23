@@ -59,7 +59,8 @@ function toGenerationError(response: Response): GenerationError {
         )
     }
 
-    return unexpectedError('Black Forest Labs', response.status)
+    // It answers 403 to a key it does not know.
+    return unexpectedError('Black Forest Labs', response.status === 403 ? 401 : response.status)
 }
 
 /** A run Black Forest Labs has taken: where to ask about it, and its price in credits. */
