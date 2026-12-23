@@ -14,7 +14,7 @@ import { useKeys } from '../keys/keys-context'
 import { useFolderCopies } from '../library/use-folder-copies'
 import { useNotifications } from '../notifications/notifications-context'
 import { newJob, pruned, type GenerationJob, type StartInput } from './job'
-import { listPendingRuns } from './pending-runs'
+import { isLastTry, listPendingRuns } from './pending-runs'
 import { launchRun, type RunInput } from './run'
 
 /**
@@ -225,7 +225,8 @@ function useResume(
                 // One that is on the stage is already being waited for.
                 if (payable && !jobsRef.current.some((current) => current.id === id)) {
                     const resumed = { ...job, startedAt: undefined, resumable: true }
-                    launch({ job: resumed, files: { references: [] }, ticket })
+                    const files = { references: [] }
+                    launch({ job: resumed, files, ticket, lastTry: isLastTry(job) })
                 }
             }
         }

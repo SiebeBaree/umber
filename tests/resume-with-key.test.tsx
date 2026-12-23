@@ -1,3 +1,4 @@
+/* eslint-disable import/max-dependencies -- A clip crosses the keys, the engine, the gallery and its ticket. */
 import { act, type ComponentProps } from 'react'
 import { createRoot } from 'react-dom/client'
 import { beforeEach, expect, test, vi } from 'vitest'
@@ -6,8 +7,9 @@ import { AppProviders } from '../packages/ui/src/app-providers'
 import { bestOffer, defaultModel } from '../packages/ui/src/features/create/catalog'
 import { listUsage } from '../packages/ui/src/features/gallery/creations-db'
 import { runGeneration } from '../packages/ui/src/features/generate/engine'
+import { AccessError, LostTouchError } from '../packages/ui/src/features/generate/errors'
 import { newJob } from '../packages/ui/src/features/generate/job'
-import { savePendingRun } from '../packages/ui/src/features/generate/pending-runs'
+import { listPendingRuns, savePendingRun } from '../packages/ui/src/features/generate/pending-runs'
 import { useKeys, type KeysApi } from '../packages/ui/src/features/keys/keys-context'
 
 /** A clip that was rendering when Umber quit, whose key is gone at the next start. */
@@ -66,8 +68,8 @@ beforeEach(() => {
 })
 
 /** Starts Umber, with a clip that was still rendering when it quit. */
-async function restart() {
-    await savePendingRun({ id: JOB.id, job: JOB, ticket: 'ticket' })
+async function restart(job = JOB) {
+    await savePendingRun({ id: job.id, job, ticket: 'ticket' })
     act(() => {
         createRoot(document.createElement('div')).render(
             <AppProviders host={undefined} mcp={undefined} updates={undefined} vault={vault}>
@@ -102,4 +104,26 @@ test('a clip that was picked up again does not say how long it took', async () =
 
     // Umber was closed for part of it, and that is nothing the model did.
     expect(await listUsage()).toMatchObject([{ modelId: MODEL.id, generationMs: undefined }])
+})
+
+const DAY = 24 * 60 * 60_000
+
+test.each([
+    ['refuses the account', new AccessError('No credit left.')],
+    ['cannot be reached', new LostTouchError('No answer.')],
+])('a maker that %s is asked again for a week, and then the clip is over', async (_, error) => {
+    vi.mocked(runGeneration).mockRejectedValue(error)
+    const recent = { ...JOB, id: crypto.randomUUID(), startedAt: Date.now() - 6 * DAY }
+    const old = { ...JOB, id: crypto.randomUUID(), startedAt: Date.now() - 8 * DAY }
+    await savePendingRun({ id: old.id, job: old, ticket: 'old' })
+    await restart(recent)
+    await act(() => store.keys?.connect(JOB.via, { apiKey: 'back' }))
+    await settled()
+
+    const left = (await listPendingRuns()).map(({ id }) => id)
+    expect(left).toContain(recent.id)
+    expect(left).not.toContain(old.id)
+    const usage = await listUsage()
+    expect(usage.find(({ id }) => id === old.id)).toMatchObject({ failure: { charged: 'maybe' } })
+    expect(usage.find(({ id }) => id === recent.id)).toBeUndefined()
 })
