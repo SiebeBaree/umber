@@ -44,6 +44,9 @@ function openWindow({ fullScreen = false } = {}) {
             window.emit('close', event)
             return event.preventDefault.mock.calls.length === 0
         },
+        destroy: () => {
+            window.emit('closed')
+        },
         crash: () => {
             state.crashed = true
             webContents.emit('render-process-gone', {}, { reason: 'oom' })
@@ -103,4 +106,15 @@ test('a page that dies because Umber quits stays down', () => {
     quitGuard.leaving = true
     window.crash()
     expect(window.reload).not.toHaveBeenCalled()
+})
+
+test('a window that is gone takes its runs along, also when the update that closed it fails', () => {
+    const window = openWindow()
+    quitGuard.report(2)
+    // Someone agreed to lose them, and the updater closed the window before it gave up.
+    quitGuard.leaving = true
+    expect(window.close()).toBe(true)
+    window.destroy()
+    quitGuard.stayed()
+    expect(quitGuard.holds).toBe(false)
 })

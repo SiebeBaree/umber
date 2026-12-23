@@ -105,6 +105,7 @@ test.each([
     [402, { limit_source: 'openrouter_key_limit' }, '', 'reached its spending limit'],
     [403, { limit_source: 'openrouter_guardrail_budget' }, '', 'reached its spending limit'],
     [403, { reasons: ['violence'], flagged_input: 'x' }, 'Flagged', 'content rules'],
+    [403, undefined, 'Request blocked: prompt injection', 'does not let this key make this'],
     [404, undefined, 'No endpoints found', 'no longer offers this model'],
     [400, undefined, 'google/gone is not a valid model ID', 'no longer offers this model'],
     [401, undefined, 'No auth credentials found', 'rejected the key'],

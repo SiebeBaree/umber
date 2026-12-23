@@ -32,6 +32,8 @@ export interface RunInput {
     readonly files: RunFiles
     /** Set on a run picked up after a restart: the provider's id for the job it already has. */
     readonly ticket?: string
+    /** Set where that ticket is too old to be asked about again when no clip comes this time. */
+    readonly lastTry?: boolean
 }
 
 /**
@@ -255,8 +257,7 @@ export async function launchRun(
     credentialsOf: CredentialsOf,
     effects: RunEffects,
 ): Promise<RunResult | RunFailure> {
-    const { job } = input
-    const { onLine } = navigator
+    const { job, lastTry = false } = input
     let { ticket } = input
     let taken = ticket !== undefined
 
@@ -287,9 +288,9 @@ export async function launchRun(
         return result
     } catch (error: unknown) {
         const lost = error instanceof LostTouchError
-        const kept = ticket !== undefined && (lost || error instanceof AccessError)
-        // Nobody can tell when the connection drops halfway, unless there was none to begin with.
-        const charged = taken || (lost && onLine) ? 'maybe' : 'no'
+        const kept = ticket !== undefined && !lastTry && (lost || error instanceof AccessError)
+        // Nobody can tell when the connection drops halfway.
+        const charged = taken || lost ? 'maybe' : 'no'
         const reason = effects.wanted()
             ? recordFailure(job, error, { charged, kept })
             : messageOf(error)

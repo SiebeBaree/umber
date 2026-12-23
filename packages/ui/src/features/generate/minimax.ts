@@ -163,8 +163,8 @@ async function createTask(request: EngineRequest): Promise<string> {
                 ratio: grounded ? 'adaptive' : request.ratio,
             },
         })
-    } catch {
-        throw offlineError('MiniMax')
+    } catch (error: unknown) {
+        throw offlineError('MiniMax', error)
     }
 
     const body = (await readJson(created)) as MinimaxTask | null
@@ -274,8 +274,8 @@ export async function generateMinimaxImages(request: EngineRequest): Promise<Blo
                 },
             },
         )
-    } catch {
-        throw offlineError('MiniMax')
+    } catch (error: unknown) {
+        throw offlineError('MiniMax', error)
     }
 
     const body = (await readJson(response)) as MinimaxImagesResponse | null

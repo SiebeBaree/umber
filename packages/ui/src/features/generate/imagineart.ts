@@ -33,10 +33,6 @@ function headersOf(request: EngineRequest): Readonly<Record<string, string>> {
 }
 
 function toGenerationError(response: Response): GenerationError {
-    if (response.status === 401 || response.status === 403) {
-        return new GenerationError('ImagineArt rejected the API key. Check it in Settings.')
-    }
-
     if (response.status === 402) {
         return new GenerationError(
             'Your ImagineArt account is out of credits. Top up on the ImagineArt platform.',
@@ -64,8 +60,8 @@ async function submitJob(request: EngineRequest): Promise<string> {
                 input: { prompt: request.prompt, aspect_ratio: request.ratio },
             },
         })
-    } catch {
-        throw offlineError('ImagineArt')
+    } catch (error: unknown) {
+        throw offlineError('ImagineArt', error)
     }
 
     if (!response.ok) {

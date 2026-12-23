@@ -139,17 +139,27 @@ test('copies that would not go hold nothing else up and are tried again', async 
     expect(await listCreations()).toEqual([])
     expect(keys.size).toBe(0)
     expect(localStorage.getItem(PROFILE_KEY)).toBeNull()
-    expect(dialog()?.textContent).toContain('Some of it could not be erased.')
+    expect(dialog()?.textContent).toContain('copies in your folder could not go to the trash')
 
     // The copies are still there, so a second try must not say it worked.
     await press('Erase everything')
-    expect(dialog()?.textContent).toContain('Some of it could not be erased.')
+    expect(dialog()?.textContent).toContain('copies in your folder could not go to the trash')
 
     drive.hasTrash = true
     await press('Erase everything')
     expect(drive.files.size).toBe(0)
     expect(dialog()).toBeNull()
     expect(window.location.hash).toBe('#/')
+})
+
+test('a key that would not go is not told as copies that would not', async () => {
+    const remove = vi.spyOn(vault, 'remove').mockRejectedValueOnce(new Error('in use'))
+    await press('Erase')
+    type(dialog()?.querySelector('input'), 'ERASE')
+    await press('Erase everything')
+
+    expect(remove).toHaveBeenCalledOnce()
+    expect(dialog()?.textContent).toContain('Some of it could not be erased. Try again.')
 })
 
 test('the gallery starts over, without the last search or an Undo that does nothing', async () => {

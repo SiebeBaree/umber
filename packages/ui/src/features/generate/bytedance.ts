@@ -90,8 +90,8 @@ async function generateOneImage(request: EngineRequest): Promise<Blob> {
                     : { image: references.length === 1 ? references[0] : references }),
             },
         })
-    } catch {
-        throw offlineError('ByteDance')
+    } catch (error: unknown) {
+        throw offlineError('ByteDance', error)
     }
 
     if (!response.ok) {
@@ -217,8 +217,8 @@ async function createSeedanceTask(request: EngineRequest): Promise<string> {
                 ...(OMNI_SEEDANCE.has(request.modelId) ? { generate_audio: true } : {}),
             },
         })
-    } catch {
-        throw offlineError('ByteDance')
+    } catch (error: unknown) {
+        throw offlineError('ByteDance', error)
     }
 
     if (!created.ok) {

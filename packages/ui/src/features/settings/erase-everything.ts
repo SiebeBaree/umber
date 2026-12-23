@@ -29,6 +29,9 @@ function useClearScreen(): () => void {
     }, [dismiss, notifications, setSearch])
 }
 
+/** Everything is erased but copies in the folder that would not go to the system trash. */
+export class CopiesLeftError extends Error {}
+
 /**
  * Everything Umber keeps on this device, erased in one go: the gallery, the
  * keys, the composer's remembered choices, the photos and choices Templates
@@ -73,7 +76,9 @@ export function useEraseEverything(): () => Promise<void> {
 
         // After what Umber keeps itself: not every drive has a trash, and one
         // that refuses must not keep the rest from being erased.
-        await library?.trashAll()
+        await library?.trashAll().catch(() => {
+            throw new CopiesLeftError()
+        })
         await navigate({ to: '/' })
     }, [clearScreen, keys, generation, launchKit, library, profile, mcp, navigate, templates])
 }

@@ -1,4 +1,6 @@
 /* eslint-disable eslint/max-classes-per-file -- The others are the first one with a different fate. */
+import { neverLeft } from '../../lib/net-errors'
+
 /**
  * Thrown for anything the user can act on; `message` is display-ready. Shared
  * by every provider integration, so the composer can tell an actionable
@@ -25,9 +27,15 @@ export class LostTouchError extends GenerationError {}
  */
 export class AccessError extends GenerationError {}
 
-/** One network-failure sentence, phrased the same for every provider. */
-export function offlineError(providerName: string): LostTouchError {
-    return new LostTouchError(
+/**
+ * One network-failure sentence, phrased the same for every provider. `cause` is
+ * what the request broke on. One that never left is an ordinary failure, because
+ * the provider cannot have made anything of it.
+ */
+export function offlineError(providerName: string, cause: unknown): GenerationError {
+    const Reason = neverLeft(cause) ? GenerationError : LostTouchError
+
+    return new Reason(
         `Umber could not reach ${providerName}. Check your internet connection and try again.`,
     )
 }
@@ -54,8 +62,15 @@ export function unexpectedError(providerName: string, status: number): Generatio
         )
     }
 
-    if (status === 401 || status === 403) {
+    if (status === 401) {
         return new AccessError(`${providerName} rejected the API key. Check it in Settings.`)
+    }
+
+    // The key is known. What stops the run is an unpaid bill, a quota or a model it may not use.
+    if (status === 403) {
+        return new AccessError(
+            `${providerName} does not let this key make this. Check your ${providerName} account.`,
+        )
     }
 
     if (status === 404) {

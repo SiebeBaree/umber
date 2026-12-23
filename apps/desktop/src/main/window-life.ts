@@ -36,9 +36,13 @@ export function keepWindowAlive(window: BrowserWindow, keepWindow: () => boolean
         }
     })
 
+    // Runs live in the page. When it goes, there is nothing left to ask about.
+    window.on('closed', () => {
+        quitGuard.report(0)
+    })
+
     let revivedAt = -Infinity
     window.webContents.on('render-process-gone', () => {
-        // Its runs died with it, so there is nothing left to ask about.
         quitGuard.report(0)
         if (quitGuard.leaving || Date.now() - revivedAt < CRASH_LOOP) return
         revivedAt = Date.now()
