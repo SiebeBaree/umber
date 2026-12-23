@@ -69,8 +69,8 @@ export async function postGoogle(
 
     try {
         response = await callGoogle(googleKeyOf(request), path, json)
-    } catch {
-        throw offlineError('Google')
+    } catch (error: unknown) {
+        throw offlineError('Google', error)
     }
 
     if (!response.ok) {

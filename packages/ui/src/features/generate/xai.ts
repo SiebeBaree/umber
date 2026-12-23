@@ -132,8 +132,8 @@ export async function generateXaiImages(request: EngineRequest): Promise<Blob[]>
             headers: headersOf(request),
             json: await imagesBody(request),
         })
-    } catch {
-        throw offlineError('xAI')
+    } catch (error: unknown) {
+        throw offlineError('xAI', error)
     }
 
     if (!response.ok) {
@@ -185,8 +185,8 @@ async function createVideoRequest(request: EngineRequest): Promise<string> {
                 ...(references.length === 0 ? {} : { reference_images: references }),
             },
         })
-    } catch {
-        throw offlineError('xAI')
+    } catch (error: unknown) {
+        throw offlineError('xAI', error)
     }
 
     if (!created.ok) {

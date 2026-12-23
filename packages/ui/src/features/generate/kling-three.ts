@@ -119,8 +119,8 @@ async function createKlingThreeTask(request: EngineRequest): Promise<string> {
             headers: await klingHeadersOf(request),
             json: grounded || omni ? { contents, settings } : { prompt: request.prompt, settings },
         })
-    } catch {
-        throw offlineError('Kling')
+    } catch (error: unknown) {
+        throw offlineError('Kling', error)
     }
 
     const job = await unwrapKling<KlingV2Task>(created, 'start the run')
@@ -225,8 +225,8 @@ async function generateKlingFourImages(request: EngineRequest): Promise<Blob[]> 
                 },
             },
         })
-    } catch {
-        throw offlineError('Kling')
+    } catch (error: unknown) {
+        throw offlineError('Kling', error)
     }
 
     const job = await unwrapKling<KlingV2Task>(created, 'start the run')

@@ -98,7 +98,7 @@ A new install starts with a limit of $5 a day. If you used MCP in an older versi
 
 You can change that limit, or add others over 1, 7 or 30 days, or over all time. The windows roll, so "$2 every 7 days" covers the last 7 days and not a calendar week. Before it calls a provider, Umber adds the request's estimate to what agents already spent and what is still running. If that passes a limit, it refuses the request. While you have a limit, it also refuses requests it cannot price.
 
-Limits count what a provider says it charged. Most do not say, and then Umber's catalog estimate counts. That is not your provider's bill. A job counts at its estimate as soon as it starts. If Umber quits or crashes before the job is done, that estimate stays. A run that failed after the provider accepted it counts too, because you may still pay for it. So does one whose connection dropped before the provider answered. If only some images of a run fail that way, those count next to the ones you got. What you generate in the app does not count.
+Limits count what a provider says it charged. Most do not say, and then Umber's catalog estimate counts. That is not your provider's bill. A job counts at its estimate as soon as it starts. If Umber quits or crashes before the job is done, that estimate stays. A run that failed after the provider accepted it counts too, because you may still pay for it. So does one whose connection dropped before the provider answered. A run that could not connect at all does not count. If only some images of a run fail that way, those count next to the ones you got. What you generate in the app does not count.
 
 ### Umber asks above $1
 

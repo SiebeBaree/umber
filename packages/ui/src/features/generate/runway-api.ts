@@ -115,8 +115,8 @@ export async function createRunwayTask(
 
     try {
         response = await httpFetch(`${API_ROOT}/${path}`, { headers: headersOf(request), json })
-    } catch {
-        throw offlineError('Runway')
+    } catch (error: unknown) {
+        throw offlineError('Runway', error)
     }
 
     if (!response.ok) {

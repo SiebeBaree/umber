@@ -64,8 +64,8 @@ async function submitJob(request: EngineRequest): Promise<string> {
                 input: { prompt: request.prompt, aspect_ratio: request.ratio },
             },
         })
-    } catch {
-        throw offlineError('ImagineArt')
+    } catch (error: unknown) {
+        throw offlineError('ImagineArt', error)
     }
 
     if (!response.ok) {

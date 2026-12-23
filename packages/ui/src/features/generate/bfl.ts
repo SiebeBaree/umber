@@ -79,8 +79,8 @@ export async function submitBfl(
 
     try {
         created = await httpFetch(`${API_ROOT}/${path}`, { headers: headersOf(request), json })
-    } catch {
-        throw offlineError('Black Forest Labs')
+    } catch (error: unknown) {
+        throw offlineError('Black Forest Labs', error)
     }
 
     if (!created.ok) {

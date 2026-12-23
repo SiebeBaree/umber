@@ -70,6 +70,11 @@ function toFetchBody(body: HttpBody | undefined): BodyInit | undefined {
 
 /** The no-shell default: plain `fetch`, subject to whatever CORS allows. */
 const fetchTransport: HttpTransport = async (request) => {
+    // A browser never says why a fetch broke. All it knows is that it is offline.
+    if (!navigator.onLine) {
+        throw new TypeError('net::ERR_INTERNET_DISCONNECTED')
+    }
+
     const headers = new Headers(request.headers)
     if (request.body?.kind === 'text') {
         headers.set('Content-Type', request.body.contentType)

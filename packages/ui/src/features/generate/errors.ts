@@ -1,4 +1,6 @@
 /* eslint-disable eslint/max-classes-per-file -- The others are the first one with a different fate. */
+import { neverLeft } from '../../lib/net-errors'
+
 /**
  * Thrown for anything the user can act on; `message` is display-ready. Shared
  * by every provider integration, so the composer can tell an actionable
@@ -25,9 +27,15 @@ export class LostTouchError extends GenerationError {}
  */
 export class AccessError extends GenerationError {}
 
-/** One network-failure sentence, phrased the same for every provider. */
-export function offlineError(providerName: string): LostTouchError {
-    return new LostTouchError(
+/**
+ * One network-failure sentence, phrased the same for every provider. `cause` is
+ * what the request broke on. One that never left is an ordinary failure, because
+ * the provider cannot have made anything of it.
+ */
+export function offlineError(providerName: string, cause: unknown): GenerationError {
+    const Reason = neverLeft(cause) ? GenerationError : LostTouchError
+
+    return new Reason(
         `Umber could not reach ${providerName}. Check your internet connection and try again.`,
     )
 }

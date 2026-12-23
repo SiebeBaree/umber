@@ -256,7 +256,6 @@ export async function launchRun(
     effects: RunEffects,
 ): Promise<RunResult | RunFailure> {
     const { job } = input
-    const { onLine } = navigator
     let { ticket } = input
     let taken = ticket !== undefined
 
@@ -288,8 +287,8 @@ export async function launchRun(
     } catch (error: unknown) {
         const lost = error instanceof LostTouchError
         const kept = ticket !== undefined && (lost || error instanceof AccessError)
-        // Nobody can tell when the connection drops halfway, unless there was none to begin with.
-        const charged = taken || (lost && onLine) ? 'maybe' : 'no'
+        // Nobody can tell when the connection drops halfway.
+        const charged = taken || lost ? 'maybe' : 'no'
         const reason = effects.wanted()
             ? recordFailure(job, error, { charged, kept })
             : messageOf(error)

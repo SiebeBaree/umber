@@ -172,8 +172,8 @@ async function generateMultimodalImages(request: EngineRequest): Promise<Blob[]>
             headers: headersOf(request),
             json: payload,
         })
-    } catch {
-        throw offlineError('Alibaba')
+    } catch (error: unknown) {
+        throw offlineError('Alibaba', error)
     }
 
     if (!response.ok) {

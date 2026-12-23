@@ -120,8 +120,8 @@ export async function postOpenRouter(
             headers: openRouterHeaders(request),
             json,
         })
-    } catch {
-        throw offlineError('OpenRouter')
+    } catch (error: unknown) {
+        throw offlineError('OpenRouter', error)
     }
 
     // OpenRouter warns that a video job may be running even though it says this.

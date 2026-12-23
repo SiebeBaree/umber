@@ -84,8 +84,8 @@ async function createWanTask(request: EngineRequest): Promise<string> {
             },
             json: payload,
         })
-    } catch {
-        throw offlineError('Alibaba')
+    } catch (error: unknown) {
+        throw offlineError('Alibaba', error)
     }
 
     if (!created.ok) {

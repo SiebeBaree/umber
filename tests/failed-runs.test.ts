@@ -108,13 +108,6 @@ test.each<[string, 'maybe' | 'no', (request: EngineRequest) => Promise<Blob[]>]>
     expect(await listPendingRuns()).toEqual([])
 })
 
-test('a run started without a connection was never charged', async () => {
-    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
-    expect(await launch(newRun('image'), () => Promise.reject(LOST))).toMatchObject({
-        charged: 'no',
-    })
-})
-
 test.each([
     ['fails', FAILED],
     ['loses its connection', LOST],

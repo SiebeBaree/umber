@@ -155,8 +155,8 @@ async function createTask(
             headers: await headersOf(request),
             json,
         })
-    } catch {
-        throw offlineError('Kling')
+    } catch (error: unknown) {
+        throw offlineError('Kling', error)
     }
 
     const job = await unwrap<KlingTask>(created, 'start the run')

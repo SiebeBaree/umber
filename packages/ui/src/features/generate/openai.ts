@@ -111,8 +111,8 @@ export async function generateOpenAiImages(request: EngineRequest): Promise<Blob
 
     try {
         response = request.references.length > 0 ? await postEdit(request) : await postJson(request)
-    } catch {
-        throw offlineError('OpenAI')
+    } catch (error: unknown) {
+        throw offlineError('OpenAI', error)
     }
 
     if (!response.ok) {
@@ -138,8 +138,8 @@ export async function verifyOpenAiKey(apiKey: string): Promise<KeyVerification> 
         response = await httpFetch(`${API_ROOT}/models`, {
             headers: { Authorization: `Bearer ${apiKey}` },
         })
-    } catch {
-        return { ok: false, message: offlineError('OpenAI').message }
+    } catch (error: unknown) {
+        return { ok: false, message: offlineError('OpenAI', error).message }
     }
 
     if (response.status === 401) {

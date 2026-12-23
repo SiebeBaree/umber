@@ -119,8 +119,8 @@ async function callRecraft(
             headers: { Authorization: `Bearer ${request.credentials['apiKey'] ?? ''}` },
             ...body,
         })
-    } catch {
-        throw offlineError('Recraft')
+    } catch (error: unknown) {
+        throw offlineError('Recraft', error)
     }
 
     if (!response.ok) {
