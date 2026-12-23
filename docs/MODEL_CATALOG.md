@@ -33,9 +33,7 @@ The picks come from the [image](https://artificialanalysis.ai/image/leaderboard/
 
 ## Price check
 
-`.github/workflows/price-check.yml` runs every Monday and on demand. It compares the catalog with OpenRouter's two model lists and [LiteLLM's price file](https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json), then opens or updates one issue. The issue names models that are gone, end dates the catalog lacks and prices that differ by more than 2%.
-
-Run it yourself with `node scripts/price-check.ts`. It prints the same text and changes nothing. No output means nothing moved.
+`node scripts/price-check.ts` compares the catalog with OpenRouter's two model lists and [LiteLLM's price file](https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json). It names models that are gone, end dates the catalog lacks and prices that differ by more than 2%. It changes nothing. No output means nothing moved.
 
 It cannot check everything. It skips prices per token, which leaves out GPT Image, MAI-Image, MiniMax H3 Image, Seedance at 480p and Google's images above 1K. No list quotes Ideogram. For ByteDance, Alibaba, Recraft and most of Black Forest Labs it sees only OpenRouter's price, and for Kling only Runway's. A launch discount also shows up as a difference, so read the maker's page before you change a price.
 
