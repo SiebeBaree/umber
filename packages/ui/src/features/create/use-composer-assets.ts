@@ -18,7 +18,7 @@ export interface ComposerAssets {
     readonly capabilities: AssetRoom
     /** One short line about what the last change did to the set, if anything. */
     readonly notice: string | null
-    /** Puts a line there about something else the pictures changed. */
+    /** Adds a line there about something else the pictures changed. */
     readonly say: (notice: string) => void
     readonly add: (files: readonly File[], slot: AssetSlot) => void
     /** Replaces the whole set, for a draft that brings its own pictures. */
@@ -47,7 +47,15 @@ function useNotice() {
         }
     }, [notice])
 
-    return { notice, setNotice }
+    const say = useCallback((line: string) => {
+        setNotice((current) => {
+            if (current === null) return line
+
+            return current.includes(line) ? current : `${current} ${line}`
+        })
+    }, [])
+
+    return { notice, setNotice, say }
 }
 
 /**
@@ -126,7 +134,7 @@ export function useComposerAssets(
     source: ComposerSource | undefined,
 ): ComposerAssets {
     const capabilities = useMemo(() => roomFor(model, source), [model, source])
-    const { notice, setNotice } = useNotice()
+    const { notice, say, setNotice } = useNotice()
     const list = useAssetList()
     const { assets, assetsRef, commit, load, remove } = list
 
@@ -159,5 +167,5 @@ export function useComposerAssets(
         [assetsRef, capabilities, commit, model.name, setNotice],
     )
 
-    return { assets, capabilities, notice, say: setNotice, add, load, remove }
+    return { assets, capabilities, notice, say, add, load, remove }
 }

@@ -100,3 +100,17 @@ test('a model that was added sits out while there are more pictures than it take
     attach(1)
     expect(asked()).toEqual(['nano-banana-3', 'kling-image-3'])
 })
+
+test('sitting out does not hide that a picture was skipped', () => {
+    press(true)
+    act(() => {
+        now().assets.add(
+            [referenceImage(), referenceImage(), new File(['x'], 'x.gif', { type: 'image/gif' })],
+            'reference',
+        )
+    })
+
+    expect(now().assets.notice).toBe(
+        "Skipped 1 image Nano Banana 3 doesn't take. Not compared. Kling Image 3.0 takes 1 picture.",
+    )
+})
