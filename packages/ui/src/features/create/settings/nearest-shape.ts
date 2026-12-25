@@ -11,7 +11,7 @@ import { reconcileToModel } from './reconcile'
 import type { ModeSettings, RunSettings } from './schema'
 
 /** Smallest first, so the distance between two tiers is a number. */
-const RESOLUTIONS: readonly ImageResolution[] = ['1K', '2K', '4K', '8K']
+const RESOLUTIONS: readonly ImageResolution[] = ['720p', '1K', '1080p', '2K', '4K', '8K']
 
 /** The sides of a shape that was stored, which can be any words. Nothing is near those, and nothing breaks. */
 function sidesOf(ratio: string) {

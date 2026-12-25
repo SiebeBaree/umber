@@ -67,7 +67,7 @@ const FEATURES = [
     `AI image generation with ${images.models} models from ${images.labs} labs`,
     `AI video generation with ${video.models} models from ${video.labs} labs`,
     'Your own API keys, with no subscription or markup',
-    'The price of every generation shown before it runs',
+    'The price shown before you send',
     'Everything saved in a folder you choose, with its prompt and settings',
 ]
 

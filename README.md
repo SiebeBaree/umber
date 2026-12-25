@@ -11,7 +11,7 @@
 
 Umber is a free desktop app that makes images and video with your own API keys, for you or for your coding agent. Claude Code or Codex asks for a picture, and the file lands in your project. You pay the maker of the model and Umber adds nothing. There is no account and no subscription.
 
-One key is enough to start: OpenRouter, Google, OpenAI, Black Forest Labs, ByteDance, Kling, Alibaba, Runway, Ideogram, Recraft, MiniMax, xAI or ImagineArt. [umber.cc/prices](https://umber.cc/prices) has every model and what it costs.
+One key is enough to start: OpenRouter, Google, OpenAI, Black Forest Labs, ByteDance, Kling, Alibaba, Runway, Ideogram, Recraft, MiniMax, xAI, ImagineArt or Higgsfield. [umber.cc/prices](https://umber.cc/prices) has every model and what it costs.
 
 ## Download
 

@@ -21,6 +21,7 @@ export const PROVIDER_IDS = [
     'minimax',
     'xai',
     'imagineart',
+    'higgsfield',
 ] as const
 
 export type ProviderId = (typeof PROVIDER_IDS)[number]
@@ -72,8 +73,9 @@ export function ratioOf(ratio: AspectRatio): number {
     return width / height
 }
 
-// Kling Image 4.0 and Nano Banana 3 render an 8K tier.
-export type ImageResolution = '1K' | '2K' | '4K' | '8K'
+// Kling Image 4.0 and Nano Banana 3 render an 8K tier. Higgsfield names its
+// picture sizes the way a video does.
+export type ImageResolution = '720p' | '1K' | '1080p' | '2K' | '4K' | '8K'
 // MiniMax renders a 768-line tier and a 2K tier that no one else names, so
 // both sit in the union alongside the common broadcast tiers.
 type VideoResolution = '480p' | '720p' | '768p' | '1080p' | '2K' | '4K'

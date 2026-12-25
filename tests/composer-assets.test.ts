@@ -57,8 +57,11 @@ test('every image model declares its reference rule coherently', () => {
 
 test('every video model declares types for its asset slots', () => {
     for (const entry of VIDEO_MODELS) {
-        expect(entry.assets.types).toContain('image/png')
-        expect(entry.assets.referenceImages).toBeGreaterThanOrEqual(0)
+        const { firstFrame, lastFrame, referenceImages, types } = entry.assets
+
+        if (firstFrame !== false || lastFrame || referenceImages > 0) {
+            expect(types, entry.name).toContain('image/png')
+        }
     }
 })
 

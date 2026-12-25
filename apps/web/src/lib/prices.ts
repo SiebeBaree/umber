@@ -94,23 +94,26 @@ export interface PricedModel {
     readonly sellers: readonly [Seller, ...Seller[]]
 }
 
+/** Everyone who sells a model, also without naming a price. */
+function sellersOf(model: Model): readonly Seller[] {
+    return offersOf(model).map((offer) => ({
+        via: offer.via,
+        name: PROVIDERS[offer.via].name,
+        model: offer.model,
+        rows: priceRows(offer.model),
+    }))
+}
+
 function pricedModel(model: Model): readonly PricedModel[] {
-    const [first, ...others] = offersOf(model)
-        .map((offer) => ({
-            via: offer.via,
-            name: PROVIDERS[offer.via].name,
-            model: offer.model,
-            rows: priceRows(offer.model),
-        }))
-        .filter(({ rows }) => rows.length > 0)
+    const [first, ...others] = sellersOf(model).filter(({ rows }) => rows.length > 0)
 
     return first === undefined ? [] : [{ model, sellers: [first, ...others] }]
 }
 
+const MODELS = [...IMAGE_MODELS, ...VIDEO_MODELS]
+
 /** Every model with a price. Each one has a page under /prices. */
-export const PRICED_MODELS = [...IMAGE_MODELS, ...VIDEO_MODELS].flatMap((model) =>
-    pricedModel(model),
-)
+export const PRICED_MODELS = MODELS.flatMap((model) => pricedModel(model))
 
 /**
  * What one image, or one second of video, costs at a size. The copy names a
@@ -149,7 +152,7 @@ export interface KeyReach {
     readonly name: string
     readonly images: number
     readonly videos: number
-    /** USD for its cheapest image and its cheapest second of video, null when it has none. */
+    /** USD for its cheapest image and its cheapest second of video, null when it names no price. */
     readonly imageFrom: number | null
     readonly secondFrom: number | null
 }
@@ -163,7 +166,7 @@ function cheapest(sellers: readonly Seller[]): number | null {
     return prices.length === 0 ? null : Math.min(...prices)
 }
 
-const SELLERS = PRICED_MODELS.flatMap(({ sellers }) => sellers)
+const SELLERS = MODELS.flatMap((model) => sellersOf(model))
 
 function reachOf(id: ProviderId): KeyReach {
     const sold = SELLERS.filter(({ via }) => via === id)

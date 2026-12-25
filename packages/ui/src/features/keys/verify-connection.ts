@@ -1,6 +1,7 @@
 import type { ProviderId } from '../create/catalog'
 import { verifyBflKey } from '../generate/bfl'
 import { verifyGoogleKey } from '../generate/google-api'
+import { verifyHiggsfieldKey } from '../generate/higgsfield'
 import { verifyImagineArtKey } from '../generate/imagineart'
 import { verifyOpenAiKey, type KeyVerification } from '../generate/openai'
 import { verifyOpenRouterKey } from '../generate/openrouter-api'
@@ -16,7 +17,10 @@ import { API_KEY, type KeyProvider } from './key-providers'
  * is why checkers are worth adding as vendors grow them.
  */
 
-type Verifier = (apiKey: string) => Promise<KeyVerification>
+type Credentials = Readonly<Record<string, string>>
+
+/** Gets the key, and next to it whatever else the provider asked for. */
+type Verifier = (apiKey: string, credentials: Credentials) => Promise<KeyVerification>
 
 const VERIFIERS: Readonly<Partial<Record<ProviderId, Verifier>>> = {
     openrouter: verifyOpenRouterKey,
@@ -27,15 +31,16 @@ const VERIFIERS: Readonly<Partial<Record<ProviderId, Verifier>>> = {
     runway: verifyRunwayKey,
     xai: verifyXaiKey,
     imagineart: verifyImagineArtKey,
+    higgsfield: verifyHiggsfieldKey,
 }
 
 export function verifyConnection(
     provider: KeyProvider,
-    credentials: Readonly<Record<string, string>>,
+    credentials: Credentials,
 ): Promise<KeyVerification> {
     const verify = VERIFIERS[provider.id]
 
     return verify === undefined
         ? Promise.resolve({ ok: true })
-        : verify(credentials[API_KEY]?.trim() ?? '')
+        : verify(credentials[API_KEY]?.trim() ?? '', credentials)
 }

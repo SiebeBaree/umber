@@ -295,6 +295,31 @@ export const KEY_PROVIDERS: readonly KeyProvider[] = [
             },
         ],
     },
+    {
+        id: 'higgsfield',
+        name: PROVIDERS.higgsfield.name,
+        unlocks: 'Soul pictures and Cinema Studio video',
+        consoleUrl: 'https://console.higgsfield.ai',
+        setup: [
+            {
+                title: 'Create an API key',
+                detail: 'It comes in two parts, a key ID and a secret. Copy both.',
+            },
+            {
+                title: 'Add funds',
+                detail: 'API usage is prepaid from a balance in the console. What you add expires after a year.',
+            },
+        ],
+        more: [
+            {
+                kind: 'text',
+                id: 'keyId',
+                label: 'Key ID',
+                placeholder: 'Your key ID',
+                hint: 'The secret goes in the field above.',
+            },
+        ],
+    },
 ]
 
 export function findKeyProvider(id: ProviderId): KeyProvider {

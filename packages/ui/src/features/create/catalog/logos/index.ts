@@ -4,6 +4,7 @@ import blackForestLabs from './black-forest-labs.svg?raw'
 import bytedance from './bytedance.svg?raw'
 import google from './google.svg?raw'
 import heygen from './heygen.svg?raw'
+import higgsfield from './higgsfield.svg?raw'
 import ideogram from './ideogram.svg?raw'
 import imagineart from './imagineart.svg?raw'
 import kling from './kling.svg?raw'
@@ -45,6 +46,7 @@ export const PROVIDER_LOGOS: Readonly<Record<CompanyId, { readonly __html: strin
     minimax: { __html: minimax },
     xai: { __html: xai },
     imagineart: { __html: imagineart },
+    higgsfield: { __html: higgsfield },
     openrouter: { __html: openrouter },
     meta: { __html: meta },
     microsoft: { __html: microsoft },

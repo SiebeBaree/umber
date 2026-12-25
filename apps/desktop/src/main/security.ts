@@ -87,6 +87,7 @@ const PROVIDER_API_HOSTS: ReadonlySet<string> = new Set([
     'api.minimax.io',
     'api.x.ai',
     'api.imagine.art',
+    'api.higgsfield.ai',
 ])
 
 /**
