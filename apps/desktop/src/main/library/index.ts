@@ -106,6 +106,10 @@ export async function registerLibraryIpc(): Promise<void> {
         rendererOnly(() => openFolder(library)),
     )
     ipcMain.handle(
+        LIBRARY_CHANNELS.missing,
+        rendererOnly((ids: unknown) => library.missing(z.array(id).parse(ids))),
+    )
+    ipcMain.handle(
         LIBRARY_CHANNELS.save,
         rendererOnly((file: unknown) => library.save(creation.parse(file))),
     )

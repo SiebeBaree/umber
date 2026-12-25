@@ -103,7 +103,7 @@ async function genVideoBody(request: EngineRequest): Promise<RunwayBody> {
 
     if (request.lastFrame !== undefined) {
         throw new GenerationError(
-            'Gen-4.5 and Gen-4 Turbo take no end frame. Remove it and try again.',
+            'Gen-4.5 and Gen-4 Turbo take no last frame. Remove it and try again.',
         )
     }
 
@@ -118,14 +118,12 @@ async function genVideoBody(request: EngineRequest): Promise<RunwayBody> {
     }
 
     if (model === 'gen4_turbo') {
-        throw new GenerationError(
-            'Gen-4 Turbo animates a picture. Add a start frame, or switch to Gen-4.5.',
-        )
+        throw new GenerationError('Gen-4 Turbo needs a first frame. Add one or switch to Gen-4.5.')
     }
 
     if (request.ratio !== '16:9' && request.ratio !== '9:16') {
         throw new GenerationError(
-            `Runway renders text-to-video in 16:9 or 9:16 only. Add a start frame for ${request.ratio}.`,
+            `Without a first frame Runway only makes 16:9 and 9:16. Add one to get ${request.ratio}.`,
         )
     }
 

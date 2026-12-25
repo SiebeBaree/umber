@@ -55,7 +55,7 @@ function toGenerationError(response: Response): GenerationError {
 
     if (response.status === 429) {
         return new GenerationError(
-            'Black Forest Labs is rate limiting this key. Give it a moment and try again.',
+            'Black Forest Labs is getting too many requests from this key. Wait a minute and try again.',
         )
     }
 

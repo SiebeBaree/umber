@@ -6,7 +6,6 @@ import { join } from 'node:path'
 
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-import { extensionOf, fileStem } from '../apps/desktop/src/main/library/file-name'
 import { Library } from '../apps/desktop/src/main/library/library'
 
 const PNG = Buffer.from('\u0089PNG\r\n\u001A\n not a whole picture', 'latin1')
@@ -59,34 +58,6 @@ beforeEach(async () => {
 afterEach(async () => {
     vi.restoreAllMocks()
     await rm(root, { recursive: true })
-})
-
-test.each([
-    ['a white fox asleep in fresh snow', 'a white fox asleep in fresh snow'],
-    ['  two\nlines\tand   gaps  ', 'two lines and gaps'],
-    ['../../etc/passwd', '.. .. etc passwd'],
-    ['C:\\Windows? "yes" <no> | *', 'C Windows yes no'],
-    ['ends with dots... ', 'ends with dots'],
-    ['invoice\u202Egnp.exe', 'invoice gnp.exe'],
-    ['half a pair \uD83E', 'half a pair'],
-    [`${'word '.repeat(40)}`, 'word '.repeat(16).trim()],
-    ['雪'.repeat(60), '雪'.repeat(26)],
-])('%j becomes a name every system takes', (prompt, name) => {
-    expect(fileStem(prompt, CREATED_AT)).toBe(`2026-12-22 ${name}`)
-})
-
-test('a prompt without a usable character leaves the date', () => {
-    expect(fileStem('???', CREATED_AT)).toBe('2026-12-22')
-})
-
-// All of these are the same kind of box, and only the brand says what is in it.
-test.each([
-    ['isom', 'mp4'],
-    ['qt  ', 'mov'],
-    ['avif', 'avif'],
-    ['heic', 'heic'],
-])('a file of brand %j is saved as .%s', (brand, extension) => {
-    expect(extensionOf(Buffer.from(`\0\0\0\u0018ftyp${brand}`))).toBe(extension)
 })
 
 test('a creation lands as a readable file with its details in the hidden folder', async () => {
@@ -156,7 +127,7 @@ test.each(['a white fox', 'A white fox'])(
 
 test('anything but a picture or a clip is refused and leaves nothing behind', async () => {
     const library = await open()
-    await expect(library.save(creation('a script', Buffer.from('#!/bin/sh\n')))).rejects.toThrow()
+    expect(await library.save(creation('a script', Buffer.from('#!/bin/sh\n')))).toBe(false)
     expect(await visible()).toEqual([])
 })
 
@@ -185,6 +156,47 @@ test('the folder and the files are remembered, and older files stay where they w
     expect(reopened.folder).toBe(join(root, 'Elsewhere'))
     expect(await reopened.pathOf(fox.id)).toBe(join(pictures(), '2026-12-22 a fox.png'))
     expect(await reopened.pathOf(owl.id)).toBe(join(root, 'Elsewhere', '2026-12-22 an owl.png'))
+})
+
+test('saving after a change of folder adds one file there, and deleting takes both', async () => {
+    const library = await open()
+    const elsewhere = join(root, 'Elsewhere')
+    const fox = creation('a fox')
+    // Twice around, so a second file in either folder would show.
+    for (const folder of [pictures(), elsewhere, pictures(), elsewhere]) {
+        // oxlint-disable-next-line no-await-in-loop
+        await library.useFolder(folder)
+        // oxlint-disable-next-line no-await-in-loop
+        expect(await library.save(fox)).toBe(true)
+        // oxlint-disable-next-line no-await-in-loop
+        expect(await library.pathOf(fox.id)).toBe(join(folder, '2026-12-22 a fox.png'))
+    }
+    expect([await visible(), await visible(elsewhere)]).toEqual([
+        ['2026-12-22 a fox.png'],
+        ['2026-12-22 a fox.png'],
+    ])
+
+    await library.trash([fox.id])
+    expect([await visible(), await visible(elsewhere)]).toEqual([[], []])
+})
+
+test('only what never got a file is missing, also after a restart', async () => {
+    const [moved, older] = [creation('a fox'), creation('an owl')]
+    await (await open()).save(moved)
+    await rename(join(pictures(), '2026-12-22 a fox.png'), join(root, 'moved.png'))
+
+    expect((await open()).missing([moved.id, older.id])).toEqual([older.id])
+})
+
+test('the list of an earlier build, which had the ids first, is understood', async () => {
+    const id = crypto.randomUUID()
+    const path = join(root, 'fox.png')
+    await writeFile(path, PNG)
+    await writeFile(join(root, 'library.json'), JSON.stringify({ files: { [id]: path } }))
+    const library = await open()
+
+    expect(library.missing([id])).toEqual([])
+    expect(await library.pathOf(id)).toBe(path)
 })
 
 test('a choice that cannot be written down is not made', async () => {
@@ -227,6 +239,20 @@ test('a file that will not go is kept, does not stop the others and goes with th
     // Also after a restart, and without anyone naming it.
     const reopened = await open()
     await reopened.trashAll()
+    expect(await visible()).toEqual([])
+})
+
+test('files in a folder that is away are not taken for gone', async () => {
+    const library = await open()
+    const [fox, owl] = [creation('a fox'), creation('an owl')]
+    await library.save(fox)
+    await library.save(owl)
+    await rename(pictures(), join(root, 'away'))
+    await expect(library.trash([fox.id])).rejects.toThrow('1 files')
+    await expect(library.trashAll()).rejects.toThrow('2 files')
+
+    await rename(join(root, 'away'), pictures())
+    await library.trashAll()
     expect(await visible()).toEqual([])
 })
 

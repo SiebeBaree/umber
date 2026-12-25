@@ -16,9 +16,6 @@ export const BRIDGE_KEY = 'umber'
 interface UmberVersions {
     /** Umber's own version, as `apps/desktop/package.json` declares it. */
     readonly app: string
-    readonly electron: string
-    readonly chrome: string
-    readonly node: string
 }
 
 /**
@@ -125,6 +122,7 @@ export const LIBRARY_CHANNELS = {
     folder: 'umber:library:folder',
     chooseFolder: 'umber:library:choose-folder',
     openFolder: 'umber:library:open-folder',
+    missing: 'umber:library:missing',
     save: 'umber:library:save',
     trash: 'umber:library:trash',
     trashAll: 'umber:library:trash-all',

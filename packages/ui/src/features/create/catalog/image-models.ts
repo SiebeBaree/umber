@@ -152,7 +152,7 @@ export const IMAGE_MODELS: readonly ImageModel[] = [
         pricePerImage: 0.039,
     },
     gptImageFlareModel('2.6', 'Flare', '2026-11-04'),
-    { ...gptImageFlareModel('2.6', 'Sunburst', '2026-11-04'), bestFor: 'Text in images' },
+    { ...gptImageFlareModel('2.6', 'Sunburst', '2026-11-04'), bestFor: 'Text in pictures' },
     gptImageFlareModel('2.5', 'Flare', '2026-09-08'),
     gptImageFlareModel('2.5', 'Sunburst', '2026-09-08'),
     {

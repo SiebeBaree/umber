@@ -8,7 +8,7 @@ import { SpendQuestionDialog } from '../packages/ui/src/features/mcp/spend-quest
 const question: SpendQuestion = {
     jobs: ['first'],
     title: 'Claude Code wants to spend $3.30',
-    detail: '24 images, Nano Banana 3',
+    detail: '24 pictures, Nano Banana 3',
     untilUsd: 5,
 }
 const onAnswer = vi.fn()

@@ -158,11 +158,13 @@ function checkImages(
     { images, lastFrame: takesLast }: VideoRules,
 ): void {
     if (lastFrame !== undefined && !takesLast) {
-        throw new GenerationError('This model takes no end frame. Remove it and try again.')
+        throw new GenerationError('This model takes no last frame. Remove it and try again.')
     }
 
     if (lastFrame !== undefined && firstFrame === undefined) {
-        throw new GenerationError('An end frame needs a start frame. Add one, or remove it.')
+        throw new GenerationError(
+            'This model takes a last frame only with a first frame. Add a first frame or remove the last one.',
+        )
     }
 
     if (references.length === 0) {
@@ -172,8 +174,8 @@ function checkImages(
     if (firstFrame === undefined && images.alone === 0) {
         throw new GenerationError(
             images.withFrames > FRAMES_ONLY.withFrames
-                ? 'With a Runway key this model takes reference images only next to a start frame. Add one and try again.'
-                : 'This model takes no reference images. Remove them and try again.',
+                ? 'With a Runway key this model takes reference pictures only next to a first frame. Add one and try again.'
+                : 'This model takes no reference pictures. Remove them and try again.',
         )
     }
 
@@ -182,12 +184,12 @@ function checkImages(
 
     if (frames > 0 && most <= FRAMES_ONLY.withFrames) {
         throw new GenerationError(
-            'This model takes either frames or reference images, not both. Remove one or the other.',
+            'This model takes frames or reference pictures, not both. Remove one or the other.',
         )
     }
 
     if (frames + references.length > most) {
-        throw new GenerationError(`This model takes up to ${most} images, frames included.`)
+        throw new GenerationError(`This model takes up to ${most} pictures, frames included.`)
     }
 }
 

@@ -12,7 +12,7 @@
         ".": "./src/index.ts",
         "./styles.css": "./src/styles.css",
         "./catalog": "./src/features/create/catalog/index.ts",
-        "./keys": "./src/features/settings/key-providers.ts",
+        "./keys": "./src/features/keys/key-providers.ts",
         "./library": "./src/features/library/contract.ts",
         "./mcp": "./src/features/mcp/contract.ts",
         "./updates": "./src/features/updates/checker.ts"

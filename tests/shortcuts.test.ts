@@ -85,3 +85,13 @@ test('a key that goes to an input method is not a shortcut', () => {
         false,
     )
 })
+
+test('undo leaves the words in a field alone, and an empty one has none', () => {
+    const undo: Shortcut = { key: 'z', meta: true, whileEmpty: true }
+    const field = document.createElement('input')
+    const inField = () => press({ key: 'z', metaKey: true, bubbles: true }, field)
+
+    expect(matchesShortcut(inField(), undo)).toBe(true)
+    field.value = 'fox'
+    expect(matchesShortcut(inField(), undo)).toBe(false)
+})

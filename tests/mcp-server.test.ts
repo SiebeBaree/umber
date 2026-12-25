@@ -1,4 +1,3 @@
-/* eslint-disable import/max-dependencies -- Drives the listener, tools and files through a real client. */
 // @vitest-environment node
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { request as httpRequest } from 'node:http'
@@ -16,6 +15,7 @@ import { fakeRenderer } from './mcp-renderer'
 
 const cleanups: Array<() => unknown> = []
 const PNG = Buffer.from('89504e470d0a1a0a00', 'hex')
+const NOW = Date.UTC(2026, 11, 25)
 const vase = { model: 'test', prompt: 'A vase' }
 
 afterEach(async () => {
@@ -122,6 +122,8 @@ test('saveTo puts the result in the project, and a bad one is refused before it 
 })
 
 test('compare sends one prompt to every model under one id', async () => {
+    vi.useFakeTimers({ now: NOW, toFake: ['Date'] })
+    cleanups.push(() => vi.useRealTimers())
     const { renderer, url } = await start()
     const { call } = await connect(url)
     const { error } = await call('compare', { prompt: 'A vase', models: ['a', 'a'] })
@@ -140,13 +142,16 @@ test('compare sends one prompt to every model under one id', async () => {
     const sent = renderer.requests.flatMap(({ action, input }) =>
         action === 'generate' ? [input] : [],
     )
-    const compareId = expect.stringMatching(/^[\w-]{36}$/u)
+    const runId = expect.stringMatching(/^[\w-]{36}$/u)
+    // The gallery shows the last one first, so every next model is asked a moment earlier.
     expect(sent).toMatchObject([
-        { model: 'a', prompt: 'A vase', aspectRatio: '1:1', count: 1, compareId },
-        { model: 'b', prompt: 'A vase', aspectRatio: '1:1', count: 1, compareId },
+        { model: 'a', prompt: 'A vase', aspectRatio: '1:1', count: 1, runId, askedAt: NOW },
+        { model: 'b', prompt: 'A vase', aspectRatio: '1:1', count: 1, runId, askedAt: NOW - 1 },
     ])
     const [first, second] = sent.map((input) => JSON.stringify(input))
-    expect(first).toBe(second?.replace('"model":"b"', '"model":"a"'))
+    expect(first).toBe(
+        second?.replace('"model":"b"', '"model":"a"').replace(String(NOW - 1), String(NOW)),
+    )
 })
 
 test.each<[AgentOptions, string]>([

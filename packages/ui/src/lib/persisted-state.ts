@@ -1,25 +1,13 @@
-import { useCallback, useMemo, useSyncExternalStore } from 'react'
+import { useSyncExternalStore } from 'react'
 import type { z } from 'zod'
 
-/** Everything on screen that shows a stored value, told when one is written. */
-const readers = new Set<() => void>()
+import { createSignal } from './signal'
+
+/** For everything on screen that shows a stored value. */
+const written = createSignal()
 
 /** What storage refused. Losing persistence is not worth breaking the interaction over. */
 const unsaved = new Map<string, string>()
-
-function subscribe(reader: () => void): () => void {
-    readers.add(reader)
-
-    return () => {
-        readers.delete(reader)
-    }
-}
-
-function tellReaders(): void {
-    for (const reader of readers) {
-        reader()
-    }
-}
 
 function read(key: string): string | null {
     try {
@@ -37,7 +25,7 @@ function write(key: string, raw: string): void {
         unsaved.set(key, raw)
     }
 
-    tellReaders()
+    written.announce()
 }
 
 /**
@@ -73,30 +61,25 @@ export function clearPersistedState(key: string): void {
         // Nothing was persisted in the first place, so nothing to forget.
     }
 
-    tellReaders()
+    written.announce()
 }
 
 /**
  * `useState`, except the value is restored on the next launch, validated on the
  * way in and shared by everything that uses the same key. A change is worked out
  * from the value as it is at that moment, so a screen that has been open for a
- * while never writes back an old copy. Writes are synchronous, which is fine at
- * this size: the composer stores one small object.
+ * while never writes back an old copy. Writes are synchronous, which is fine
+ * because everything that is stored this way is small.
  */
 export function usePersistedState<Schema extends z.ZodType>(
     key: string,
     schema: Schema,
     fallback: z.output<Schema>,
 ): readonly [z.output<Schema>, (change: (current: z.output<Schema>) => z.output<Schema>) => void] {
-    const raw = useSyncExternalStore(subscribe, () => read(key))
-    const value = useMemo(() => parse(raw, schema, fallback), [fallback, raw, schema])
+    const raw = useSyncExternalStore(written.subscribe, () => read(key))
 
-    const store = useCallback(
-        (change: (current: z.output<Schema>) => z.output<Schema>) => {
-            write(key, JSON.stringify(change(parse(read(key), schema, fallback))))
-        },
-        [fallback, key, schema],
-    )
-
-    return [value, store]
+    return [
+        parse(raw, schema, fallback),
+        (change) => write(key, JSON.stringify(change(parse(read(key), schema, fallback)))),
+    ]
 }

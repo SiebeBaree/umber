@@ -32,6 +32,7 @@ const bridge: UmberBridge = {
         answer: (question, answer) => ipcRenderer.invoke(MCP_CHANNELS.answer, question, answer),
         apps: () => ipcRenderer.invoke(MCP_CHANNELS.apps),
         connect: (app) => ipcRenderer.invoke(MCP_CHANNELS.connect, app),
+        disconnect: (app) => ipcRenderer.invoke(MCP_CHANNELS.disconnect, app),
         onStatus: (listener) => {
             const receive = (_event: IpcRendererEvent, status: McpStatus) => listener(status)
             ipcRenderer.on(MCP_CHANNELS.changed, receive)
@@ -66,6 +67,7 @@ const bridge: UmberBridge = {
         folder: () => ipcRenderer.invoke(LIBRARY_CHANNELS.folder),
         chooseFolder: () => ipcRenderer.invoke(LIBRARY_CHANNELS.chooseFolder),
         openFolder: () => ipcRenderer.invoke(LIBRARY_CHANNELS.openFolder),
+        missing: (ids: readonly string[]) => ipcRenderer.invoke(LIBRARY_CHANNELS.missing, ids),
         save: (file: LibraryFile) => ipcRenderer.invoke(LIBRARY_CHANNELS.save, file),
         trash: (ids: readonly string[]) => ipcRenderer.invoke(LIBRARY_CHANNELS.trash, ids),
         trashAll: () => ipcRenderer.invoke(LIBRARY_CHANNELS.trashAll),
@@ -80,11 +82,8 @@ const bridge: UmberBridge = {
     os: toOperatingSystem(process.platform),
     versions: {
         // Absent only if the window was created without the switch, which no
-        // code path does; the fallback keeps the footer from reading "undefined".
+        // code path does; the fallback keeps the settings from reading "undefined".
         app: readAppVersionArgument(process.argv) ?? 'unknown',
-        electron: process.versions.electron,
-        chrome: process.versions.chrome,
-        node: process.versions.node,
     },
     vault: {
         list: () => ipcRenderer.invoke(VAULT_CHANNELS.list),

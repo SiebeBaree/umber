@@ -1,28 +1,18 @@
-import {
-    useCallback,
-    useEffect,
-    useMemo,
-    useState,
-    type Dispatch,
-    type SetStateAction,
-} from 'react'
+import { useEffect, useEffectEvent } from 'react'
 
-import { assetCapabilitiesOf, type GenerationMode, type Model, type Offer } from './catalog'
+import { PASSING_MS, useNotifications } from '../notifications/notifications-context'
+import { assetCapabilitiesOf, type Model, type Offer } from './catalog'
 import { useComparison, type Comparison } from './comparison'
+import type { ModeSettings } from './settings/schema'
 import { useComposerSettings, type ComposerSettingsApi } from './settings/use-composer-settings'
 import { limitOf, takesPicture, type ComposerSource } from './source'
 import { useComposerAssets, type ComposerAssets } from './use-composer-assets'
+import type { Draft } from './use-drafts'
 import { useOffers, type PricedOffers } from './use-offers'
 
-/**
- * Everything chosen for the next run: the mode, the model and its settings,
- * the files, and the models it is compared with. Sending it is `useSend`.
- */
+/** A draft with everything that follows from it: who makes it, how and for how much. Sending it is `useSend`. */
 export interface Composer {
-    readonly mode: GenerationMode
-    readonly setMode: (mode: GenerationMode) => void
-    readonly prompt: string
-    readonly setPrompt: Dispatch<SetStateAction<string>>
+    readonly draft: Draft
     readonly choices: ComposerSettingsApi
     readonly assets: ComposerAssets
     readonly comparison: Comparison
@@ -32,68 +22,61 @@ export interface Composer {
     /** What one picture or clip costs with some other offer. */
     readonly priceOf: (offer: Offer) => number | null
     /**
-     * Whether a model can work with the pictures that go along. Choosing one that
-     * takes fewer lets go of the rest and says so. A comparison is stricter.
+     * Whether a model can work with pictures at all, when some go along. Choosing
+     * one that takes fewer lets go of the rest and says so. A comparison is stricter.
      */
-    readonly fits: (model: Model) => boolean
+    readonly takesAttached: (model: Model) => boolean
 }
 
-/**
- * A model that is compared only takes part while it can take every picture:
- * without one it would be asked, and paid, for something else than the others.
- */
-function useComposerComparison(
-    mode: GenerationMode,
-    { model, update }: ComposerSettingsApi,
-    pictures: number,
-    say: (notice: string) => void,
-): Comparison {
-    const select = useCallback((modelId: string) => update({ modelId }), [update])
-    const takesAll = useCallback(
-        (candidate: Model) => pictures <= assetCapabilitiesOf(candidate).maxReferences,
-        [pictures],
+/** Says which models of a comparison have to sit this one out. */
+function useLeftOutNotice(leftOut: readonly Model[]) {
+    const { notify } = useNotifications()
+    const reasons = leftOut.map((model) => `${limitOf(model)}.`).join(' ')
+    const say = useEffectEvent(() =>
+        notify({ title: 'Not compared', body: reasons, lifetime: PASSING_MS }),
     )
-    const comparison = useComparison(mode, model.id, select, takesAll)
-    const { leftOut } = comparison
 
     useEffect(() => {
-        if (leftOut.length > 0) {
-            say(`Not compared. ${leftOut.map((each) => `${limitOf(each)}.`).join(' ')}`)
+        if (reasons !== '') {
+            say()
         }
-    }, [leftOut, say])
-
-    return comparison
+    }, [reasons])
 }
 
-export function useComposer(source?: ComposerSource): Composer {
-    const [prompt, setPrompt] = useState('')
-    const [mode, setMode] = useState<GenerationMode>(source?.mode ?? 'image')
-    const choices = useComposerSettings(mode, source)
-    const assets = useComposerAssets(choices.model, source)
+/** Without a picture there is no shape to take from it. The choice is back with the next one. */
+function withoutPicture({ model, settings }: ComposerSettingsApi): ModeSettings {
+    const [usual] = model.aspectRatios
 
-    const files = useMemo(() => {
-        const attached = assets.assets.map(({ file }) => file)
+    return settings.aspectRatio === 'first-image' ? { ...settings, aspectRatio: usual } : settings
+}
 
-        return source === undefined ? attached : [source.file, ...attached]
-    }, [assets.assets, source])
-    const fits = useCallback(
-        (candidate: Model) => files.length === 0 || takesPicture(candidate),
-        [files.length],
-    )
-    const comparison = useComposerComparison(mode, choices, files.length, assets.say)
-    const { offers, priceOf } = useOffers(choices, comparison.others, files)
+export function useComposer(draft: Draft, source?: ComposerSource): Composer {
+    const hasSource = source !== undefined
+    const chosen = useComposerSettings(draft, hasSource)
+    const assets = useComposerAssets(draft, chosen.model, hasSource)
+    const count = draft.pictures.length + (hasSource ? 1 : 0)
+    const choices = count > 0 ? chosen : { ...chosen, settings: withoutPicture(chosen) }
+
+    // A model that is compared only takes part while it can take every picture:
+    // without one it would be asked, and paid, for something else than the others.
+    const comparison = useComparison(draft, choices, (model) => {
+        return count <= assetCapabilitiesOf(model).maxReferences
+    })
+    useLeftOutNotice(comparison.leftOut)
+
+    const { offers, priceOf } = useOffers(choices, comparison.others, {
+        count,
+        first: source?.ratio ?? draft.pictures[0]?.file,
+    })
 
     return {
-        mode,
-        setMode,
-        prompt,
-        setPrompt,
+        draft,
         choices,
         assets,
         comparison,
         source,
         offers,
         priceOf,
-        fits,
+        takesAttached: (model) => count === 0 || takesPicture(model),
     }
 }

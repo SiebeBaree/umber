@@ -1,8 +1,9 @@
 import { httpFetch } from '../../lib/http'
 import { alibabaApiRoot, alibabaHeadersOf, toAlibabaError } from './alibaba'
+import { encodeDataUri } from './base64'
 import { GenerationError, nothingToFollowError, offlineError } from './errors'
 import type { EngineRequest } from './request'
-import { awaitJob, encodeDataUri, fetchBinary, readJson, submitOrResume } from './shared'
+import { awaitJob, fetchBinary, readJson, submitOrResume } from './shared'
 
 /**
  * Wan, split from the Qwen image module because it is a different lifecycle:
@@ -33,11 +34,13 @@ const WORKSPACE_VIDEO_MODELS: Readonly<Record<string, string>> = {
 async function wanBody(request: EngineRequest): Promise<Record<string, unknown>> {
     const { firstFrame, lastFrame, references } = request
     if (lastFrame !== undefined && firstFrame === undefined) {
-        throw new GenerationError('Wan needs a start frame when an end frame is attached.')
+        throw new GenerationError(
+            'Wan takes a last frame only with a first frame. Add a first frame or remove the last one.',
+        )
     }
     if (references.length > 0 && (firstFrame !== undefined || lastFrame !== undefined)) {
         throw new GenerationError(
-            'Wan takes either frames or reference images. Remove one or the other.',
+            'Wan takes frames or reference pictures, not both. Remove one or the other.',
         )
     }
     const media = [

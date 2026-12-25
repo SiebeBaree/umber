@@ -1,5 +1,6 @@
+import babel from '@rolldown/plugin-babel'
 import tailwindcss from '@tailwindcss/vite'
-import react from '@vitejs/plugin-react'
+import react, { reactCompilerPreset } from '@vitejs/plugin-react'
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 import type { UserConfig } from 'vite'
 
@@ -13,12 +14,12 @@ import type { UserConfig } from 'vite'
  */
 
 /**
- * The renderer's build recipe, exported so `vite.preview.config.ts` can serve
- * the identical renderer in a plain browser — one definition, so the preview
- * cannot drift from what Electron ships.
+ * How the renderer is built. `vite.preview.config.ts` uses the same recipe, so the
+ * preview in a browser is what Electron ships. The React Compiler memoizes the
+ * UI, so its source does not have to.
  */
 export const rendererConfig: UserConfig = {
-    plugins: [react(), tailwindcss()],
+    plugins: [react(), babel({ presets: [reactCompilerPreset()] }), tailwindcss()],
     // 5174 whenever it's free, so a single `pnpm dev` stays predictable —
     // but not strict: parallel worktree sessions each run their own dev
     // server, so a busy port slides to the next open one and Electron

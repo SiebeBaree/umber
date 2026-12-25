@@ -65,11 +65,11 @@ export function ratioParts(ratio: AspectRatio): {
     return { width, height }
 }
 
-/** The ratio in CSS `aspect-ratio` syntax — `'3:2'` becomes `'3 / 2'`. */
-export function ratioToCss(ratio: AspectRatio): string {
+/** How wide it is for its height. */
+export function ratioOf(ratio: AspectRatio): number {
     const { height, width } = ratioParts(ratio)
 
-    return `${width} / ${height}`
+    return width / height
 }
 
 // Kling Image 4.0 and Nano Banana 3 render an 8K tier.
@@ -132,7 +132,7 @@ export function priceAt(price: Price, context: PriceContext, cheapest: string): 
  * What a video model accepts for clip length. Some publish a handful of fixed
  * lengths, others any whole second inside a range, so both are expressible.
  */
-export type DurationRule =
+type DurationRule =
     | { readonly kind: 'list'; readonly seconds: readonly [number, ...number[]] }
     | { readonly kind: 'range'; readonly min: number; readonly max: number; readonly step: number }
 
@@ -205,10 +205,17 @@ interface ModelBase {
     readonly aspectRatios: readonly [AspectRatio, ...AspectRatio[]]
 }
 
+/** The most pictures one send asks a model for, also when it can make more. */
+export const MOST_OUTPUTS = 4
+
+export function outputLimit({ maxOutputs }: ImageModel): number {
+    return Math.min(MOST_OUTPUTS, maxOutputs)
+}
+
 export interface ImageModel extends ModelBase {
     readonly kind: 'image'
     readonly resolutions: readonly [ImageResolution, ...ImageResolution[]]
-    /** Most images this model will return in one request; the stepper caps at 4. */
+    /** Most images this model will return in one request, see `outputLimit`. */
     readonly maxOutputs: number
     /**
      * Set where a request can name any shape, not only a listed one: how many

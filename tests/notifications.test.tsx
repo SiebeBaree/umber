@@ -1,23 +1,28 @@
-import { act, StrictMode } from 'react'
+import { act, StrictMode, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-import { NotificationStack } from '../packages/ui/src/features/notifications/notification-stack'
 import {
     NotificationsProvider,
+    undoWith,
     useNotifications,
     type NotificationsApi,
 } from '../packages/ui/src/features/notifications/notifications-context'
+import { Toast } from '../packages/ui/src/features/shell/toast'
 
 /**
  * The notices: bad news waits to be dismissed, a confirmation leaves when its
- * time is up, and the column never outgrows the corner it lives in.
+ * time is up or when there is something newer to say, and only a few are kept.
  */
 
 const store: { api: NotificationsApi | null } = { api: null }
 
 function Probe() {
-    store.api = useNotifications()
+    const notifications = useNotifications()
+
+    useEffect(() => {
+        store.api = notifications
+    })
 
     return null
 }
@@ -39,7 +44,7 @@ function mount() {
             <StrictMode>
                 <NotificationsProvider>
                     <Probe />
-                    <NotificationStack />
+                    <Toast className="" />
                 </NotificationsProvider>
             </StrictMode>,
         )
@@ -48,7 +53,7 @@ function mount() {
 
 function notify(title: string) {
     act(() => {
-        api().notify(title, 'why it happened')
+        api().notify({ title, body: 'why it happened' })
     })
 }
 
@@ -75,11 +80,11 @@ afterEach(() => {
 test('a notice stays until it is dismissed', () => {
     mount()
 
-    notify('Your image didn’t come out')
+    notify('Your picture didn’t come out')
 
     const notice = api().notifications[0]
 
-    expect(notice?.title).toBe('Your image didn’t come out')
+    expect(notice?.title).toBe('Your picture didn’t come out')
 
     act(() => {
         api().dismiss(notice?.id ?? '')
@@ -88,7 +93,7 @@ test('a notice stays until it is dismissed', () => {
     expect(api().notifications).toEqual([])
 })
 
-test('the column never grows past what fits in the corner', () => {
+test('only the latest few are kept', () => {
     mount()
 
     for (const title of ['first', 'second', 'third', 'fourth', 'fifth']) {
@@ -105,15 +110,44 @@ test('the column never grows past what fits in the corner', () => {
     ])
 })
 
+test('a confirmation is old news as soon as there is another notice', () => {
+    mount()
+    act(() => {
+        api().notify({ title: 'Copied', lifetime: 8000 })
+    })
+    notify('Your picture didn’t come out')
+    act(() => {
+        api().notify({ title: 'Saved', lifetime: 8000 })
+    })
+
+    expect(api().notifications.map(({ title }) => title)).toEqual([
+        'Your picture didn’t come out',
+        'Saved',
+    ])
+    // The latest is the one on screen.
+    expect(document.body.textContent).toBe('Saved')
+})
+
+test('a notice that takes something back outlives newer ones', () => {
+    mount()
+    act(() => {
+        api().notify({ title: 'Deleted', lifetime: 8000, action: undoWith(() => {}) })
+        api().notify({ title: 'Copied', lifetime: 8000 })
+        api().notify({ title: 'Saved', lifetime: 8000 })
+    })
+
+    expect(api().notifications.map(({ title }) => title)).toEqual(['Deleted', 'Saved'])
+})
+
 test('a confirmation leaves by itself, but not from under the pointer', () => {
     vi.useFakeTimers()
     mount()
 
     act(() => {
-        api().notify('Deleted', null, { lifetime: 8000 })
+        api().notify({ title: 'Deleted', lifetime: 8000 })
     })
 
-    const card = document.querySelector('li')
+    const card = document.querySelector('[aria-live] > div')
     wait(7000)
     act(() => {
         card?.dispatchEvent(new MouseEvent('pointerover', { bubbles: true }))
@@ -133,10 +167,10 @@ test('the action of a notice runs once and takes the notice down', () => {
     mount()
 
     act(() => {
-        api().notify('Deleted', null, { action: { label: 'Undo', run: undo } })
+        api().notify({ title: 'Deleted', action: { label: 'Undo', run: undo } })
     })
     act(() => {
-        document.querySelector<HTMLButtonElement>('li button')?.click()
+        document.querySelector('button')?.click()
     })
 
     expect(undo).toHaveBeenCalledTimes(1)

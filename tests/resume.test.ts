@@ -108,7 +108,7 @@ test('a refused submit hands over no ticket', async () => {
     vi.mocked(httpFetch).mockResolvedValueOnce(Response.json({}, { status: 429 }))
     await expect(
         runGeneration(modelRequest('grok-imagine-video-1-5', { onAccepted })),
-    ).rejects.toThrow('rate limiting')
+    ).rejects.toThrow('too many requests')
     expect(onAccepted).not.toHaveBeenCalled()
 })
 

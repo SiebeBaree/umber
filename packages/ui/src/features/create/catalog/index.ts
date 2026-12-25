@@ -1,5 +1,5 @@
 import { IMAGE_MODELS as LISTED_IMAGE_MODELS } from './image-models'
-import type { Company, CompanyId, ImageModel, MakerId, Model } from './types'
+import type { Company, CompanyId, ImageModel, Model } from './types'
 import { VIDEO_MODELS as LISTED_VIDEO_MODELS } from './video-models'
 
 export * from './types'
@@ -51,8 +51,6 @@ export const MODELS_BY_MODE = {
 } as const satisfies Readonly<Record<string, readonly Model[]>>
 
 export type GenerationMode = keyof typeof MODELS_BY_MODE
-
-export const GENERATION_MODES = ['image', 'video'] as const satisfies readonly GenerationMode[]
 
 /** A narrowing helper, so callers never cast between the two model shapes. */
 export function isImageModel(model: Model): model is ImageModel {
@@ -106,55 +104,12 @@ function newestModel(mode: GenerationMode): Model {
     )
 }
 
-interface ModelGroup {
-    readonly provider: Company
-    readonly models: readonly Model[]
-}
-
-/**
- * The catalog as the picker shows it: one group per vendor, ordered by how
- * recently each shipped anything, with that vendor's own models newest-first —
- * so whatever is current is always nearest the top.
- *
- * Pinning does not remove a model from here. A pinned model is *copied* to the
- * top of the list, not moved, so the vendor's line-up always reads complete and
- * a model never seems to vanish because you starred it.
- */
-export function groupModels(mode: GenerationMode): readonly ModelGroup[] {
-    const byProvider = new Map<MakerId, Model[]>()
-
-    for (const model of MODELS_BY_MODE[mode]) {
-        const existing = byProvider.get(model.provider)
-        if (existing === undefined) {
-            byProvider.set(model.provider, [model])
-        } else {
-            existing.push(model)
-        }
-    }
-
-    const groups = [...byProvider.entries()]
-        .map(([provider, models]) => ({
-            provider: PROVIDERS[provider],
-            models: models.toSorted((a, b) => b.releasedOn.localeCompare(a.releasedOn)),
-        }))
-        .toSorted((a, b) => newestRelease(b.models).localeCompare(newestRelease(a.models)))
-
-    return groups
-}
-
-function newestRelease(models: readonly Model[]): string {
-    return models.reduce(
-        (newest, model) => (model.releasedOn > newest ? model.releasedOn : newest),
-        '',
+/** Every model of a mode, by maker: whoever shipped something last comes first, with their newest on top. */
+export function modelsByMaker(mode: GenerationMode): readonly Model[] {
+    const newestFirst = MODELS_BY_MODE[mode].toSorted((a, b) =>
+        b.releasedOn.localeCompare(a.releasedOn),
     )
-}
+    const makers = new Set(newestFirst.map(({ provider }) => provider))
 
-/** The starred models, newest first, for the pinned group above the vendors. */
-export function starredModels(
-    mode: GenerationMode,
-    starred: ReadonlySet<string>,
-): readonly Model[] {
-    return MODELS_BY_MODE[mode]
-        .filter((model) => starred.has(model.id))
-        .toSorted((a, b) => b.releasedOn.localeCompare(a.releasedOn))
+    return [...makers].flatMap((maker) => newestFirst.filter(({ provider }) => provider === maker))
 }

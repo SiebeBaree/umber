@@ -1,19 +1,12 @@
-import {
-    createContext,
-    useCallback,
-    useContext,
-    useEffect,
-    useMemo,
-    useState,
-    type ReactNode,
-} from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 
+import { requiredContext } from '../../lib/required-context'
 import { localVault, type KeyVault, type VaultConnection } from './vault'
 
 /**
  * The single source of truth for which providers are connected. Loaded from
  * the vault once at startup, then kept in sync as keys are added and removed —
- * so the settings page, the model picker and the generate button all agree.
+ * so Settings, the list of models and the bar all agree.
  */
 export interface KeysApi {
     /** False until the vault has answered; gates "no keys yet" empty states. */
@@ -28,7 +21,9 @@ export interface KeysApi {
     readonly credentials: (providerId: string) => Promise<Readonly<Record<string, string>> | null>
 }
 
-const KeysContext = createContext<KeysApi | null>(null)
+const [KeysContext, useKeys] = requiredContext<KeysApi>('keys')
+
+export { useKeys }
 
 interface KeysProviderProps {
     readonly vault?: KeyVault | undefined
@@ -67,19 +62,13 @@ function useVaultList(vault: KeyVault) {
         let cancelled = false
 
         const load = async () => {
-            try {
-                const kept = await openVault(vault)
+            // One that cannot be read behaves as an empty one. Connecting a key
+            // again says what is wrong, if it still is.
+            const kept = await openVault(vault).catch(() => [])
 
-                if (!cancelled) {
-                    setConnections(kept)
-                }
-            } catch {
-                // An unreadable vault behaves as an empty one; connecting a key
-                // again will surface the underlying problem if it persists.
-            } finally {
-                if (!cancelled) {
-                    setReady(true)
-                }
+            if (!cancelled) {
+                setConnections(kept)
+                setReady(true)
             }
         }
 
@@ -96,56 +85,28 @@ function useVaultList(vault: KeyVault) {
 export function KeysProvider({ children, vault = localVault }: KeysProviderProps) {
     const { connections, ready, setConnections } = useVaultList(vault)
 
-    const connect = useCallback(
-        async (providerId: string, credentials: Readonly<Record<string, string>>) => {
-            const saved = await vault.save({
-                providerId,
-                credentials,
-                keyTail: keyTailOf(credentials),
-            })
+    /** The list without a provider, and with what takes its place. */
+    const replace = (providerId: string, next: readonly VaultConnection[]) =>
+        setConnections((current) => [
+            ...current.filter((connection) => connection.providerId !== providerId),
+            ...next,
+        ])
 
-            setConnections((current) => [
-                ...current.filter((connection) => connection.providerId !== providerId),
-                saved,
-            ])
+    const api: KeysApi = {
+        ready,
+        connections,
+        connectedProviders: new Set(connections.map(({ providerId }) => providerId)),
+        connect: async (providerId, credentials) => {
+            const keyTail = keyTailOf(credentials)
+
+            replace(providerId, [await vault.save({ providerId, credentials, keyTail })])
         },
-        [vault, setConnections],
-    )
-
-    const remove = useCallback(
-        async (providerId: string) => {
+        remove: async (providerId) => {
             await vault.remove(providerId)
-
-            setConnections((current) =>
-                current.filter((connection) => connection.providerId !== providerId),
-            )
+            replace(providerId, [])
         },
-        [vault, setConnections],
-    )
-
-    const credentials = useCallback((providerId: string) => vault.credentials(providerId), [vault])
-
-    const value = useMemo<KeysApi>(
-        () => ({
-            ready,
-            connections,
-            connectedProviders: new Set(connections.map((connection) => connection.providerId)),
-            connect,
-            remove,
-            credentials,
-        }),
-        [ready, connections, connect, remove, credentials],
-    )
-
-    return <KeysContext.Provider value={value}>{children}</KeysContext.Provider>
-}
-
-export function useKeys(): KeysApi {
-    const api = useContext(KeysContext)
-
-    if (api === null) {
-        throw new Error('useKeys must be used inside a KeysProvider')
+        credentials: (providerId) => vault.credentials(providerId),
     }
 
-    return api
+    return <KeysContext value={api}>{children}</KeysContext>
 }

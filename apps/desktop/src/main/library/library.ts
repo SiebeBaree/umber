@@ -1,5 +1,5 @@
 import { access, mkdir, open, readFile, rename, rm, writeFile } from 'node:fs/promises'
-import { basename, dirname, join } from 'node:path'
+import { basename, dirname, isAbsolute, join } from 'node:path'
 
 import type { LibraryFile } from '@umber/ui/library'
 import { z } from 'zod'
@@ -59,16 +59,17 @@ async function claimName(
 /**
  * Writes a creation and its details, or neither. The bytes go to a hidden file
  * first and get their name once they are all on the disk, so a crash never
- * leaves half a picture. Resolves with the path.
+ * leaves half a picture. Resolves with the path, or with null for anything but a
+ * picture or a clip.
  */
 async function writeCreation(
     folder: string,
     { id, bytes, details }: LibraryFile,
     owned: ReadonlySet<string>,
-): Promise<string> {
+): Promise<string | null> {
     const file = withAiLabel(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength))
     const extension = extensionOf(file)
-    if (extension === null) throw new Error('Only pictures and clips go in the folder')
+    if (extension === null) return null
 
     const unfinished = join(folder, DETAILS_FOLDER, `${id}.tmp`)
     const written = [unfinished]
@@ -90,7 +91,7 @@ async function writeCreation(
 const indexSchema = z.object({
     /** Absent until someone picks another folder than the usual one. */
     folder: z.string().optional(),
-    /** Creation id to the file it was written to. */
+    /** Every file that was written, with the id of its creation. */
     files: z.record(z.string(), z.string()),
 })
 
@@ -105,10 +106,10 @@ interface LibraryOptions {
 
 /**
  * The gallery's copies in a normal folder. Files are the owner's: they may be
- * renamed, moved or deleted at any time, and one that is gone counts as never
- * saved. Its name still belongs to that creation. One operation at a time, so
- * two saves cannot want the same name and the index on disk is always the last
- * one written.
+ * renamed, moved or deleted at any time, and one that is gone only comes back
+ * when its creation is saved again. Its name still belongs to that creation. One
+ * operation at a time, so two saves cannot want the same name and the index on
+ * disk is always the last one written.
  */
 export class Library {
     private queue: Promise<unknown> = Promise.resolve()
@@ -116,6 +117,7 @@ export class Library {
     private constructor(
         private readonly options: LibraryOptions,
         private chosenFolder?: string | undefined,
+        /** Path to creation id. A creation has one in every folder it was saved to. */
         private readonly files = new Map<string, string>(),
     ) {}
 
@@ -123,7 +125,11 @@ export class Library {
         try {
             const stored: unknown = JSON.parse(await readFile(options.indexPath, 'utf8'))
             const { files, folder } = indexSchema.parse(stored)
-            return new Library(options, folder, new Map(Object.entries(files)))
+            // The first builds with a folder wrote them the other way around.
+            const byPath = Object.entries(files).map(([path, id]) =>
+                isAbsolute(path) ? ([path, id] as const) : ([id, path] as const),
+            )
+            return new Library(options, folder, new Map(byPath))
         } catch {
             // Nothing saved yet, or nothing readable. The pictures themselves are not affected.
             return new Library(options)
@@ -142,20 +148,33 @@ export class Library {
         })
     }
 
-    /** Does nothing for a creation that still has its file. */
-    save(file: LibraryFile): Promise<void> {
+    /** Which of these never got a file. One that was moved or deleted since did get it. */
+    missing(ids: readonly string[]): readonly string[] {
+        const saved = new Set(this.files.values())
+        return ids.filter((id) => !saved.has(id))
+    }
+
+    /**
+     * Sees to it that the creation has a file in the folder in use. The ones in
+     * earlier folders stay. Resolves with false when it is no picture or clip.
+     */
+    save(file: LibraryFile): Promise<boolean> {
         return this.serialize(async () => {
-            if ((await this.existing(file.id)) !== undefined) return
             const { folder } = this
+            const before = await this.existing(file.id)
+            if (before !== undefined && this.isInFolder(before)) return true
             const made = await mkdir(join(folder, DETAILS_FOLDER), { recursive: true })
             if (made !== undefined) this.options.hide(join(folder, DETAILS_FOLDER))
-            this.files.set(file.id, await writeCreation(folder, file, this.namesBesides(file.id)))
+            const path = await writeCreation(folder, file, this.namesBesides(file.id))
+            if (path === null) return false
+            this.files.set(path, file.id)
             await this.persist()
+            return true
         })
     }
 
     trash(ids: readonly string[]): Promise<void> {
-        return this.serialize(() => this.trashEach(ids))
+        return this.serialize(() => this.trashEach(ids.flatMap((id) => this.pathsOf(id))))
     }
 
     /**
@@ -170,39 +189,49 @@ export class Library {
         })
     }
 
-    /** The path of the creation's file, unless there is none any more. */
+    /** Where the creation's file is, unless there is none any more. */
     pathOf(id: string): Promise<string | undefined> {
         return this.serialize(() => this.existing(id))
     }
 
     /** Every name that belongs to another creation, folded. */
     private namesBesides(id: string): ReadonlySet<string> {
-        const others = [...this.files].filter(([other]) => other !== id)
-        return new Set(others.map(([, path]) => folded(path)))
+        const others = [...this.files].filter(([, other]) => other !== id)
+        return new Set(others.map(([path]) => folded(path)))
     }
 
+    private pathsOf(id: string): readonly string[] {
+        return [...this.files].flatMap(([path, owner]) => (owner === id ? path : []))
+    }
+
+    private isInFolder(path: string): boolean {
+        return folded(path) === folded(join(this.folder, basename(path)))
+    }
+
+    /** The one in the folder in use, or else the last one that is still there. */
     private async existing(id: string): Promise<string | undefined> {
-        const path = this.files.get(id)
-        return path !== undefined && (await exists(path)) ? path : undefined
+        const paths = this.pathsOf(id)
+        const isThere = await Promise.all(paths.map((path) => exists(path)))
+        const found = paths.filter((_, index) => isThere[index])
+        return found.find((path) => this.isInFolder(path)) ?? found.at(-1)
     }
 
     /** Tries every file, and rejects at the end when some would not go. */
-    private async trashEach(ids: readonly string[]): Promise<void> {
-        const kept: string[] = []
-        for (const id of ids) {
+    private async trashEach(paths: readonly string[]): Promise<void> {
+        for (const path of paths) {
             // oxlint-disable-next-line eslint/no-await-in-loop -- The system trash takes one at a time.
-            if (await this.trashOne(id)) this.files.delete(id)
-            else kept.push(id)
+            if (await this.trashOne(path)) this.files.delete(path)
         }
         await this.persist()
+        const kept = paths.filter((path) => this.files.has(path))
         if (kept.length > 0) throw new Error(`${kept.length} files would not go to the trash`)
     }
 
-    private async trashOne(id: string): Promise<boolean> {
-        const path = this.files.get(id)
-        if (path === undefined) return true
+    private async trashOne(path: string): Promise<boolean> {
         try {
             if (await exists(path)) await this.options.moveToTrash(path)
+            // On a drive that is not plugged in, or in a folder that was renamed, it is still there.
+            else if (!(await exists(dirname(path)))) return false
             const details = detailsPath(path)
             // Out of sight, so where there is no trash nobody else would ever delete them.
             if (await exists(details)) {

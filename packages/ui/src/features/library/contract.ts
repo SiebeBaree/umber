@@ -35,16 +35,23 @@ export interface LibraryBridge {
     chooseFolder(): Promise<string>
     /** Shows the folder itself in Finder or Explorer. */
     openFolder(): Promise<void>
-    /** Does nothing for a creation that still has its file. Rejects when the folder cannot be written. */
-    save(file: LibraryFile): Promise<void>
+    /** Which of these never got a file. One that was moved or deleted since did get it. */
+    missing(ids: readonly string[]): Promise<readonly string[]>
     /**
-     * Moves the files to the system trash. Ids without a file are skipped, and
-     * so is a file that was moved or deleted. Rejects when some would not go,
-     * after trying them all.
+     * Sees to it that the creation has a file in the folder in use, and does
+     * nothing when it has one there. Resolves with false for anything but a
+     * picture or a video, which gets none. Rejects when the folder cannot be written.
+     */
+    save(file: LibraryFile): Promise<boolean>
+    /**
+     * Moves the files to the system trash, also those in earlier folders. Ids
+     * without a file are skipped, and so is a file that was moved or deleted.
+     * Rejects when some would not go, after trying them all. A file in a folder
+     * that is away counts as one of those.
      */
     trash(ids: readonly string[]): Promise<void>
     /**
-     * The same for every file Umber wrote, for Erase all data, and later files go
+     * The same for every file Umber wrote, for the settings page's erase, and later files go
      * to the usual folder again. The shell goes by its own list, so files that
      * would not go can be tried again when the gallery no longer knows them.
      */

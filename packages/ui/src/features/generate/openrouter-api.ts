@@ -82,7 +82,7 @@ export async function openRouterError(response: Response): Promise<GenerationErr
 
     if (status === 413) {
         return new GenerationError(
-            'This is too much for OpenRouter to take at once. Use a shorter prompt or smaller images.',
+            'This is too much for OpenRouter to take at once. Use a shorter prompt or smaller pictures.',
         )
     }
 

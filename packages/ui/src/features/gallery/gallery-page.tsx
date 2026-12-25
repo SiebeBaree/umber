@@ -1,49 +1,95 @@
-import { useViewer } from '../viewer/viewer-context'
-import { useGalleryShortcuts, useOpenEntry, useTileActions } from './gallery-actions'
-import { useGallery, useSearchable } from './gallery-context'
-import { NothingToShow } from './gallery-empty-state'
-import { SearchBar } from './search-bar'
-import { SelectionDock } from './selection-dock'
-import { useGalleryEntries } from './use-gallery-entries'
-import { useGallerySelection } from './use-gallery-selection'
+import { FolderPlus } from 'lucide-react'
+import { useState } from 'react'
+
+import { Button, IconButton } from '../../components/ui/button'
+import { Popover, PopoverContent, PopoverTrigger } from '../../components/ui/popover'
+import { Tabs } from '../../components/ui/tabs'
+import { useShortcut, type Shortcut } from '../../lib/use-shortcut'
+import { HeadRow } from '../navigation/head-row'
+import { FolderName } from './folder-name'
+import { useFiling, useFolders } from './folders'
+import { useGallery } from './gallery-context'
+import { useGalleryTabs } from './gallery-tabs'
+import { folderTab, useGalleryView } from './gallery-view'
 import { Wall } from './wall'
 
-/**
- * The gallery: the wall, and what floats over it. A search field when asked for,
- * and a dock while something is selected.
- */
-export function GalleryPage() {
-    const { search } = useGallery()
-    const { isOpen } = useViewer()
-    const gallery = useGalleryEntries()
-    const { marquee, select, selected, selection } = useGallerySelection(gallery.entries)
-    const actions = useTileActions(useOpenEntry(gallery.entries), select)
-    const searchable = useSearchable()
+const SELECT_ALL: Shortcut = { key: 'a', meta: true }
+const DELETE: Shortcut = { key: 'Backspace' }
 
-    useGalleryShortcuts(gallery, selection, !isOpen)
+/** Makes a folder and goes there, with whatever is selected. */
+function NewFolder() {
+    const { openTab, selection, tab } = useGalleryView()
+    const { make } = useFolders()
+    const fileUnder = useFiling()
+    const [isOpen, setOpen] = useState(false)
+
+    const add = (name: string) => {
+        const folder = make(name)
+
+        if (tab !== 'deleted' && selection.ids.length > 0) {
+            void fileUnder(selection.ids, folder)
+        }
+
+        openTab(folderTab(folder))
+        setOpen(false)
+    }
+
+    return (
+        <Popover onOpenChange={setOpen} open={isOpen}>
+            <PopoverTrigger asChild>
+                <IconButton icon={FolderPlus} label="New folder" />
+            </PopoverTrigger>
+            <PopoverContent align="start">
+                <FolderName onName={add} />
+            </PopoverContent>
+        </Popover>
+    )
+}
+
+function GalleryHead() {
+    const { openTab, selection, shown, tab } = useGalleryView()
+    const tabs = useGalleryTabs()
+    const canSelect = shown.length > 0 && selection.ids.length === 0
+
+    return (
+        <HeadRow>
+            <Tabs
+                className="scroll-row"
+                label="Gallery"
+                onChange={openTab}
+                tabs={tabs}
+                value={tab}
+            />
+            <NewFolder />
+            {canSelect ? (
+                <Button className="ms-auto" look="quiet" onClick={selection.selectAll}>
+                    Select all
+                </Button>
+            ) : null}
+        </HeadRow>
+    )
+}
+
+/** Everything that was ever made. `open` is the picture that is open on top of it. */
+export function GalleryPage({ open }: { readonly open: string | undefined }) {
+    const { selection, tab } = useGalleryView()
+    const { remove } = useGallery()
+    const isAway = open !== undefined
+
+    useShortcut(SELECT_ALL, selection.selectAll, !isAway)
+    useShortcut(
+        DELETE,
+        () => {
+            remove(selection.ids)
+            selection.clear()
+        },
+        !isAway && tab !== 'deleted' && selection.ids.length > 0,
+    )
 
     return (
         <>
-            <SearchBar enabled={searchable && !isOpen} known={gallery.known} />
-
-            {gallery.loaded && gallery.entries.length === 0 ? (
-                <NothingToShow searching={gallery.searching} />
-            ) : (
-                <Wall
-                    actions={actions}
-                    entries={gallery.entries}
-                    marquee={marquee}
-                    search={search}
-                    selection={selection}
-                />
-            )}
-
-            <SelectionDock
-                actions={actions}
-                inTrash={gallery.inTrash}
-                onClear={selection.clear}
-                selected={selected}
-            />
+            {isAway ? null : <GalleryHead />}
+            <Wall open={open} />
         </>
     )
 }

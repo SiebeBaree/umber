@@ -29,10 +29,10 @@ export function kindsOf(access: AgentAccess): readonly MediaKind[] {
 
 /** Throws what the agent should tell the user when the settings do not allow `kind`. */
 export function requireAllowed({ access, enabled }: McpSettings, kind: MediaKind): void {
-    if (!enabled) throw new AgentError('The user turned MCP off in Umber Settings.')
+    if (!enabled) throw new AgentError('The user turned agents off in Umber Settings.')
     if (!kindsOf(access).includes(kind))
         throw new AgentError(
-            `The user has ${kind}s turned off for agents. Ask them to allow ${kind}s under MCP in Umber Settings.`,
+            `The user has ${kind}s turned off for agents. Ask them to allow ${kind}s under Agents in Umber Settings.`,
         )
 }
 

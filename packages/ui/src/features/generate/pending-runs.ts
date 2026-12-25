@@ -1,4 +1,4 @@
-import { hasLocalDb, withStores } from '../gallery/local-db'
+import { readStore, writeStores } from '../gallery/local-db'
 import type { RunningJob } from './job'
 
 /**
@@ -23,37 +23,14 @@ export function isLastTry({ startedAt = 0 }: RunningJob): boolean {
     return Date.now() - startedAt > WEEK
 }
 
-const memory = new Map<string, PendingRun>()
-
-export async function savePendingRun(run: PendingRun): Promise<void> {
-    if (!hasLocalDb()) {
-        memory.set(run.id, run)
-
-        return
-    }
-
-    await withStores(['runs'], 'readwrite', (store) => store('runs').put(run))
+export function savePendingRun(run: PendingRun): Promise<void> {
+    return writeStores(['runs'], (store) => store('runs').put(run))
 }
 
-export async function removePendingRun(id: string): Promise<void> {
-    if (!hasLocalDb()) {
-        memory.delete(id)
-
-        return
-    }
-
-    await withStores(['runs'], 'readwrite', (store) => {
-        store('runs').delete(id)
-
-        return null
-    })
+export function removePendingRun(id: string): Promise<void> {
+    return writeStores(['runs'], (store) => store('runs').delete(id))
 }
 
-export async function listPendingRuns(): Promise<readonly PendingRun[]> {
-    if (!hasLocalDb()) return [...memory.values()]
-
-    return (
-        (await withStores<PendingRun[]>(['runs'], 'readonly', (store) => store('runs').getAll())) ??
-        []
-    )
+export function listPendingRuns(): Promise<readonly PendingRun[]> {
+    return readStore<PendingRun[]>('runs', (store) => store.getAll())
 }

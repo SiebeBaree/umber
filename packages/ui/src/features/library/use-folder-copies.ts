@@ -1,9 +1,29 @@
-import { useCallback, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 
+import { allCreations } from '../gallery/creations-db'
 import type { CreationRecord } from '../gallery/records'
 import { useHost } from '../host/host-context'
 import { useNotifications } from '../notifications/notifications-context'
-import { saveToLibrary } from './save-to-library'
+import type { LibraryBridge } from './contract'
+import { copyToLibrary, NOT_IN_FOLDER, saveToLibrary } from './save-to-library'
+
+/** What never got a file, because it is older than the folder or the folder could not be written. */
+async function copyMissing(library: LibraryBridge) {
+    const kept = (await allCreations()).filter(({ deletedAt }) => deletedAt === undefined)
+    await copyToLibrary(library, await library.missing(kept.map(({ id }) => id)))
+}
+
+/** Once per start and without a word. What still does not get there is tried again on the next one. */
+function useCopyMissing(library: LibraryBridge | undefined) {
+    const hasStarted = useRef(false)
+
+    useEffect(() => {
+        if (library !== undefined && !hasStarted.current) {
+            hasStarted.current = true
+            copyMissing(library).catch(() => null)
+        }
+    }, [library])
+}
 
 /**
  * Copies what a run made to the folder, once it is safe in the gallery. It never
@@ -12,32 +32,25 @@ import { saveToLibrary } from './save-to-library'
  * A folder that cannot be written is reported once, not again for every run
  * after it, until a copy works again.
  */
-export function useFolderCopies(): (records: readonly CreationRecord[]) => void {
+export function useFolderCopies() {
     const { library } = useHost()
     const { notify } = useNotifications()
-    const reported = useRef(false)
+    const isReported = useRef(false)
+    useCopyMissing(library)
 
-    return useCallback(
-        (records) => {
-            if (library === undefined) {
-                return
+    return async (records: readonly CreationRecord[]) => {
+        if (library === undefined) {
+            return
+        }
+
+        try {
+            await Promise.all(records.map((record) => saveToLibrary(library, record)))
+            isReported.current = false
+        } catch {
+            if (!isReported.current) {
+                isReported.current = true
+                notify(NOT_IN_FOLDER)
             }
-
-            const copy = async () => {
-                try {
-                    await Promise.all(records.map((record) => saveToLibrary(library, record)))
-                    reported.current = false
-                } catch {
-                    if (!reported.current) {
-                        reported.current = true
-                        const folder = await library.folder().catch(() => 'your folder')
-                        notify('Not saved to your folder', `Umber could not save to ${folder}.`)
-                    }
-                }
-            }
-
-            void copy()
-        },
-        [library, notify],
-    )
+        }
+    }
 }

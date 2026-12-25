@@ -8,14 +8,21 @@ import {
 } from '../catalog'
 import { exactRatio } from '../first-image-ratio'
 import { reconcileToModel } from './reconcile'
-import type { ModeSettings } from './schema'
+import type { ModeSettings, RunSettings } from './schema'
 
 /** Smallest first, so the distance between two tiers is a number. */
 const RESOLUTIONS: readonly ImageResolution[] = ['1K', '2K', '4K', '8K']
 
+/** The sides of a shape that was stored, which can be any words. Nothing is near those, and nothing breaks. */
+function sidesOf(ratio: string) {
+    const [width = 1, height = 1] = ratio.split(':').map(Number)
+
+    return { width, height }
+}
+
 /** The closest shape on the model's list, which is the shape itself when it is there. */
 export function nearestListed(ratio: string, { aspectRatios }: Model): AspectRatio {
-    const [width = 1, height = 1] = ratio.split(':').map(Number)
+    const { height, width } = sidesOf(ratio)
     const off = (option: AspectRatio) => {
         const parts = ratioParts(option)
 
@@ -27,7 +34,7 @@ export function nearestListed(ratio: string, { aspectRatios }: Model): AspectRat
 
 /** The very shape on a model that can make it, also when it is not on its list, and else the closest listed one. */
 export function nearestRatio(ratio: string, model: Model): AspectRatio {
-    const [width = 1, height = 1] = ratio.split(':').map(Number)
+    const { height, width } = sidesOf(ratio)
 
     return (
         (isImageModel(model) ? exactRatio(width, height, model) : undefined) ??
@@ -43,16 +50,16 @@ function nearestResolution(resolution: string, model: ImageModel): ImageResoluti
 }
 
 /**
- * One prompt sent to a model it was not set up for: the closest shape and size
- * that model has. Choosing a model resets what it lacks to its own default
+ * What a model of a comparison is asked for: one picture, in the closest shape
+ * and size it has. Choosing a model resets what it lacks to its own default
  * instead, but there the new values are on screen before anything runs.
  */
-export function nearestShape(settings: ModeSettings, model: ImageModel): ModeSettings {
+export function comparedSettings(settings: RunSettings, model: ImageModel): RunSettings
+export function comparedSettings(settings: ModeSettings, model: ImageModel): ModeSettings
+export function comparedSettings(settings: ModeSettings, model: ImageModel): ModeSettings {
     const { aspectRatio } = settings
-    const nearest = reconcileToModel(
-        { ...settings, resolution: nearestResolution(settings.resolution, model) },
-        model,
-    )
+    const resolution = nearestResolution(settings.resolution, model)
+    const nearest = reconcileToModel({ ...settings, resolution, outputCount: 1 }, model)
 
     // Its nearest shape can be one a model takes without listing it, so it is not reconciled.
     return aspectRatio === 'first-image'

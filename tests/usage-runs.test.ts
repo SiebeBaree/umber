@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 
 import { costLabel } from '../packages/ui/src/features/gallery/cost-label'
-import type { UsageRecord } from '../packages/ui/src/features/gallery/creations-db'
+import type { UsageRecord } from '../packages/ui/src/features/gallery/records'
 import { runsOf } from '../packages/ui/src/features/usage/runs'
 
 const NOON = new Date(2026, 8, 22, 12).getTime()

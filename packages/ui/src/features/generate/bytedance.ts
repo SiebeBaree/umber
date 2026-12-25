@@ -1,16 +1,9 @@
 import { httpFetch } from '../../lib/http'
+import { decodeBase64Blob, encodeDataUri } from './base64'
 import { GenerationError, nothingToFollowError, offlineError, unexpectedError } from './errors'
 import type { EngineRequest } from './request'
 import { seedreamSize } from './seedream-sizes'
-import {
-    awaitJob,
-    decodeBase64Blob,
-    encodeDataUri,
-    fanOut,
-    fetchBinary,
-    readJson,
-    submitOrResume,
-} from './shared'
+import { awaitJob, fanOut, fetchBinary, readJson, submitOrResume } from './shared'
 
 /**
  * ByteDance's BytePlus ModelArk: Seedream images synchronously, Seedance
@@ -51,7 +44,7 @@ function headersOf(request: EngineRequest): Readonly<Record<string, string>> {
 function toGenerationError(response: Response): GenerationError {
     if (response.status === 429) {
         return new GenerationError(
-            'ByteDance is rate limiting this key. Give it a moment and try again.',
+            'ByteDance is getting too many requests from this key. Wait a minute and try again.',
         )
     }
 
@@ -104,7 +97,7 @@ async function generateOneImage(request: EngineRequest): Promise<Blob> {
     )?.b64_json
 
     if (b64 === undefined) {
-        throw new GenerationError('ByteDance returned no image for this prompt.')
+        throw new GenerationError('ByteDance returned no picture for this prompt.')
     }
 
     // Seedream 4.x renders JPEG and takes no `output_format`; 5.5 defaults to PNG.
@@ -147,14 +140,14 @@ async function seedanceContent(request: EngineRequest): Promise<Record<string, u
 
     if (request.lastFrame !== undefined && request.firstFrame === undefined) {
         throw new GenerationError(
-            'Seedance renders towards an end frame only from a start frame. Add one, or remove the end frame.',
+            'Seedance takes a last frame only with a first frame. Add a first frame or remove the last one.',
         )
     }
 
     // 2.5 and 2.6 treat frames and references as separate modes they will not mix.
     if (OMNI_SEEDANCE.has(request.modelId) && framed && request.references.length > 0) {
         throw new GenerationError(
-            'Seedance 2.5 and 2.6 take either frames or reference images, not both. Remove one or the other.',
+            'Seedance 2.5 and 2.6 take frames or reference pictures, not both. Remove one or the other.',
         )
     }
 
@@ -175,7 +168,7 @@ async function seedanceContent(request: EngineRequest): Promise<Record<string, u
 
     if (encodedBytes > MAX_IMAGE_BODY_BYTES) {
         throw new GenerationError(
-            'These images are too large for ByteDance, which takes 64 MB per request. Use fewer or smaller images.',
+            'These pictures are too large for ByteDance, which takes 64 MB at once. Use fewer or smaller ones.',
         )
     }
 

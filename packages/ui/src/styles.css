@@ -1,528 +1,507 @@
 /*
- * The single stylesheet for the Umber UI. Both shells import it as
- * `@umber/ui/styles.css`, so the two apps cannot drift visually.
+ * The one stylesheet of the Umber UI, and the whole of its look: the colours,
+ * sizes, corners, shadows and movements below are the only ones there are.
+ * Tailwind's own scales are switched off, so a value from outside does nothing.
  */
 
 @import 'tailwindcss' source(none);
 
 /*
- * `source(none)` switches automatic content detection off, so what gets scanned
- * is stated rather than inferred from wherever Tailwind decides the project root
- * is — this file is consumed by two different apps. This package scans itself;
- * each app declares its own source in its own entry stylesheet, which keeps this
- * package from needing to know where the shells live.
+ * `source(none)` switches automatic content detection off. This package scans
+ * itself and each app that uses it declares its own source.
  */
 @source '.';
 
-/*
- * Umber is deliberately light-only for now: the glass surfaces are tuned against
- * a bright canvas, and a dark theme is a design project of its own rather than a
- * palette swap. Declaring the scheme keeps form controls and scrollbars light
- * even when the OS prefers dark.
- */
-:root {
-    color-scheme: light;
+@theme {
+    --color-*: initial;
+    --color-white: #fff;
+    --color-ink: #1d2a55;
+    --color-soft: rgb(29 42 85 / 0.68);
+    --color-faint: rgb(29 42 85 / 0.42);
+    --color-line: rgb(29 42 85 / 0.11);
+    --color-fill: rgb(29 42 85 / 0.07);
+    --color-fill-strong: rgb(29 42 85 / 0.12);
+    --color-accent: #3b6cf4;
+    --color-accent-strong: #2f5de0;
+    --color-accent-fill: #ebf0fe;
+    --color-danger: #c8362f;
+    --color-danger-strong: #b02c26;
+    --color-paper: #fbfcff;
+    --color-deep: #0d1430;
 
-    /* A cool light blue — never pure white — that the blobs drift over. */
-    --umber-canvas: #cbdaf2;
-    --umber-surface: #ffffff;
-    --umber-line: #dde4f0;
-    --umber-ink: #1c2333;
-    --umber-muted: #5f6b83;
-    --umber-accent: #3164e4;
-    --umber-accent-strong: #2450c4;
-    --umber-accent-ink: #f6f9ff;
+    /* 14px is the text of the app. A prompt is one size up, a title is a title. */
+    --text-*: initial;
+    --text-base: 14px;
+    --text-base--line-height: 20px;
+    --text-small: 13px;
+    --text-small--line-height: 18px;
+    --text-prompt: 15px;
+    --text-prompt--line-height: 22px;
+    --text-heading: 16px;
+    --text-heading--line-height: 24px;
+    --text-title: 40px;
+    --text-title--line-height: 48px;
+    --text-title--letter-spacing: -0.034em;
 
-    /* Liquid Glass ingredients, shared by the `glass-*` utilities below. */
-    --umber-glass: rgb(255 255 255 / 0.52);
-    --umber-glass-strong: rgb(255 255 255 / 0.72);
-    --umber-glass-hover: rgb(255 255 255 / 0.92);
-    --umber-glass-edge: rgb(255 255 255 / 0.65);
-    --umber-glass-edge-strong: rgb(255 255 255 / 0.95);
-    --umber-glass-shadow: rgb(28 41 90 / 0.1);
+    --radius-*: initial;
+    --radius-mark: 4px;
+    --radius-tick: 9px;
+    --radius-control: 10px;
+    --radius-tile: 12px;
+    --radius-sheet: 14px;
+    --radius-bar: 17px;
+    --radius-panel: 18px;
+    --radius-big: 22px;
+
+    --shadow-*: initial;
+    --shadow-low:
+        0 0 0 0.5px rgb(29 42 85 / 0.14), 0 1px 2px rgb(29 42 85 / 0.1),
+        0 4px 12px -4px rgb(29 42 85 / 0.22);
+    --shadow-lift:
+        0 0 0 0.5px rgb(29 42 85 / 0.12), 0 1px 2px rgb(29 42 85 / 0.1),
+        0 10px 24px -8px rgb(29 42 85 / 0.24), 0 32px 56px -24px rgb(29 42 85 / 0.4);
+    /* A button that is worth pressing: light on its upper edge. */
+    --shadow-raised: inset 0 1px 0 rgb(255 255 255 / 0.24), 0 1px 2px rgb(29 42 85 / 0.4);
+    --drop-shadow-*: initial;
+    /* Under a white icon on a picture. */
+    --drop-shadow-icon: 0 1px 2px rgb(29 42 85 / 0.6);
+    --shadow-picture: 0 1px 2px rgb(29 42 85 / 0.16), 0 16px 32px -14px rgb(29 42 85 / 0.34);
+
+    /* Springs, written out. `pop` overshoots, `spring` a little, `settle` not at all. */
+    --ease-*: initial;
+    --ease-pop: linear(
+        0,
+        0.0684,
+        0.2275,
+        0.4215,
+        0.6122,
+        0.7768,
+        0.9048,
+        0.9945,
+        1.0496,
+        1.0767,
+        1.0835,
+        1.0771,
+        1.0634,
+        1.0472,
+        1.0313,
+        1.0178,
+        1.0073,
+        1.0001,
+        0.9956,
+        0.9935,
+        0.993,
+        0.9936,
+        0.9948,
+        0.9962,
+        0.9975,
+        0.9986,
+        0.9994,
+        1,
+        1
+    );
+    --ease-spring: linear(
+        0,
+        0.0413,
+        0.1394,
+        0.2645,
+        0.3965,
+        0.5225,
+        0.6354,
+        0.7316,
+        0.8104,
+        0.8727,
+        0.9202,
+        0.955,
+        0.9796,
+        0.9961,
+        1.0064,
+        1.0121,
+        1.0147,
+        1.0151,
+        1.0142,
+        1.0126,
+        1.0107,
+        1.0087,
+        1.0068,
+        1.0051,
+        1.0038,
+        1.0026,
+        1.0017,
+        1.0011,
+        1
+    );
+    --ease-settle: linear(
+        0,
+        0.0216,
+        0.0752,
+        0.1474,
+        0.2288,
+        0.313,
+        0.3956,
+        0.4738,
+        0.5459,
+        0.6113,
+        0.6695,
+        0.7208,
+        0.7655,
+        0.804,
+        0.8371,
+        0.8652,
+        0.8889,
+        0.9089,
+        0.9255,
+        0.9394,
+        0.9509,
+        0.9603,
+        0.9681,
+        0.9744,
+        0.9796,
+        0.9838,
+        0.9872,
+        0.9899,
+        1
+    );
 
     /*
-     * One hover treatment for the whole app, so nothing invents its own. Any
-     * control that is not itself a glass surface tints toward the ink instead.
+     * Every one of these runs once, in answer to something, and nothing here may loop.
+     * They let go at the end, or what they moved would keep a layer of its own.
      */
-    --umber-hover-tint: rgb(28 35 51 / 0.06);
-    --umber-control-transition:
-        background-color 200ms ease-out, border-color 200ms ease-out, color 200ms ease-out,
-        box-shadow 200ms ease-out, transform 150ms ease-out;
+    --animate-*: initial;
+    --animate-appear: appear 0.22s ease-out backwards;
+    --animate-rise: rise 0.42s var(--ease-settle) backwards;
+    --animate-arrive: arrive 0.5s var(--ease-pop) backwards;
+    --animate-develop: develop 1.1s cubic-bezier(0.3, 0.1, 0.2, 1) backwards;
+    --animate-open: open 0.42s var(--ease-spring);
+    --animate-close: close 0.13s ease-out forwards;
+
+    @keyframes appear {
+        from {
+            opacity: 0;
+        }
+    }
+
+    @keyframes rise {
+        from {
+            opacity: 0;
+            transform: translateY(6px);
+        }
+    }
+
+    @keyframes arrive {
+        from {
+            opacity: 0;
+            scale: 0.5;
+        }
+    }
+
+    /* A finished picture comes up like a print in a tray. */
+    @keyframes develop {
+        0% {
+            opacity: 0;
+            filter: brightness(1.7) contrast(0.5) saturate(0.15);
+        }
+
+        45% {
+            opacity: 1;
+            filter: brightness(1.3) contrast(0.74) saturate(0.5);
+        }
+
+        100% {
+            opacity: 1;
+            filter: none;
+        }
+    }
+
+    @keyframes open {
+        0% {
+            opacity: 0;
+            transform: scale(0.9);
+        }
+
+        30% {
+            opacity: 1;
+        }
+    }
+
+    @keyframes close {
+        to {
+            opacity: 0;
+            transform: scale(0.96);
+        }
+    }
 }
 
-/*
- * `inline` makes each utility reference the variable above rather than baking in
- * whatever it evaluates to at build time, so the palette stays swappable in one
- * place without touching any component.
- */
-@theme inline {
-    --color-canvas: var(--umber-canvas);
-    --color-surface: var(--umber-surface);
-    --color-line: var(--umber-line);
-    --color-ink: var(--umber-ink);
-    --color-muted: var(--umber-muted);
-    --color-accent: var(--umber-accent);
-    --color-accent-strong: var(--umber-accent-strong);
-    --color-accent-ink: var(--umber-accent-ink);
+@layer base {
+    :root {
+        /* The page is tuned as one bright picture. A dark one would be a design of its own. */
+        color-scheme: light;
+    }
+
+    html,
+    body,
+    #root {
+        height: 100%;
+        overflow: hidden;
+    }
+
+    body {
+        background-color: #b6c9fb;
+        color: var(--color-ink);
+        font:
+            500 var(--text-base) / var(--text-base--line-height) system-ui,
+            sans-serif;
+        letter-spacing: -0.006em;
+        -webkit-font-smoothing: antialiased;
+        user-select: none;
+        cursor: default;
+    }
+
+    input,
+    textarea {
+        user-select: text;
+        outline: none;
+
+        &::placeholder {
+            color: var(--color-soft);
+            opacity: 1;
+        }
+    }
+
+    /* A text field shows its caret instead. */
+    :focus-visible:not(textarea, input:not([type='range'])) {
+        outline: 2px solid var(--color-accent);
+        outline-offset: 2px;
+    }
+
+    /* While something hangs under the pointer. */
+    body[data-holding] * {
+        cursor: grabbing !important;
+    }
+
+    svg.lucide {
+        flex: none;
+        stroke-width: 1.85;
+    }
+
+    /* Everything still happens for people who asked for less motion, but at once. */
+    @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+            animation-delay: 0s !important;
+            animation-duration: 0.01ms !important;
+            transition: none !important;
+        }
+    }
 }
 
-/*
- * A Liquid Glass surface: translucency, heavy blur with boosted saturation so
- * the canvas glows through, a bright top edge highlight, and a soft drop shadow
- * lifting it off the page. `glass` is the resting weight for large panels;
- * `glass-raised` is the more opaque weight for small floating controls that
- * need to stay legible over anything.
- */
-@utility glass {
-    border: 1px solid var(--umber-glass-edge);
-    background-color: var(--umber-glass);
-    backdrop-filter: blur(24px) saturate(170%);
-    box-shadow:
-        inset 0 1px 0 rgb(255 255 255 / 0.85),
-        0 12px 32px -16px var(--umber-glass-shadow),
-        0 2px 8px -4px var(--umber-glass-shadow);
+/* The light behind everything: one still picture, so it costs nothing after the first frame. */
+@utility backdrop {
+    background:
+        radial-gradient(520px 420px at 4% -4%, rgb(255 255 255 / 0.62), transparent),
+        radial-gradient(620px 520px at 104% 8%, rgb(222 200 255 / 0.85), transparent),
+        radial-gradient(560px 420px at 88% 108%, rgb(255 214 222 / 0.75), transparent),
+        radial-gradient(520px 520px at -4% 104%, rgb(120 165 252 / 0.6), transparent),
+        linear-gradient(160deg, #a3c1fb, #b6c9fb 50%, #c9cffb);
+
+    &::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        opacity: 0.62;
+        background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.28 0 0 0 0 0.26 0 0 0 0 0.42 0 0 0 0.42 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+    }
 }
 
-@utility glass-raised {
-    border: 1px solid var(--umber-glass-edge);
-    background-color: var(--umber-glass-strong);
-    backdrop-filter: blur(24px) saturate(170%);
-    box-shadow:
-        inset 0 1px 0 rgb(255 255 255 / 0.9),
-        0 16px 40px -20px var(--umber-glass-shadow),
-        0 2px 10px -6px var(--umber-glass-shadow);
+/* What a picture looks like before there is one. */
+@utility unmade {
+    background: linear-gradient(
+        150deg,
+        color-mix(in oklab, var(--color-accent) 17%, #fff),
+        color-mix(in oklab, var(--color-accent) 6%, #fff)
+    );
 }
 
-/*
- * `glass-raised` for something clickable. The hover lives in the utility rather
- * than in a `hover:` class on each component so every glass control reacts
- * identically — the glass thickens and lifts, and nothing changes colour.
- */
-@utility glass-control {
-    border: 1px solid var(--umber-glass-edge);
-    background-color: var(--umber-glass-strong);
-    backdrop-filter: blur(24px) saturate(170%);
-    box-shadow:
-        inset 0 1px 0 rgb(255 255 255 / 0.9),
-        0 16px 40px -20px var(--umber-glass-shadow),
-        0 2px 10px -6px var(--umber-glass-shadow);
-    transition: var(--umber-control-transition);
+/* A hairline over the edge of a picture, so a white one does not run into the white page. */
+@utility edged {
+    &::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        box-shadow: inset 0 0 0 1px rgb(29 42 85 / 0.07);
+        pointer-events: none;
+    }
+}
 
-    &:hover {
-        border-color: var(--umber-glass-edge-strong);
-        background-color: var(--umber-glass-hover);
-        box-shadow:
-            inset 0 1px 0 rgb(255 255 255 / 1),
-            0 18px 44px -20px var(--umber-glass-shadow),
-            0 4px 14px -6px var(--umber-glass-shadow);
+/* The same on a small picture by itself, which cannot hold anything on top of it. */
+@utility edged-still {
+    outline: 1px solid rgb(29 42 85 / 0.07);
+    outline-offset: -1px;
+}
+
+/* How anything that can be pressed answers: in at once, back out on a spring. */
+@utility press {
+    transition:
+        scale 0.4s var(--ease-pop),
+        background-color 0.14s,
+        color 0.14s,
+        opacity 0.2s;
+
+    &:active {
+        scale: 0.955;
+        transition-duration: 0.07s, 0.14s, 0.14s, 0.2s;
     }
 }
 
 /*
- * The blob. The pill arrives stretched along its direction of travel and
- * flattened across it, overshoots the other way as it catches up with itself,
- * then wobbles back to rest — the squash-and-stretch that makes the highlight
- * read as something soft being flung rather than a rectangle being moved.
+ * The highlight that slides to whatever is chosen. The chosen one carries
+ * `mark-here`, the highlight is a `mark`, and the browser does the rest, because
+ * the highlight is anchored to it. One of each per `mark-scope`.
  */
-@keyframes umber-segment-settle {
+@utility mark-scope {
+    position: relative;
+    isolation: isolate;
+    anchor-scope: --mark;
+}
+
+@utility mark-here {
+    anchor-name: --mark;
+}
+
+@utility mark {
+    position: absolute;
+    position-anchor: --mark;
+    inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
+    z-index: -1;
+    transition: inset 0.36s var(--ease-spring);
+}
+
+/* A line that can be dragged, in the colour of the text. `--at` is how far it is, from 0 to 1. */
+@utility drag-line {
+    appearance: none;
+    background: linear-gradient(
+            to right,
+            currentcolor calc(var(--at, 0) * 100%),
+            rgb(from currentcolor r g b / 0.3) 0
+        )
+        center / 100% 3px no-repeat;
+
+    &::-webkit-slider-thumb {
+        appearance: none;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: currentcolor;
+    }
+}
+
+/* What opens from a button, growing out of it. Radix says where that is. */
+@utility popup {
+    transform-origin: var(--radix-popover-content-transform-origin);
+    animation: var(--animate-open);
+    -webkit-app-region: no-drag;
+
+    &[data-state='closed'] {
+        animation: var(--animate-close);
+        pointer-events: none;
+    }
+}
+
+@utility scrollbar-none {
+    scrollbar-width: none;
+}
+
+/* The copy of something that left, see `use-fade-out.ts`. It only goes, and does nothing again. */
+[data-leaving],
+[data-leaving] * {
+    animation: none !important;
+    pointer-events: none !important;
+}
+
+/*
+ * A row or a column that scrolls when it has to. It fades out on each side that
+ * has more. One that fits has nothing to scroll by, and so no fade either. The
+ * `animation` shorthand knows no timeline, so everything is written out.
+ */
+@property --more-before {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0;
+}
+
+@property --more-after {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0;
+}
+
+@keyframes scroll-fade {
     0% {
-        transform: scaleX(1.24) scaleY(0.82);
+        --more-after: 28px;
     }
 
-    45% {
-        transform: scaleX(0.95) scaleY(1.06);
-    }
-
-    75% {
-        transform: scaleX(1.02) scaleY(0.98);
+    8%,
+    92% {
+        --more-before: 28px;
+        --more-after: 28px;
     }
 
     100% {
-        transform: scaleX(1) scaleY(1);
+        --more-before: 28px;
     }
 }
 
-@utility segment-settle {
-    animation: umber-segment-settle 480ms cubic-bezier(0.32, 0.72, 0.35, 1);
-}
+@utility scroll-row {
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    animation-name: scroll-fade;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+    animation-timeline: scroll(self inline);
+    /* At the very end it would be over, and only starts again with the next scroll. */
+    animation-range-end: calc(100% + 1px);
+    mask-image: linear-gradient(
+        to right,
+        transparent,
+        #000 var(--more-before) calc(100% - var(--more-after)),
+        transparent
+    );
 
-/*
- * Overlays grow out of the edge nearest their trigger — Radix reports which
- * corner that is through `--radix-*-transform-origin`, so one pair of keyframes
- * covers every side the menu might flip to.
- */
-@keyframes umber-overlay-in {
-    from {
-        opacity: 0;
-        transform: scale(0.94) translateY(-6px);
-    }
-
-    to {
-        opacity: 1;
-        transform: scale(1) translateY(0);
-    }
-}
-
-@keyframes umber-overlay-out {
-    from {
-        opacity: 1;
-        transform: scale(1) translateY(0);
-    }
-
-    to {
-        opacity: 0;
-        transform: scale(0.96) translateY(-4px);
+    /* It cuts off whatever sticks out. */
+    & :focus-visible {
+        outline-offset: -2px;
     }
 }
 
-/*
- * Every floating surface opts out of the window drag region.
- *
- * Electron computes draggable regions from the CSS alone, and an element
- * painted on top of one does *not* cancel it — so a menu that flips upwards
- * over the header would look normal and silently swallow every click into an
- * OS window-drag. Overlays are portalled to `body`, well outside the header's
- * subtree, so they cannot inherit this and have to say it themselves.
- */
-@utility overlay-surface {
-    -webkit-app-region: no-drag;
-}
+@utility scroll-column {
+    overflow-y: auto;
+    scrollbar-width: none;
+    animation-name: scroll-fade;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+    animation-timeline: scroll(self block);
+    /* At the very end it would be over, and only starts again with the next scroll. */
+    animation-range-end: calc(100% + 1px);
+    mask-image: linear-gradient(
+        to bottom,
+        transparent,
+        #000 var(--more-before) calc(100% - var(--more-after)),
+        transparent
+    );
 
-@utility overlay-enter {
-    animation: umber-overlay-in 190ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-/*
- * Every exit animation holds its last frame — `forwards` — because a closing
- * surface is only unmounted once its animation reports finishing, and a
- * surface that lingers past that reverts to its resting styles: fully opaque,
- * over the page. Holding the final frame keeps such a straggler invisible.
- */
-@utility overlay-exit {
-    animation: umber-overlay-out 130ms cubic-bezier(0.4, 0, 1, 1) forwards;
-}
-
-/*
- * Modal choreography. The scrim only fades; the panel additionally settles into
- * place. Both animate the `translate`/`scale` *properties* rather than
- * `transform`, so the panel's resting Tailwind classes (`-translate-x-1/2
- * -translate-y-1/2`) take over seamlessly the instant the keyframes finish.
- * Animating `transform` here would stack on top of those and throw the panel
- * off-centre for the duration.
- */
-@keyframes umber-scrim-in {
-    from {
-        opacity: 0;
-    }
-
-    to {
-        opacity: 1;
+    & :focus-visible {
+        outline-offset: -2px;
     }
 }
 
-@keyframes umber-scrim-out {
-    from {
-        opacity: 1;
-    }
-
-    to {
-        opacity: 0;
-    }
-}
-
-@utility scrim-enter {
-    animation: umber-scrim-in 190ms ease-out;
-}
-
-@utility scrim-exit {
-    animation: umber-scrim-out 150ms ease-in forwards;
-}
-
-@keyframes umber-dialog-in {
-    from {
-        opacity: 0;
-        translate: -50% -47%;
-        scale: 0.97;
-    }
-
-    to {
-        opacity: 1;
-        translate: -50% -50%;
-        scale: 1;
-    }
-}
-
-@keyframes umber-dialog-out {
-    from {
-        opacity: 1;
-        translate: -50% -50%;
-        scale: 1;
-    }
-
-    to {
-        opacity: 0;
-        translate: -50% -48%;
-        scale: 0.98;
-    }
-}
-
-@utility dialog-enter {
-    animation: umber-dialog-in 220ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-@utility dialog-exit {
-    animation: umber-dialog-out 150ms cubic-bezier(0.4, 0, 1, 1) forwards;
-}
-
-/* The same interaction language for controls that carry no surface of their own. */
-@utility tint-control {
-    transition: var(--umber-control-transition);
-
-    &:hover {
-        background-color: var(--umber-hover-tint);
-    }
-}
-
-/*
- * Electron reads `-webkit-app-region` to decide which parts of a frameless
- * window drag it. Both utilities are inert in an ordinary browser, and `drag`
- * swallows clicks from its subtree, so every interactive descendant of a
- * `drag-region` has to opt back out with `no-drag`.
- */
+/* The part of the window that moves it, as far as Electron is concerned. */
 @utility drag-region {
     -webkit-app-region: drag;
 }
 
 @utility no-drag {
     -webkit-app-region: no-drag;
-}
-
-/*
- * Each blob follows its own looping path, and no two paths share a duration, so
- * the group never resynchronises into an obvious pattern. The waypoints wander
- * up and down as they cross rather than tracking straight, and each blob swells
- * and fades as it travels — wind, not a conveyor belt.
- *
- * Position and opacity only, deliberately. These blobs carry an 80-100px blur,
- * and scaling a blurred layer makes Chromium rasterise that blur again at every
- * new size; moving and fading one is work the compositor already does for free.
- * The swell that used to come from `scale` comes from opacity instead, which
- * through that much blur reads the same.
- */
-@keyframes umber-drift-a {
-    0%,
-    100% {
-        transform: translate3d(-8%, 0, 0);
-        opacity: 0.9;
-    }
-
-    30% {
-        transform: translate3d(14%, -7%, 0);
-        opacity: 1;
-    }
-
-    55% {
-        transform: translate3d(30%, 5%, 0);
-        opacity: 0.76;
-    }
-
-    80% {
-        transform: translate3d(10%, 9%, 0);
-        opacity: 0.95;
-    }
-}
-
-@keyframes umber-drift-b {
-    0%,
-    100% {
-        transform: translate3d(6%, 4%, 0);
-        opacity: 0.95;
-    }
-
-    35% {
-        transform: translate3d(-12%, -6%, 0);
-        opacity: 0.8;
-    }
-
-    60% {
-        transform: translate3d(-26%, 6%, 0);
-        opacity: 1;
-    }
-
-    85% {
-        transform: translate3d(-5%, 11%, 0);
-        opacity: 0.88;
-    }
-}
-
-@keyframes umber-drift-c {
-    0%,
-    100% {
-        transform: translate3d(0, -3%, 0);
-        opacity: 0.85;
-    }
-
-    25% {
-        transform: translate3d(18%, 8%, 0);
-        opacity: 1;
-    }
-
-    50% {
-        transform: translate3d(6%, 16%, 0);
-        opacity: 0.74;
-    }
-
-    75% {
-        transform: translate3d(-14%, 5%, 0);
-        opacity: 0.98;
-    }
-}
-
-/*
- * The blobs are stepped rather than eased, at roughly eight frames a second.
- *
- * This is the single biggest thing Umber can do for its own frame budget. Every
- * glass surface in the app is a backdrop filter reading the canvas, and a
- * backdrop filter is recomputed whenever the pixels behind it move — so a
- * smoothly drifting blob makes the composer, the header and every tile blur
- * themselves again on every single frame, forever, whether or not anything is
- * happening. At a minute per lap these blobs travel two or three pixels between
- * steps, under 90px of blur, so nobody can tell; the machine very much can.
- *
- * `will-change` keeps each blob on a layer of its own, so a step moves a
- * finished texture instead of repainting the grain and wash it overlaps.
- */
-@utility drift-a {
-    animation: umber-drift-a 47s steps(120) infinite;
-    will-change: transform, opacity;
-}
-
-@utility drift-b {
-    animation: umber-drift-b 61s steps(120) infinite;
-    will-change: transform, opacity;
-}
-
-@utility drift-c {
-    animation: umber-drift-c 73s steps(120) infinite;
-    will-change: transform, opacity;
-}
-
-/*
- * The accent pool inside a rendering tile, wandering on a path of its own. It
- * borrowed a blob's animation until the blobs learned to fade, which the pool
- * must not do: it already sits under a sweeping sheen, and two things pulsing
- * on one small tile is one too many.
- */
-@keyframes umber-drift-pool {
-    0%,
-    100% {
-        transform: translate3d(0, 0, 0);
-    }
-
-    33% {
-        transform: translate3d(9%, -6%, 0);
-    }
-
-    66% {
-        transform: translate3d(-7%, 5%, 0);
-    }
-}
-
-@utility drift-pool {
-    animation: umber-drift-pool 18s steps(90) infinite;
-    will-change: transform;
-}
-
-/*
- * The rendering skeleton's light pass: a soft bright band sweeping the tile,
- * the same liquid-glass highlight the surfaces use, set in motion. The pause
- * at the end of the cycle keeps a grid of tiles from strobing.
- */
-@keyframes umber-sheen {
-    0% {
-        transform: translateX(-80%) skewX(-14deg);
-    }
-
-    55%,
-    100% {
-        transform: translateX(240%) skewX(-14deg);
-    }
-}
-
-@utility sheen {
-    animation: umber-sheen 2.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-    will-change: transform;
-}
-
-/* The provider mark at the centre of a rendering tile, breathing. */
-@keyframes umber-breathe {
-    0%,
-    100% {
-        opacity: 0.3;
-        transform: scale(1);
-    }
-
-    50% {
-        opacity: 0.65;
-        transform: scale(1.08);
-    }
-}
-
-@utility breathe {
-    animation: umber-breathe 2.8s ease-in-out infinite;
-    will-change: transform, opacity;
-}
-
-/*
- * Film grain, generated inline by an SVG turbulence filter so it costs no asset
- * and tiles seamlessly. The filter outputs a flat grey whose *alpha* carries the
- * noise, which keeps the grain neutral instead of tinting the canvas; the
- * element's `opacity` is the single knob for its strength.
- */
-@utility film-grain {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.35 0 0 0 0 0.38 0 0 0 0 0.48 0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
-}
-
-@layer base {
-    html,
-    body,
-    #root {
-        height: 100%;
-    }
-
-    body {
-        background-color: var(--umber-canvas);
-        color: var(--umber-ink);
-        -webkit-font-smoothing: antialiased;
-    }
-
-    /*
-     * Anyone who has asked for less motion gets the composition without the
-     * drift — the blobs simply hold their opening positions.
-     */
-    @media (prefers-reduced-motion: reduce) {
-        *,
-        *::before,
-        *::after {
-            animation-duration: 0.01ms !important;
-            animation-iteration-count: 1 !important;
-            transition-duration: 0.01ms !important;
-        }
-    }
-}
-
-/*
- * Nothing decorative runs while Umber is not the window being looked at. The
- * shell marks the document on blur and unmarks it on focus; Chromium only
- * throttles a window it considers *hidden*, so an Umber sitting visible behind
- * another app would otherwise keep drifting, sweeping and blurring for nobody.
- *
- * Unlayered, so it outranks the utilities it pauses, and limited to the endless
- * loops. Pausing entrances and exits as well would strand a closing overlay
- * half-gone: those unmount on `animationend`, which a paused animation never
- * reaches.
- */
-html[data-resting] :is(.drift-a, .drift-b, .drift-c, .drift-pool, .sheen, .breathe) {
-    animation-play-state: paused;
 }

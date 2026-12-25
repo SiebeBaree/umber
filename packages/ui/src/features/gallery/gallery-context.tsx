@@ -1,63 +1,50 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, type ReactNode } from 'react'
 
+import { requiredContext } from '../../lib/required-context'
+import { useGeneration } from '../generate/generation-context'
+import { useHost } from '../host/host-context'
 import { emptyOldTrash } from './creations-db'
-import { useCreations, type Creations } from './use-creations'
+import { useCreations, withOutputs, type Creations } from './use-creations'
 import { useTrash, type Trash } from './use-trash'
 
 /**
- * The gallery as the whole app shares it: what is stored, and how to delete and
- * get it back. It outlives the gallery page, so an undo still works from the
- * page someone moved on to.
+ * The gallery as the whole app shares it: what there is, and how to delete it and
+ * get it back. It outlives the gallery page, so an undo still works from the page
+ * someone moved on to.
  *
  * Other changes go through `useGalleryWrites`. Whatever is stored shows up here
  * by itself.
  */
-export interface GalleryApi extends Trash {
-    /** Null until the first read is in. */
-    readonly creations: Creations | null
-    /** What is typed in the gallery's search field, or null while it is closed. */
-    readonly search: string | null
-    readonly setSearch: (search: string | null) => void
-}
+interface GalleryApi extends Creations, Trash {}
 
-const GalleryContext = createContext<GalleryApi | null>(null)
+const [GalleryContext, useGallery] = requiredContext<GalleryApi>('the gallery')
 
-export function GalleryProvider({ children }: { readonly children: ReactNode }) {
-    const creations = useCreations()
-    const trash = useTrash()
-    const [search, setSearch] = useState<string | null>(null)
+export { useGallery }
+
+/** Throws out what was deleted long ago, with the files that would not leave the folder then. */
+function useEmptyOldTrash() {
+    const { library } = useHost()
+    const empty = useEffectEvent(async () => {
+        const ids = await emptyOldTrash()
+
+        if (ids.length > 0) {
+            await library?.trash(ids)
+        }
+    })
 
     useEffect(() => {
         // Whatever cannot be thrown out now is tried again on the next start.
-        emptyOldTrash().catch(() => null)
+        empty().catch(() => null)
     }, [])
-
-    const api = useMemo(
-        () => ({ creations, search, setSearch, ...trash }),
-        [creations, search, trash],
-    )
-
-    return <GalleryContext.Provider value={api}>{children}</GalleryContext.Provider>
 }
 
-export function useGallery(): GalleryApi {
-    const api = useContext(GalleryContext)
+export function GalleryProvider({ children }: { readonly children: ReactNode }) {
+    const stored = useCreations()
+    const trash = useTrash()
+    const { jobs } = useGeneration()
+    const api = { ...withOutputs(stored, jobs), ...trash }
 
-    if (api === null) {
-        throw new Error('useGallery must be used inside a GalleryProvider')
-    }
+    useEmptyOldTrash()
 
-    return api
-}
-
-/** How many creations are stored, the trash included. Null until the first read is in. */
-export function useCreationCount(): number | null {
-    const { creations } = useGallery()
-
-    return creations === null ? null : creations.kept.length + creations.deleted.length
-}
-
-/** True once the gallery holds anything a search could find. */
-export function useSearchable(): boolean {
-    return (useCreationCount() ?? 0) > 0
+    return <GalleryContext value={api}>{children}</GalleryContext>
 }

@@ -3,6 +3,7 @@ import {
     bestOffer,
     durationOptions,
     IMAGE_MODELS,
+    outputLimit,
     VIDEO_MODELS,
     type ImageModel,
     type Model,
@@ -10,8 +11,9 @@ import {
 } from '../create/catalog'
 import { firstImageRatio } from '../create/first-image-ratio'
 import { estimateCost, estimateEach } from '../create/pricing'
-import { reconcileToModel } from '../create/settings/reconcile'
-import type { StartInput } from '../generate/job'
+import { defaultSettingsFor } from '../create/settings/reconcile'
+import type { RunSettings } from '../create/settings/schema'
+import { fileCount, type StartInput } from '../generate/job'
 import {
     AgentError,
     type CostEstimate,
@@ -21,52 +23,33 @@ import {
     type VideoRequest,
 } from './contract'
 
-/** The composer's first-launch settings for `model`, used for every field an agent omits. */
-export function defaultSettings(model: Model) {
-    return reconcileToModel(
-        {
-            modelId: model.id,
-            aspectRatio: model.aspectRatios[0],
-            resolution: model.resolutions[0],
-            quality: 'medium',
-            outputCount: 1,
-            durationSeconds:
-                model.kind === 'image' ? 5 : (durationOptions(model.durations)[0] ?? 5),
-        },
-        model,
-    )
-}
-
 function referenceFile({ bytes, mediaType, name }: ReferenceImage): File {
     return new File([bytes], name, { type: mediaType })
 }
 
 /** Applies the controls both kinds share: an exact listed resolution and aspect ratio. */
-function shared(
-    request: GenerationRequest,
-    model: Model,
-    settings: ReturnType<typeof defaultSettings>,
-) {
+function shared(request: GenerationRequest, model: Model, settings: RunSettings) {
     if (request.resolution !== undefined) {
         if (!model.resolutions.some((value) => value === request.resolution))
             throw new AgentError('Use a resolution that list_models gives for this model.')
         settings.resolution = request.resolution
     }
     if (request.aspectRatio !== undefined && request.aspectRatio !== 'first-image') {
-        if (!model.aspectRatios.some((value) => value === request.aspectRatio))
+        const listed = model.aspectRatios.find((value) => value === request.aspectRatio)
+        if (listed === undefined)
             throw new AgentError(
                 model.kind === 'image'
                     ? 'Use an aspect ratio that list_models gives for this model, or first-image with a reference.'
                     : 'Use an aspect ratio that list_models gives for this model.',
             )
-        settings.aspectRatio = request.aspectRatio
+        settings.aspectRatio = listed
     }
 }
 
 function imageSettings(request: ImageRequest, model: ImageModel) {
-    const settings = { ...defaultSettings(model), outputCount: request.count }
+    const settings = { ...defaultSettingsFor(model), outputCount: request.count }
     if (request.count > model.maxOutputs)
-        throw new AgentError(`${model.name} allows up to ${Math.min(4, model.maxOutputs)} images.`)
+        throw new AgentError(`${model.name} allows up to ${outputLimit(model)} images.`)
     shared(request, model, settings)
     if (request.quality !== undefined) {
         if (!model.quality?.options.some((value) => value === request.quality))
@@ -105,7 +88,9 @@ async function parseImageRequest(
         settings.aspectRatio = await firstImageRatio(references[0], model).catch(
             (error: unknown) => {
                 throw new AgentError(
-                    error instanceof Error ? error.message : 'Could not read the first image.',
+                    error instanceof Error
+                        ? error.message
+                        : 'Umber could not read the first image.',
                 )
             },
         )
@@ -116,7 +101,8 @@ async function parseImageRequest(
         prompt: request.prompt,
         settings,
         references,
-        ...(request.compareId === undefined ? {} : { compareId: request.compareId }),
+        runId: request.runId,
+        askedAt: request.askedAt,
     }
 }
 
@@ -144,7 +130,7 @@ function checkStills({ firstFrame, lastFrame, references }: VideoRequest, model:
 }
 
 function videoSettings(request: VideoRequest, model: VideoModel) {
-    const settings = defaultSettings(model)
+    const settings = defaultSettingsFor(model)
     if (request.aspectRatio === 'first-image')
         throw new AgentError('Use an aspect ratio that list_models gives for this model.')
     shared(request, model, settings)
@@ -188,9 +174,9 @@ export async function parseRequest(
         : parseVideoRequest(request, connected)
 }
 
-/** Same figures as the Generate button, which also prices a first frame as a reference. */
+/** Same figures as the button that sends, where every picture that goes along counts. */
 export function costOf(input: StartInput): CostEstimate {
-    const references = input.references.length + (input.firstFrame === undefined ? 0 : 1)
+    const references = fileCount(input)
     return {
         currency: 'USD',
         estimatedCost: estimateEach(input.model, input.settings, references),

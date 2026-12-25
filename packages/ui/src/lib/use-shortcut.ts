@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useEffectEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 
 /**
  * Keyboard shortcuts, declared where the state they drive lives: the navigation
@@ -16,20 +16,29 @@ export interface Shortcut {
     /**
      * Whether the binding still fires while a field has focus. Off by default,
      * so a bare key types rather than firing. Modified bindings turn it on:
-     * ⌘1 means "go to Create" even mid-prompt.
+     * ⌘1 means "go to New" even mid-prompt.
      */
     readonly whileTyping?: boolean
+    /** Whether it fires in a field too as long as that is empty, so there are no words it can be about. */
+    readonly whileEmpty?: boolean
     /** Whether holding the key down goes on. Off by default, so one press is one action. */
     readonly repeats?: boolean
 }
 
 /** True when the key went to somewhere the user is entering text. */
-function isTypingTarget(target: EventTarget | null): boolean {
+export function isTypingTarget(target: EventTarget | null): boolean {
     return (
         target instanceof HTMLInputElement ||
         target instanceof HTMLTextAreaElement ||
         target instanceof HTMLSelectElement ||
         (target instanceof HTMLElement && target.isContentEditable)
+    )
+}
+
+function isEmptyField(target: EventTarget | null): boolean {
+    return (
+        (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) &&
+        target.value === ''
     )
 }
 
@@ -60,7 +69,16 @@ export function matchesShortcut(event: KeyboardEvent, shortcut: Shortcut): boole
         return false
     }
 
-    return shortcut.whileTyping === true || !isTypingTarget(event.target)
+    // Space presses the button that the keyboard is on.
+    if (shortcut.key === ' ' && event.target instanceof HTMLButtonElement) {
+        return !event.target.matches(':focus-visible')
+    }
+
+    return (
+        shortcut.whileTyping === true ||
+        !isTypingTarget(event.target) ||
+        (shortcut.whileEmpty === true && isEmptyField(event.target))
+    )
 }
 
 /**
@@ -71,20 +89,35 @@ export function keepFromShortcuts(event: KeyboardEvent): void {
     event.stopPropagation()
 }
 
+/** An Enter that is meant: not one held down, and not one that confirms a word in a Japanese, Chinese or Korean input method. */
+export function isMeantEnter({ key, nativeEvent, repeat }: ReactKeyboardEvent): boolean {
+    return key === 'Enter' && !repeat && !nativeEvent.isComposing
+}
+
+/** For something on the page that can be called off: an Escape inside it does only that. */
+export function onEscape(cancel: () => void) {
+    return (event: ReactKeyboardEvent) => {
+        if (event.key === 'Escape') {
+            event.stopPropagation()
+            cancel()
+        }
+    }
+}
+
+/** A question over the page takes every key, and an open panel the bare ones that are pressed in it. */
+function isTaken({ target }: KeyboardEvent, { meta }: Shortcut): boolean {
+    return (
+        document.querySelector('[data-question]') !== null ||
+        (meta !== true && target instanceof Element && target.closest('[role=dialog]') !== null)
+    )
+}
+
 /**
- * Runs `handler` when the shortcut is pressed anywhere in the app.
- *
- * `shortcut` is expected to be a module-level constant: the listener is bound
- * to its identity, and an object rebuilt every render would resubscribe on
- * every render. The handler itself is read through a ref, so it can close over
- * whatever it likes without that mattering.
+ * Runs `handler` when the shortcut is pressed anywhere in the app. `shortcut` is
+ * expected to be a module-level constant: the listener is bound to its identity.
  */
 export function useShortcut(shortcut: Shortcut, handler: () => void, enabled = true): void {
-    const handlerRef = useRef(handler)
-
-    useEffect(() => {
-        handlerRef.current = handler
-    })
+    const run = useEffectEvent(handler)
 
     useEffect(() => {
         if (!enabled) {
@@ -92,20 +125,16 @@ export function useShortcut(shortcut: Shortcut, handler: () => void, enabled = t
         }
 
         const onKeyDown = (event: KeyboardEvent) => {
-            if (!matchesShortcut(event, shortcut)) {
-                return
+            if (matchesShortcut(event, shortcut) && !isTaken(event, shortcut)) {
+                // Claimed before the browser acts on it: ⌘⌫ is Back in a plain
+                // browser window, and `/` opens quick-find in some builds.
+                event.preventDefault()
+                run()
             }
-
-            // Claimed before the browser acts on it: ⌘⌫ is Back in a plain
-            // browser window, and `/` opens quick-find in some builds.
-            event.preventDefault()
-            handlerRef.current()
         }
 
         window.addEventListener('keydown', onKeyDown)
 
-        return () => {
-            window.removeEventListener('keydown', onKeyDown)
-        }
+        return () => window.removeEventListener('keydown', onKeyDown)
     }, [enabled, shortcut])
 }

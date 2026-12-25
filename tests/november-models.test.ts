@@ -119,7 +119,7 @@ test('Kling Image 4.0 refuses the legacy key pair and extra references before se
                 references: Array.from({ length: 11 }, referenceImage),
             }),
         ),
-    ).rejects.toThrow('up to 10 reference images')
+    ).rejects.toThrow('up to 10 pictures')
     expect(httpFetch).not.toHaveBeenCalled()
 })
 

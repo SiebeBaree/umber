@@ -33,7 +33,7 @@ export interface SpendQuestion {
     readonly jobs: readonly string[]
     /** "Claude Code wants to spend $3.30" */
     readonly title: string
-    /** "24 images, Nano Banana 3" */
+    /** "24 pictures, Nano Banana 3" */
     readonly detail: string
     /** What agents may spend today without asking again, when the answer is `today`. */
     readonly untilUsd: number
@@ -82,7 +82,9 @@ export interface ImageRequest extends SharedRequest {
     readonly quality?: string | undefined
     readonly count: number
     /** Shared by the requests of one comparison, so Umber shows their results side by side. */
-    readonly compareId?: string | undefined
+    readonly runId?: string | undefined
+    /** When it counts as asked for, which keeps the models of a comparison in their order. */
+    readonly askedAt?: number | undefined
 }
 
 export interface VideoRequest extends SharedRequest {
@@ -181,7 +183,11 @@ export interface McpBridge {
     status(): Promise<McpStatus>
     /** Persists any subset of the settings; the shell validates and answers with the new status. */
     update(patch: Partial<McpSettings>): Promise<McpStatus>
-    reset(): Promise<McpStatus>
+    /**
+     * Turns agents off and forgets what they spent. Resolves with false, and
+     * changes nothing, while something they asked for is waiting or being made.
+     */
+    reset(): Promise<boolean>
     onStatus(listener: (status: McpStatus) => void): () => void
     /** Answers the question in the status. */
     answer(question: AnsweredQuestion, answer: SpendAnswer): Promise<void>
@@ -189,6 +195,8 @@ export interface McpBridge {
     apps(): Promise<readonly AgentApp[]>
     /** Adds Umber to one app's own settings. Resolves with the list as it is afterwards. */
     connect(app: AgentApp['id']): Promise<readonly AgentApp[]>
+    /** Takes Umber out of them again. Resolves with the same list. */
+    disconnect(app: AgentApp['id']): Promise<readonly AgentApp[]>
     /** Attaches the existing generation engine and storage to the shell's MCP endpoint. */
     handle(handler: (request: McpRequest) => Promise<McpReply>): () => void
 }

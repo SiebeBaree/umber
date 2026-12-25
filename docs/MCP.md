@@ -6,9 +6,9 @@ The endpoint is part of the Umber app. Nothing is hosted and there is no separat
 
 ## Connect an agent
 
-Turn on **MCP** in Umber's Settings. It lists Claude Code, Codex and Cursor when they are on your computer. Press **Connect** next to one, then start a new session in it.
+Open **Settings**, then **Agents**, and turn on **Let agents on this computer use Umber**. The page lists Claude Code, Codex and Cursor when they are on your computer. Press **Connect** next to one, then start a new session in it.
 
-Nothing changes until you press Connect. For Claude Code and Codex, Umber runs the command below. For Cursor, it adds one entry to `~/.cursor/mcp.json`, leaves the rest as it was and keeps the old file as `mcp.json.umber-backup`. If the app already has another server named `umber`, Claude Code refuses to replace it and Umber says it could not connect. Remove that entry first.
+Nothing changes until you press Connect. For Claude Code and Codex, Umber runs the command below. For Cursor, it adds one entry to `~/.cursor/mcp.json`, leaves the rest as it was and keeps the file from before the first change as `mcp.json.umber-backup`. If the app already has another server named `umber`, Claude Code refuses to replace it and Umber says it could not change Claude Code. Remove that entry first. The cross next to a connected app takes Umber out of it again.
 
 For any other app, **Copy setup** copies a short text with the address and the commands. Paste it into the agent and let it do the setup. The endpoint is `http://127.0.0.1:19432/mcp`, uses Streamable HTTP and needs no authentication.
 
@@ -116,12 +116,12 @@ If you do not answer within 5 minutes, that is a no. Until you answer, the jobs 
 
 ## Good to know
 
-- Any program on your computer can use the endpoint while MCP is on. It never returns provider keys. Umber refuses requests from web pages.
+- Any program on your computer can use the endpoint while agents are turned on. It never returns provider keys. Umber refuses requests from web pages.
 - Umber has to be running. On macOS you can close the window and it keeps working. On Windows and Linux, closing the last window quits Umber.
-- Turning MCP off stops new requests and queued jobs. A job that already started finishes and is saved. Turn MCP back on to read its result.
+- Turning agents off stops new requests and queued jobs. A job that already started finishes and is saved. Turn agents back on to read its result.
 - Umber remembers the last 100 jobs until it quits. Queued jobs are gone after that, and nothing was paid for them. For a job that was running, look in the gallery before you generate again.
-- **Erase all data** turns MCP off, clears its jobs and recorded spend and puts the limit back to $5 a day. It refuses while an agent job is queued or running.
-- If another program uses port 19432, Settings says so. Close that program, then turn MCP off and on.
+- **Erase everything** turns agents off, clears its jobs and recorded spend and puts the limit back to $5 a day. It refuses while an agent job is queued or running.
+- If another program uses port 19432, Settings says so. Close that program, then turn agents off and on.
 
 ## Coming from the HTTP API
 

@@ -11,6 +11,7 @@ export const MCP_CHANNELS = {
     answer: 'umber:mcp:answer',
     apps: 'umber:mcp:apps',
     connect: 'umber:mcp:connect',
+    disconnect: 'umber:mcp:disconnect',
     changed: 'umber:mcp:changed',
     ready: 'umber:mcp:ready',
     request: 'umber:mcp:request',

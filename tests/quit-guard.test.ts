@@ -33,8 +33,8 @@ test('runs at risk hold the quit until someone says so, and then it goes through
     })
     expect(ask).toHaveBeenCalledWith(
         expect.objectContaining({
-            message: '2 runs are still working. Quit and lose them?',
-            buttons: ['Keep running', 'Quit'],
+            message: '2 runs are not in your gallery yet. Quit and lose them?',
+            buttons: ['Stay', 'Quit'],
             defaultId: 0,
             cancelId: 0,
         }),
@@ -48,7 +48,7 @@ test('runs at risk hold the quit until someone says so, and then it goes through
         expect(leave).toHaveBeenCalledOnce()
     })
     expect(ask).toHaveBeenLastCalledWith(
-        expect.objectContaining({ message: '1 run is still working. Quit and lose it?' }),
+        expect.objectContaining({ message: '1 run is not in your gallery yet. Quit and lose it?' }),
     )
     // The quit that follows must not run into the same question.
     expect(quitGuard.holds).toBe(false)

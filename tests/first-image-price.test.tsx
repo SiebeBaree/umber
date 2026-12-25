@@ -6,6 +6,7 @@ import { bestOffer, findModel } from '../packages/ui/src/features/create/catalog
 import { estimateCost } from '../packages/ui/src/features/create/pricing'
 import { defaultModeSettings } from '../packages/ui/src/features/create/settings/reconcile'
 import { useComposerSettings } from '../packages/ui/src/features/create/settings/use-composer-settings'
+import { useDrafts } from '../packages/ui/src/features/create/use-drafts'
 import { useOffers } from '../packages/ui/src/features/create/use-offers'
 import { KeysProvider } from '../packages/ui/src/features/keys/keys-context'
 import { referenceImage } from './model-request'
@@ -13,7 +14,6 @@ import { referenceImage } from './model-request'
 /** GPT Image charges by the pixel, so "First image" has a price once the picture is read. */
 
 const PICTURE = referenceImage()
-const FILES = [PICTURE]
 const settings = { ...defaultModeSettings('image'), modelId: 'gpt-image-2.6-flare' }
 let root: Root
 
@@ -31,19 +31,18 @@ afterEach(() => {
     vi.unstubAllGlobals()
 })
 
-test('an edit in the shape of its picture is priced for that shape', async () => {
+test('a run in the shape of its first picture is priced for that shape', async () => {
     const seen: (number | null)[] = []
 
     function Probe() {
-        const choices = useComposerSettings('image', {
-            file: PICTURE,
-            mode: 'image',
-            parentId: 'first',
-            rootId: 'first',
-            version: 2,
-            settings: { ...settings, aspectRatio: 'first-image' },
+        const draft = useDrafts().at('first', {
+            choices: {
+                image: { ...settings, aspectRatio: 'first-image' },
+                video: defaultModeSettings('video'),
+            },
         })
-        seen.push(useOffers(choices, [], FILES).offers[0].cost)
+        const choices = useComposerSettings(draft, true)
+        seen.push(useOffers(choices, [], { count: 1, first: PICTURE }).offers[0].cost)
 
         return null
     }

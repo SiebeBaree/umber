@@ -21,8 +21,7 @@ function creation(id: string, details: Partial<Creation> = {}): Creation {
         providerId: 'google',
         via: 'google',
         createdAt: NOW,
-        url: `blob:${id}`,
-        mediaType: 'image/png',
+        image: new Blob([id], { type: 'image/png' }),
         ...details,
     }
 }
@@ -54,9 +53,7 @@ function found(text: string): readonly string[] {
 }
 
 function filtersIn(text: string): readonly string[] {
-    return parseSearch(text, knownWords(WALL, NOW)).filters.map(({ end, start }) =>
-        text.slice(start, end),
-    )
+    return parseSearch(text, knownWords(WALL, NOW)).filters.map(({ phrase }) => phrase)
 }
 
 test.each([
@@ -92,10 +89,18 @@ test('a half typed filter already finds what the finished one will', () => {
 })
 
 test('a longer name wins over the words inside it', () => {
-    expect(filtersIn('fox  Nano Banana 3 last week')).toEqual(['Nano Banana 3', 'last week'])
+    expect(filtersIn('fox  Nano Banana 3 last week')).toEqual(['nano banana 3', 'last week'])
     expect(found('nano banana 3')).toEqual(['fox', 'tall'])
     // The start of a model name is every model that begins with it.
     expect(found('nano banana')).toEqual(['fox', 'tall', 'kept'])
+})
+
+test('a change is found by what its first version was asked for', () => {
+    const change = creation('night', { prompt: 'make it night' })
+    const query = parseSearch('fox night', [])
+
+    expect(matchesSearch(change, query)).toBe(false)
+    expect(matchesSearch(change, query, 'a white fox asleep in fresh snow')).toBe(true)
 })
 
 test('a word that only contains a filter is not one', () => {

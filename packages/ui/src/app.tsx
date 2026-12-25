@@ -14,22 +14,6 @@ interface AppProps {
     readonly host?: Host | undefined
     readonly mcp?: McpBridge | undefined
     /**
-     * The running build's version, shown at the foot of the settings page. The
-     * shell knows it; the UI package has no way to find it out on its own.
-     */
-    readonly version?: string | undefined
-    /**
-     * A short line describing the host runtime, shown on the settings page. The
-     * shell fills this in with whatever it knows about itself.
-     */
-    readonly runtime?: string | undefined
-    /**
-     * Whether the host paints its window controls on top of the app rather than
-     * in a title bar of its own — true for macOS, where the header has to leave
-     * the traffic lights room.
-     */
-    readonly overlaidWindowControls?: boolean | undefined
-    /**
      * Where provider credentials are kept. The desktop shell passes one backed
      * by the OS keychain via `safeStorage`; without one, a `localStorage`
      * fallback keeps the browser preview and tests working.
@@ -56,17 +40,8 @@ interface AppProps {
  * All props are read once, when the component first mounts: they describe the
  * host shell, which cannot change while the app is running.
  */
-export function App({
-    host,
-    mcp,
-    overlaidWindowControls = false,
-    runtime,
-    transport,
-    updates,
-    vault,
-    version,
-}: AppProps) {
-    const [router] = useState(() => createUmberRouter({ overlaidWindowControls, runtime, version }))
+export function App({ transport, ...host }: AppProps) {
+    const [router] = useState(createUmberRouter)
 
     // Installed before anything renders, so the first generation already goes
     // through the shell's network path. A singleton rather than context: the
@@ -78,7 +53,7 @@ export function App({
     })
 
     return (
-        <AppProviders host={host} mcp={mcp} updates={updates} vault={vault}>
+        <AppProviders {...host}>
             <RouterProvider router={router} />
         </AppProviders>
     )

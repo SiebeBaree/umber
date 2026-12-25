@@ -31,7 +31,7 @@ Git hooks are installed automatically on `pnpm install` (see [`lefthook.yml`](le
 ## Conventions
 
 - Tests live in the root [`tests/`](tests/) directory and run with `pnpm test`.
-- Named exports only; kebab-case filenames (both enforced by lint).
+- Named exports only; kebab-case filenames (lint checks the names).
 - Shared versions live in the `catalog:` section of [`pnpm-workspace.yaml`](pnpm-workspace.yaml) — bump them there, not in individual manifests.
 
 ## Repo layout
@@ -49,7 +49,9 @@ tests/          All tests live here (Vitest + jsdom), run from the repo root.
 
 The shell and the UI are **deliberately separate**: `apps/desktop` owns windows, processes and the preload bridge, and `packages/ui` owns everything a user sees. Nothing in `packages/ui` may import from `apps/`. That boundary is what keeps the UI portable to another shell later.
 
-`packages/brand` holds the marks once, for everything that needs them: the header lockup, the installed app's icon and whatever comes next. The SVGs in `brand/assets` are the source of truth. `src/index.ts` only points at them, so nothing ever re-draws a logo and no copy can drift. Add a mark by dropping the file in and exporting it there.
+The design has rules too: where a new feature goes, what it may look like and how it moves. They are in [`packages/ui/AGENTS.md`](packages/ui/AGENTS.md), for people and for agents.
+
+`packages/brand` holds the marks once, for everything that needs them: the mark in Settings, the installed app's icon and whatever comes next. The SVGs in `brand/assets` are the source of truth. `src/index.ts` only points at them, so nothing ever re-draws a logo and no copy can drift. Add a mark by dropping the file in and exporting it there.
 
 ## Commands
 
@@ -73,11 +75,11 @@ The shell and the UI are **deliberately separate**: `apps/desktop` owns windows,
 - **pnpm catalogs.** Versions shared by multiple packages live once in the `catalog:` section of `pnpm-workspace.yaml`. Bump there, not in individual manifests.
 - **Turborepo.** Caches `build` and `typecheck` per package. `test`, `lint` and `format` are deliberately root-only scripts (one Vitest run, one oxlint run over the whole repo) and are not turbo tasks.
 - **oxlint + oxfmt.** No ESLint/Prettier. VS Code is pre-configured to use the oxc extension (`.vscode/`); other editors get `.editorconfig`. Pre-commit hooks (lefthook) run both on staged files.
-- **Tailwind CSS 4, CSS-first.** No `tailwind.config.*`. The theme, the `glass` utilities and the canvas live in `packages/ui/src/styles.css`; the app's entry CSS declares its own `@source` so the UI package never references app paths.
+- **Tailwind CSS 4, CSS-first.** No `tailwind.config.*`. The whole look lives in `packages/ui/src/styles.css`: colours, sizes, corners, shadows and movements. Tailwind's own scales are off, so a value from outside does nothing; the app's entry CSS declares its own `@source` so the UI package never references app paths.
 - **TanStack Router.** Routes are defined in code (`packages/ui/src/router.tsx`), not by file convention, because the UI package is a library rather than a route directory. History is hash-based so routing survives the packaged `file://` renderer.
 - **Strict TypeScript.** All packages extend `packages/tsconfig/base.json` (`noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `verbatimModuleSyntax`, ...). `apps/web` turns off `noUncheckedIndexedAccess` only.
 - **Desktop dependency layout.** `apps/desktop` keeps everything (including react) in `devDependencies` on purpose; see the comment in `apps/desktop/electron.vite.config.ts`.
-- `electron-vite@6.0.0-beta.1` is a prerelease. It is the only release compatible with Vite 8. Renovate will propose the stable 6.0.0 when it ships.
+- **React Compiler.** It memoizes the UI, in the app and in the tests, so the code has no `useMemo`, `useCallback` or `memo`. A component it cannot read fails the tests.
 
 ## Pull requests
 

@@ -7,17 +7,15 @@ import { usageOf, type CreationRecord } from './records'
  */
 
 const DB_NAME = 'umber'
-const DB_VERSION = 3
+const DB_VERSION = 4
 
-/** Creations hold the files, usage what each run cost, runs the video jobs still out. */
-type StoreName = 'creations' | 'usage' | 'runs'
+/**
+ * Creations hold the files, usage what each run cost, runs the video jobs still
+ * out, thumbs the small copies the gallery shows.
+ */
+type StoreName = 'creations' | 'usage' | 'runs' | 'thumbs'
 
-const STORES: readonly StoreName[] = ['creations', 'usage', 'runs']
-
-/** False in tests, whose callers then keep their rows in memory. */
-export function hasLocalDb(): boolean {
-    return typeof indexedDB !== 'undefined'
-}
+const STORES: readonly StoreName[] = ['creations', 'usage', 'runs', 'thumbs']
 
 /** Usage arrived after creations did, so its first rows come from those already stored. */
 function backfillUsage(transaction: IDBTransaction): void {
@@ -32,6 +30,18 @@ function backfillUsage(transaction: IDBTransaction): void {
             row.continue()
         }
     })
+}
+
+/** The one connection. Everybody waits for the same one to open and nobody closes it. */
+let connection: Promise<IDBDatabase> | null = null
+
+function connect(): Promise<IDBDatabase> {
+    connection ??= openDb().catch((error: unknown) => {
+        connection = null
+        throw error
+    })
+
+    return connection
 }
 
 function openDb(): Promise<IDBDatabase> {
@@ -51,7 +61,18 @@ function openDb(): Promise<IDBDatabase> {
             }
         })
         request.addEventListener('success', () => {
-            resolve(request.result)
+            const { result: db } = request
+            const forget = () => {
+                connection = null
+            }
+
+            // Another window with a newer Umber wants the database, or the disk took it away.
+            db.addEventListener('versionchange', () => {
+                db.close()
+                forget()
+            })
+            db.addEventListener('close', forget)
+            resolve(db)
         })
         request.addEventListener('error', () => {
             reject(request.error ?? new Error('IndexedDB open failed'))
@@ -59,33 +80,48 @@ function openDb(): Promise<IDBDatabase> {
     })
 }
 
-/**
- * Runs one transaction and settles when it commits, closing the database
- * after. Whatever request `run` returns is the answer.
- */
-export async function withStores<T>(
+/** Runs one transaction. Settles when it commits, with whatever `run` returned. */
+async function commit<T>(
     names: readonly StoreName[],
     mode: IDBTransactionMode,
-    run: (store: (name: StoreName) => IDBObjectStore) => IDBRequest<T> | null,
-): Promise<T | null> {
-    const db = await openDb()
+    run: (transaction: IDBTransaction) => T,
+): Promise<T> {
+    const db = await connect()
 
-    try {
-        return await new Promise<T | null>((resolve, reject) => {
-            const transaction = db.transaction([...names], mode)
-            const request = run((name) => transaction.objectStore(name))
+    return new Promise((resolve, reject) => {
+        const transaction = db.transaction([...names], mode)
+        const returned = run(transaction)
 
-            transaction.addEventListener('complete', () => {
-                resolve(request === null ? null : request.result)
-            })
-            transaction.addEventListener('abort', () => {
-                reject(transaction.error ?? new Error('IndexedDB transaction aborted'))
-            })
-            transaction.addEventListener('error', () => {
-                reject(transaction.error ?? new Error('IndexedDB transaction failed'))
-            })
+        transaction.addEventListener('complete', () => {
+            resolve(returned)
         })
-    } finally {
-        db.close()
-    }
+        transaction.addEventListener('abort', () => {
+            reject(transaction.error ?? new Error('IndexedDB transaction aborted'))
+        })
+        transaction.addEventListener('error', () => {
+            reject(transaction.error ?? new Error('IndexedDB transaction failed'))
+        })
+    })
+}
+
+/** The answer of one store to one question. */
+export async function readStore<T>(
+    name: StoreName,
+    ask: (store: IDBObjectStore) => IDBRequest<T>,
+): Promise<T> {
+    const request = await commit([name], 'readonly', (transaction) =>
+        ask(transaction.objectStore(name)),
+    )
+
+    return request.result
+}
+
+/** Changes these stores together: either all of it is stored or none of it. */
+export function writeStores(
+    names: readonly StoreName[],
+    change: (store: (name: StoreName) => IDBObjectStore) => void,
+): Promise<void> {
+    return commit(names, 'readwrite', (transaction) =>
+        change((name) => transaction.objectStore(name)),
+    )
 }

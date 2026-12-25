@@ -1,9 +1,10 @@
 import { httpFetch, type HttpFetchInit } from '../../lib/http'
 import { REMOVE_BACKGROUND, UPSCALE } from '../create/catalog'
+import { decodeBase64Blob } from './base64'
 import { GenerationError, moderationError, offlineError, unexpectedError } from './errors'
 import type { KeyVerification } from './openai'
 import type { EngineRequest } from './request'
-import { decodeBase64Blob, nearestSize, readJson } from './shared'
+import { nearestSize, readJson } from './shared'
 
 /**
  * The Recraft API: OpenAI-shaped synchronous generation. Results are asked
@@ -84,7 +85,7 @@ async function toGenerationError(response: Response, modelId: string): Promise<G
 
     if (response.status === 429) {
         return new GenerationError(
-            'Recraft is rate limiting this key. Give it a moment and try again.',
+            'Recraft is getting too many requests from this key. Wait a minute and try again.',
         )
     }
 
@@ -160,7 +161,7 @@ function toolForm({ references: [picture] }: EngineRequest): FormData {
 function drawingBody(request: EngineRequest): Readonly<Record<string, unknown>> {
     if (request.references.length > 0) {
         throw new GenerationError(
-            'Recraft does not take reference images here. Remove them or switch models.',
+            'This Recraft model takes no pictures. Remove them or pick another model.',
         )
     }
 
@@ -187,7 +188,7 @@ export async function generateRecraftImages(request: EngineRequest): Promise<Blo
             : await callRecraft(request, toolPath, { form: toolForm(request) })
 
     if (images.length === 0) {
-        throw new GenerationError('Recraft returned no image. Try again.')
+        throw new GenerationError('Recraft returned no picture. Try again.')
     }
 
     return images

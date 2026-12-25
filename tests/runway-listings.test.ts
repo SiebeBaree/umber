@@ -101,18 +101,18 @@ test.each<[string, Partial<EngineRequest>, Record<string, unknown>]>([
 })
 
 test.each<[string, Partial<EngineRequest>, string]>([
-    ['kling3.0_pro', { references: [referenceImage()] }, 'no reference images'],
-    ['klingO3_pro', { references: [referenceImage()] }, 'next to a start frame'],
+    ['kling3.0_pro', { references: [referenceImage()] }, 'no reference pictures'],
+    ['klingO3_pro', { references: [referenceImage()] }, 'next to a first frame'],
     [
         'kling_4_flash',
         { firstFrame: referenceImage(), lastFrame: referenceImage() },
-        'no end frame',
+        'no last frame',
     ],
-    ['kling_4_5', { lastFrame: referenceImage() }, 'needs a start frame'],
+    ['kling_4_5', { lastFrame: referenceImage() }, 'only with a first frame'],
     [
         'pixverse_v7',
         { firstFrame: referenceImage(), references: [referenceImage()] },
-        'either frames or reference images',
+        'frames or reference pictures, not both',
     ],
     ['veo9', {}, 'does not run on a Runway key'],
 ])('%s refuses %o with a reason', async (listingId, overrides, reason) => {

@@ -47,7 +47,7 @@ test('FLUX 3.1 Video rejects a start frame with references before sending a requ
                 references: [referenceImage()],
             }),
         ),
-    ).rejects.toThrow(/either a start frame or reference images/u)
+    ).rejects.toThrow('takes a first frame or reference pictures, not both')
     expect(httpFetch).not.toHaveBeenCalled()
 })
 
@@ -106,7 +106,7 @@ test('Kling 4.5 Preview animates between a start and an end frame', async () => 
 test('Kling 4.5 Preview refuses reference images before sending a request', async () => {
     await expect(
         runGeneration(modelRequest('kling-4-5-preview', { references: [referenceImage()] })),
-    ).rejects.toThrow(/not reference images/u)
+    ).rejects.toThrow('no reference pictures')
     expect(httpFetch).not.toHaveBeenCalled()
 })
 
@@ -130,7 +130,7 @@ test('Seedance 2.6 refuses frames with references before sending a request', asy
                 references: [referenceImage()],
             }),
         ),
-    ).rejects.toThrow(/either frames or reference images/u)
+    ).rejects.toThrow('take frames or reference pictures, not both')
     expect(httpFetch).not.toHaveBeenCalled()
 })
 
@@ -157,13 +157,13 @@ test('Seedance refuses references past the 64 MB request body before sending', a
         runGeneration(
             modelRequest('seedance-2-6', { references: Array.from({ length: 30 }, () => large) }),
         ),
-    ).rejects.toThrow(/64 MB per request/u)
+    ).rejects.toThrow('64 MB at once')
     expect(httpFetch).not.toHaveBeenCalled()
 })
 
 test('Seedance refuses an end frame without a start frame before sending', async () => {
     await expect(
         runGeneration(modelRequest('seedance-2-6', { lastFrame: referenceImage() })),
-    ).rejects.toThrow(/only from a start frame/u)
+    ).rejects.toThrow('only with a first frame')
     expect(httpFetch).not.toHaveBeenCalled()
 })

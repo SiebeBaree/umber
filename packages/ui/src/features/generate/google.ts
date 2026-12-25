@@ -1,7 +1,8 @@
+import { decodeBase64Blob, encodeBase64 } from './base64'
 import { GenerationError, moderationError } from './errors'
 import { postGoogle } from './google-api'
 import type { EngineRequest } from './request'
-import { decodeBase64Blob, encodeBase64, fanOut } from './shared'
+import { fanOut } from './shared'
 
 /**
  * Google's image models. The older Nano Banana ones answer on
@@ -75,7 +76,7 @@ async function generateOneImage(request: EngineRequest): Promise<Blob> {
 
     if (image === undefined) {
         throw body?.promptFeedback?.blockReason === undefined
-            ? new GenerationError('Google returned no image for this prompt.')
+            ? new GenerationError('Google returned no picture for this prompt.')
             : moderationError('Google')
     }
 
@@ -119,7 +120,7 @@ async function generateInteractionImage(request: EngineRequest, model: string): 
     const image = body?.steps
         ?.flatMap((step) => step.content ?? [])
         .find((part) => part.type === 'image' && part.data)
-    if (!image?.data) throw new GenerationError('Google returned no image for this prompt.')
+    if (!image?.data) throw new GenerationError('Google returned no picture for this prompt.')
     return decodeBase64Blob(image.data, image.mime_type ?? 'image/png')
 }
 

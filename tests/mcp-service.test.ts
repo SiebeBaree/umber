@@ -1,4 +1,3 @@
-/* eslint-disable import/max-dependencies -- Exercises the shared engine, catalog and persisted records together. */
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import {
@@ -29,7 +28,7 @@ const effects = {
     accepted: vi.fn(),
     settle: vi.fn(),
     fail: vi.fn(),
-    onPersisted: vi.fn(),
+    onStored: vi.fn(),
     wanted: () => true,
 }
 const credentials = vi.fn(() => Promise.resolve({ apiKey: 'private-provider-key' }))
@@ -45,7 +44,7 @@ const generation: GenerationApi = {
     jobs: [],
     running: 0,
     clear: vi.fn(),
-    clearFinished: vi.fn(),
+    forgetFailures: vi.fn(),
     start: (input) => launchRun({ job: newJob(input), files: input }, credentials, effects),
 }
 const model =
@@ -85,16 +84,12 @@ async function call<Action extends McpAction>(
     return reply.value as McpCalls[Action]['output']
 }
 
-/** jsdom's Blob lacks arrayBuffer; retain its FileReader support for recovery tests. */
+/** One finished file, as a maker hands it over. */
 function testMedia(contents: string, type = 'image/png'): Blob {
-    const blob = new Blob([contents], { type })
-    blob.arrayBuffer = () =>
-        Promise.resolve(new Uint8Array(new TextEncoder().encode(contents)).buffer)
-    return blob
+    return new Blob([contents], { type })
 }
 
-beforeEach(async () => {
-    await gallery.clearCreations()
+beforeEach(() => {
     URL.createObjectURL = vi.fn(() => 'blob:test-image')
     URL.revokeObjectURL = vi.fn()
     vi.mocked(runGeneration).mockResolvedValue([testMedia('image bytes')])
@@ -103,7 +98,7 @@ afterEach(() => vi.restoreAllMocks())
 
 test('a generation is saved, priced like the app and handed over as files', async () => {
     const result = await call('generate', request)
-    const records = await gallery.listCreations()
+    const records = await gallery.allCreations()
     expect(records).toHaveLength(1)
     const [record] = records
     if (record === undefined) throw new Error('Missing generated record')
@@ -222,8 +217,8 @@ test('video frames map to the composer slots and clips keep their own type', asy
 })
 
 test('the images of one comparison are filed under its id', async () => {
-    await call('generate', { ...request, count: 1, compareId: 'four-models' })
-    expect(await gallery.listCreations()).toMatchObject([{ compareId: 'four-models' }])
+    await call('generate', { ...request, count: 1, runId: 'four-models' })
+    expect(await gallery.allCreations()).toMatchObject([{ runId: 'four-models' }])
 })
 
 test('references that are billed once per run add up to the price that was shown', async () => {

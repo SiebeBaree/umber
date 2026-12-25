@@ -73,7 +73,7 @@ test('disabled startup opens no listener; toggles persist and reset turns MCP of
     expect(mcp.status().listening).toBe(true)
     await mcp.update({ enabled: false })
     expect(await readSettings(path)).toMatchObject({ enabled: false })
-    await mcp.reset()
+    expect(await mcp.reset()).toBe(true)
     expect(mcp.status()).toMatchObject({ enabled: false, listening: false })
     expect(listener.clear).toHaveBeenCalledOnce()
 })
@@ -87,7 +87,7 @@ test('reset stops admission before checking active generation and preserves acce
         listener.busy = true
         return Promise.resolve()
     })
-    await expect(mcp.reset()).rejects.toThrow('Wait for the running agent generation')
+    expect(await mcp.reset()).toBe(false)
     expect(await readSettings(path)).toEqual(previous)
     expect(listener.clear).not.toHaveBeenCalled()
     expect(mcp.status().listening).toBe(true)

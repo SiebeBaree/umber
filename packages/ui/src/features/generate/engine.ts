@@ -62,7 +62,9 @@ export function runGeneration(request: EngineRequest): Promise<Blob[]> {
 
     if (generate === undefined) {
         return Promise.reject(
-            new GenerationError(`No ${request.mode} integration exists for this provider yet.`),
+            new GenerationError(
+                `Umber cannot make ${request.mode === 'video' ? 'video' : 'pictures'} with this key yet. Pick another model.`,
+            ),
         )
     }
 

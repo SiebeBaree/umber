@@ -88,7 +88,7 @@ export async function postGoogle(
 export function googleQuotaError(detail: string, mode: GenerationMode): GenerationError {
     return new GenerationError(
         /free.?tier|limit: 0\b|quota_exceeded/iu.test(detail)
-            ? `Google says this key has no ${mode} quota yet. Turn on billing in Google AI Studio.`
+            ? `Google makes no ${mode === 'video' ? 'video' : 'pictures'} with this key yet. Turn on billing in Google AI Studio.`
             : 'Google is getting too many requests from this key. Wait a minute and try again.',
     )
 }
