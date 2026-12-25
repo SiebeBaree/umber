@@ -107,11 +107,8 @@ export async function openStores<Stores>(
 /** A vault with a key of each of these. */
 export function vaultWith(providerIds: readonly string[], rest: Partial<KeyVault> = {}): KeyVault {
     return {
-        list: () =>
-            Promise.resolve(
-                providerIds.map((providerId) => ({ providerId, keyTail: '1234', addedAt: '' })),
-            ),
-        save: ({ keyTail, providerId }) => Promise.resolve({ providerId, keyTail, addedAt: '' }),
+        list: () => Promise.resolve(providerIds.map((providerId) => ({ providerId, addedAt: '' }))),
+        save: ({ providerId }) => Promise.resolve({ providerId, addedAt: '' }),
         remove: () => Promise.resolve(),
         credentials: () => Promise.resolve({ apiKey: 'test-key' }),
         ...rest,
@@ -143,7 +140,8 @@ export function find<Found extends Element = HTMLElement>(selector: string): Fou
 /** Presses the button that says this first, or is called this. */
 export async function press(label: string, within: ParentNode = document) {
     const button = [...within.querySelectorAll('button')].find(
-        ({ ariaLabel, textContent }) => textContent?.startsWith(label) || ariaLabel === label,
+        ({ ariaLabel, textContent }) =>
+            textContent?.trim().startsWith(label) || ariaLabel === label,
     )
 
     if (button === undefined) {

@@ -12,7 +12,7 @@ function leaveCopy(element: HTMLElement, parent: HTMLElement) {
     }
 
     // One more than its width, which is rounded: words that just fit would fold.
-    copy.dataset.leaving = ''
+    copy.dataset.copy = ''
     copy.inert = true
     copy.style.cssText = `position: absolute; bottom: ${bottom}px; left: 50%; width: ${element.offsetWidth + 1}px; translate: -50%; --dx: 0px; --dy: 0px;`
     parent.append(copy)

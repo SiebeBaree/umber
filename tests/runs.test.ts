@@ -1,11 +1,9 @@
 import { expect, test } from 'vitest'
 
-import { UPSCALE } from '../packages/ui/src/features/create/catalog'
 import type { Creation } from '../packages/ui/src/features/gallery/records'
 import { runSlots, type Slot } from '../packages/ui/src/features/gallery/slots'
 import { nextVersion, runOf, versionsOf } from '../packages/ui/src/features/gallery/versions'
-import { newJob, type RunningJob } from '../packages/ui/src/features/generate/job'
-import { toolRun } from '../packages/ui/src/features/piece/tools'
+import type { RunningJob } from '../packages/ui/src/features/generate/job'
 import { gridOf } from '../packages/ui/src/features/run/grid'
 
 /** What belongs together: the pictures of one run, and the versions of one picture. */
@@ -110,22 +108,6 @@ test('a run stays together when the first version of one of its pictures was del
     expect(ids(runSlots('run', [], gallery([night, other], [first])))).toEqual(['night', 'other'])
     // With no version of it left, its place goes too.
     expect(ids(runSlots('run', [], gallery([other], [first])))).toEqual(['other'])
-})
-
-test('a tool run is the next version of the picture it was made from', () => {
-    const v2 = version('v2', 'first', 2)
-    const input = toolRun(UPSCALE, v2, 3, new Set(['recraft']))
-
-    expect(newJob(input)).toMatchObject({
-        parentId: 'v2',
-        rootId: 'first',
-        version: 3,
-        prompt: 'v2',
-        ratio: '16:9',
-        via: 'recraft',
-        count: 1,
-        estimatedCost: 0.004,
-    })
 })
 
 test('pictures are laid out as large as they go, the last row in the middle', () => {

@@ -5,8 +5,8 @@ import type { LibraryFile } from '@umber/ui/library'
 import { z } from 'zod'
 
 import { writeJson } from '../mcp/preferences'
-import { withAiLabel } from './ai-label'
-import { extensionOf, fileStem } from './file-name'
+import { fileStem } from './file-name'
+import { mediaFile } from './media-file'
 
 /** Holds what each picture was made with, out of the way of the pictures. */
 const DETAILS_FOLDER = '.umber'
@@ -33,11 +33,11 @@ function folded(path: string): string {
  * (folded) is passed over even when its file is gone, or two creations would
  * point at one file and trashing the older would take the newer.
  */
-async function claimName(
+export async function claimName(
     folder: string,
     stem: string,
     extension: string,
-    owned: ReadonlySet<string>,
+    owned: ReadonlySet<string> = new Set(),
 ): Promise<string> {
     for (let copy = 1; ; copy++) {
         const name = copy === 1 ? stem : `${stem} ${copy}`
@@ -67,16 +67,15 @@ async function writeCreation(
     { id, bytes, details }: LibraryFile,
     owned: ReadonlySet<string>,
 ): Promise<string | null> {
-    const file = withAiLabel(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength))
-    const extension = extensionOf(file)
-    if (extension === null) return null
+    const media = mediaFile(bytes)
+    if (media === null) return null
 
     const unfinished = join(folder, DETAILS_FOLDER, `${id}.tmp`)
     const written = [unfinished]
     try {
-        await writeFile(unfinished, file, { flush: true })
+        await writeFile(unfinished, media.file, { flush: true })
         const stem = fileStem(details.prompt, details.createdAt)
-        const path = await claimName(folder, stem, extension, owned)
+        const path = await claimName(folder, stem, media.extension, owned)
         written.push(path, detailsPath(path))
         const createdAt = new Date(details.createdAt).toISOString()
         await writeFile(detailsPath(path), JSON.stringify({ id, ...details, createdAt }, null, 4))
@@ -161,8 +160,7 @@ export class Library {
     save(file: LibraryFile): Promise<boolean> {
         return this.serialize(async () => {
             const { folder } = this
-            const before = await this.existing(file.id)
-            if (before !== undefined && this.isInFolder(before)) return true
+            if (await this.isHere(file.id)) return true
             const made = await mkdir(join(folder, DETAILS_FOLDER), { recursive: true })
             if (made !== undefined) this.options.hide(join(folder, DETAILS_FOLDER))
             const path = await writeCreation(folder, file, this.namesBesides(file.id))
@@ -189,11 +187,6 @@ export class Library {
         })
     }
 
-    /** Where the creation's file is, unless there is none any more. */
-    pathOf(id: string): Promise<string | undefined> {
-        return this.serialize(() => this.existing(id))
-    }
-
     /** Every name that belongs to another creation, folded. */
     private namesBesides(id: string): ReadonlySet<string> {
         const others = [...this.files].filter(([, other]) => other !== id)
@@ -208,12 +201,10 @@ export class Library {
         return folded(path) === folded(join(this.folder, basename(path)))
     }
 
-    /** The one in the folder in use, or else the last one that is still there. */
-    private async existing(id: string): Promise<string | undefined> {
-        const paths = this.pathsOf(id)
-        const isThere = await Promise.all(paths.map((path) => exists(path)))
-        const found = paths.filter((_, index) => isThere[index])
-        return found.find((path) => this.isInFolder(path)) ?? found.at(-1)
+    /** Whether the creation has a file in the folder in use. */
+    private async isHere(id: string): Promise<boolean> {
+        const here = this.pathsOf(id).filter((path) => this.isInFolder(path))
+        return (await Promise.all(here.map((path) => exists(path)))).includes(true)
     }
 
     /** Tries every file, and rejects at the end when some would not go. */

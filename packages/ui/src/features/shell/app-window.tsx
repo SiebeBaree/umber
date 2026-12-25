@@ -15,15 +15,11 @@ import { useNavigationKeys } from './use-navigation-keys'
 import { useNews } from './use-news'
 import { useStepBack } from './use-step-back'
 
-/** Where a notice stands: over the bar and the hints, or at the bottom of a page without. */
-function toastAt(where: Where): string {
-    if (where.page === 'new' || where.page === 'settings') {
-        return '-translate-y-7'
-    }
-
-    return where.piece === undefined
-        ? '-translate-y-[calc(var(--bar-height)+38px)]'
-        : '-translate-y-[calc(var(--bar-height)+76px)]'
+/** Where a notice stands: over the bar, or at the bottom of a page without. */
+function toastAt({ page }: Where): string {
+    return page === 'new' || page === 'settings'
+        ? '-translate-y-7'
+        : '-translate-y-[calc(var(--bar-height)+38px)]'
 }
 
 /**

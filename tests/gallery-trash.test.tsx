@@ -28,7 +28,10 @@ const LIBRARY: LibraryBridge = {
     chooseFolder: () => Promise.resolve('/Pictures/Umber'),
     openFolder: () => Promise.resolve(),
     trashAll: () => Promise.resolve(),
-    reveal: () => Promise.resolve(true),
+    saveAs: () => Promise.resolve(null),
+    choosePlace: () => Promise.resolve(null),
+    saveCopy: () => Promise.resolve(),
+    showCopy: () => Promise.resolve(),
     missing: () => Promise.resolve([]),
     save: ({ id }) => {
         disk.push(`save ${id}`)

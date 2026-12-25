@@ -56,6 +56,16 @@ export interface LibraryBridge {
      * would not go can be tried again when the gallery no longer knows them.
      */
     trashAll(): Promise<void>
-    /** Shows the file in Finder or Explorer. Resolves with false when the creation has no file. */
-    reveal(id: string): Promise<boolean>
+    /**
+     * Asks for a name and a folder and writes a copy there, which Umber does not
+     * keep track of. Resolves with a name for that place, or with null when
+     * someone changed their mind.
+     */
+    saveAs(file: LibraryFile): Promise<string | null>
+    /** Asks for a folder to put several copies in. Null when someone changed their mind. */
+    choosePlace(): Promise<string | null>
+    /** Writes a copy there, under a name that is still free. */
+    saveCopy(place: string, file: LibraryFile): Promise<void>
+    /** Shows the last copy that went there in Finder or Explorer. */
+    showCopy(place: string): Promise<void>
 }

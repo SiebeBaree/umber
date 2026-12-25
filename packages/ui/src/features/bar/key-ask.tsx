@@ -7,9 +7,7 @@ import { ProviderMark } from '../create/catalog/provider-mark'
 import { CheckLine } from '../keys/check-line'
 import type { Ask } from '../keys/key-ask-context'
 import { KeyEntry } from '../keys/key-entry'
-import { aKey } from '../keys/key-owner'
 import type { KeyProvider } from '../keys/key-providers'
-import type { OnSaved } from '../keys/use-connect-check'
 import { useOpenRouterSignIn } from '../keys/use-openrouter-sign-in'
 import { useGo } from '../navigation/where'
 
@@ -35,8 +33,8 @@ function Way({
     )
 }
 
-function OpenRouterWay({ onSaved }: { readonly onSaved: OnSaved }) {
-    const { cancel, check, connectAnyway, isWaiting, signIn } = useOpenRouterSignIn(onSaved)
+function OpenRouterWay() {
+    const { cancel, check, connectAnyway, isWaiting, signIn } = useOpenRouterSignIn()
     useOnLeave(cancel)
 
     const mark = <ProviderMark className="size-5" provider="openrouter" />
@@ -72,17 +70,62 @@ function named([first, second, ...others]: readonly KeyProvider[]): string {
     return `${names.join(', ')} and ${others.length === 1 ? others[0]?.name : `${others.length} others`}`
 }
 
+/** Whose key someone has. */
+function Makers({
+    makers,
+    onPick,
+    picked,
+}: {
+    readonly makers: readonly KeyProvider[]
+    readonly picked: KeyProvider | undefined
+    readonly onPick: (maker: KeyProvider) => void
+}) {
+    return (
+        <fieldset aria-label="Whose key it is" className="flex flex-wrap gap-1.5 px-2.5 pb-3">
+            {makers.map((maker) => (
+                <Button
+                    aria-pressed={maker === picked}
+                    className="aria-pressed:bg-accent-fill aria-pressed:text-accent"
+                    key={maker.id}
+                    onClick={() => onPick(maker)}
+                >
+                    <ProviderMark className="size-4" provider={maker.id} />
+                    {maker.name}
+                </Button>
+            ))}
+        </fieldset>
+    )
+}
+
+/** Pasting a key: whose it is first, unless there is only one it can be from. */
+function OwnKey({ makers }: { readonly makers: readonly KeyProvider[] }) {
+    const go = useGo()
+    const [picked, setPicked] = useState(makers.length === 1 ? makers[0] : undefined)
+
+    return (
+        <>
+            {makers.length === 1 ? null : (
+                <Makers makers={makers} onPick={setPicked} picked={picked} />
+            )}
+            {picked === undefined ? null : (
+                <KeyEntry focused key={picked.id} provider={picked} stopsWhenGone />
+            )}
+            <Button
+                className="mt-1 px-2.5"
+                look="quiet"
+                onClick={() => go.to({ page: 'settings', tab: 'keys' })}
+            >
+                How do I get a key?
+            </Button>
+        </>
+    )
+}
+
 /** Where a key comes from: a sign-in at OpenRouter, or one someone already has. */
 export function KeyAsk({ lead, sellers }: Ask) {
-    const go = useGo()
     const [isPasting, setPasting] = useState(false)
-    const makers = sellers.filter(({ id }) => id !== 'openrouter')
-
-    // A key of someone who sells something else is kept, but does not help here.
-    const onSaved: OnSaved = (saved) =>
-        sellers.some(({ id }) => id === saved)
-            ? null
-            : `Umber keeps this key, but here you need ${sellers.map(({ id }) => aKey(id)).join(' or ')}.`
+    const others = sellers.filter(({ id }) => id !== 'openrouter')
+    const makers = others.length === 0 ? sellers : others
 
     return (
         <div
@@ -90,29 +133,12 @@ export function KeyAsk({ lead, sellers }: Ask) {
             data-asking
         >
             <p className="px-2.5 pb-2 text-soft">{lead}</p>
-            {makers.length < sellers.length ? <OpenRouterWay onSaved={onSaved} /> : null}
+            {others.length < sellers.length ? <OpenRouterWay /> : null}
             {isPasting ? (
-                <>
-                    <KeyEntry
-                        action="Use this key"
-                        className="h-12 rounded-tile bg-fill px-2.5"
-                        focused
-                        onSaved={onSaved}
-                        placeholder="Paste a key"
-                        sellers={sellers}
-                        stopsWhenGone
-                    />
-                    <Button
-                        className="mt-1 px-2.5"
-                        look="quiet"
-                        onClick={() => go.to({ page: 'settings', tab: 'keys' })}
-                    >
-                        How do I get a key?
-                    </Button>
-                </>
+                <OwnKey makers={makers} />
             ) : (
                 <Way
-                    aside={named(makers.length === 0 ? sellers : makers)}
+                    aside={named(makers)}
                     icon={<KeyRound aria-hidden size={20} />}
                     onClick={() => setPasting(true)}
                 >

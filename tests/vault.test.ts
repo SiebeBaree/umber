@@ -55,8 +55,7 @@ test('the saved entry and its credentials land on disk owner-only', async () => 
     const connection = (await invoke(VAULT_CHANNELS.save, {
         providerId: 'openai',
         credentials: { apiKey: 'sk-test' },
-        keyTail: 'sk-test',
-    })) as { providerId: string; keyTail: string }
+    })) as { providerId: string }
 
     expect(connection.providerId).toBe('openai')
 

@@ -32,7 +32,7 @@ function Tiles({ isAway, onOpen, slots }: TilesProps) {
 
     return (
         <div
-            className="absolute inset-x-5 top-13 bottom-29"
+            className="absolute inset-x-5 top-13 bottom-24"
             data-away={isAway || undefined}
             inert={isAway}
             ref={area}
@@ -100,7 +100,7 @@ export function RunPage({ isAway, run }: RunPageProps) {
                 <HeadRow>
                     <Back />
                     {made.length > 1 ? (
-                        <Button className="ms-auto" look="quiet" onClick={() => save(made)}>
+                        <Button className="ms-auto" look="quiet" onClick={() => void save(made)}>
                             <Download aria-hidden size={17} />
                             Save all
                         </Button>

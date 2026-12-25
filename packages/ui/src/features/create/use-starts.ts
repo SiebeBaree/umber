@@ -3,7 +3,6 @@ import { useGo } from '../navigation/where'
 import { PASSING_MS, undoWith, useNotifications } from '../notifications/notifications-context'
 import { pictureOf } from '../pictures/files'
 import { toAsset } from './asset-fit'
-import { againChoices } from './settings/choices-of'
 import { contentsOf, isBlank, NEW, type Contents, type Draft } from './use-drafts'
 
 /** Every way to New with something in the bar already. */
@@ -12,8 +11,6 @@ export interface Starts {
     readonly take: (pictures: readonly Creation[]) => void
     /** Starts over with these words. */
     readonly startWith: (words: string) => void
-    /** Starts over with everything a creation was made with. */
-    readonly reuse: (creation: Creation) => void
 }
 
 /** Puts something else in the bar of New or of a picture, and shows it. What was there can be brought back. */
@@ -58,13 +55,5 @@ export function useStarts(fresh: Draft): Starts {
     return {
         take: (taken) => void take(taken),
         startWith: (words) => replace(fresh, { words, pictures: [] }),
-        reuse: (creation) =>
-            replace(fresh, {
-                words: creation.prompt,
-                pictures: [],
-                mode: creation.kind,
-                choices: againChoices(creation, fresh.choices),
-                compared: [],
-            }),
     }
 }

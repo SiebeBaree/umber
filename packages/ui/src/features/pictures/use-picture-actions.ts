@@ -6,7 +6,7 @@ import type { Creation } from '../gallery/records'
 import { useGalleryWrites } from '../gallery/use-gallery-writes'
 import { useHost } from '../host/host-context'
 import type { LibraryBridge } from '../library/contract'
-import { NOT_IN_FOLDER, saveToLibrary } from '../library/save-to-library'
+import { libraryFile } from '../library/save-to-library'
 import { BRIEF_MS, PASSING_MS, useNotifications } from '../notifications/notifications-context'
 
 /** The clipboard only takes PNG. */
@@ -22,14 +22,27 @@ async function asPng(image: Blob): Promise<Blob> {
     return canvas.convertToBlob({ type: 'image/png' })
 }
 
-/** Writes them one at a time, so a large selection is never in memory at once. */
-async function saveAll(library: LibraryBridge, creations: readonly Creation[]) {
-    for (const creation of creations) {
-        // oxlint-disable-next-line no-await-in-loop
-        if (!(await saveToLibrary(library, creation))) {
-            throw new Error('The folder only takes pictures and videos')
+/**
+ * Asks where they go and writes them there, one at a time, so a large selection
+ * is never in memory at once. Null when someone changed their mind.
+ */
+async function saveCopies(library: LibraryBridge, creations: readonly Creation[]) {
+    const [only, ...others] = creations
+
+    if (only !== undefined && others.length === 0) {
+        return library.saveAs(await libraryFile(only))
+    }
+
+    const place = await library.choosePlace()
+
+    if (place !== null) {
+        for (const creation of creations) {
+            // oxlint-disable-next-line no-await-in-loop
+            await library.saveCopy(place, await libraryFile(creation))
         }
     }
+
+    return place
 }
 
 /** What a website can do instead of writing to a folder. */
@@ -41,8 +54,36 @@ interface PictureActions {
     /** Makes it a favourite, or no longer. */
     readonly like: (creation: Creation) => void
     readonly copy: (creation: Creation) => void
-    /** Sees to it that the files are in the folder on disk, and offers to show them there. */
-    readonly save: (creations: readonly Creation[]) => void
+    /** Puts copies wherever someone likes. Says whether that happened. */
+    readonly save: (creations: readonly Creation[]) => Promise<boolean>
+}
+
+/** Saving in the app, which tells where the copies went. */
+function useSaveCopies() {
+    const { notify } = useNotifications()
+
+    return async (library: LibraryBridge, creations: readonly Creation[]) => {
+        const { length } = creations
+        const title = length === 1 ? 'Saved' : `Saved ${pictureCount(length)}`
+
+        try {
+            const place = await saveCopies(library, creations)
+
+            if (place !== null) {
+                notify({
+                    title,
+                    lifetime: PASSING_MS,
+                    action: { label: 'Show', run: () => void library.showCopy(place) },
+                })
+            }
+
+            return place !== null
+        } catch {
+            notify({ title: 'Umber could not save there', body: 'Pick another place.' })
+
+            return false
+        }
+    }
 }
 
 /** What can be done with a finished picture, wherever it is shown. */
@@ -50,6 +91,7 @@ export function usePictureActions(): PictureActions {
     const { library } = useHost()
     const { patch } = useGalleryWrites()
     const { notify } = useNotifications()
+    const saveInApp = useSaveCopies()
 
     const copy = async ({ image }: Creation) => {
         try {
@@ -60,33 +102,19 @@ export function usePictureActions(): PictureActions {
         }
     }
 
-    const saveTo = async (folder: LibraryBridge, creations: readonly Creation[]) => {
-        const [first] = creations
-        const them = creations.length === 1 ? '' : ` ${pictureCount(creations.length)}`
-
-        try {
-            await saveAll(folder, creations)
-            notify({
-                title: `Saved${them} to ${await folder.folder()}`,
-                lifetime: PASSING_MS,
-                action: { label: 'Show', run: () => void (first && folder.reveal(first.id)) },
-            })
-        } catch {
-            notify(NOT_IN_FOLDER)
-        }
-    }
-
     return {
         like: ({ favorite, id }) => void patch([id], { favorite: favorite ? undefined : true }),
         copy: (creation) => void copy(creation),
         save: (creations) => {
-            if (library === undefined) {
-                for (const creation of creations) {
-                    download(creation)
-                }
-            } else {
-                void saveTo(library, creations)
+            if (library !== undefined) {
+                return saveInApp(library, creations)
             }
+
+            for (const creation of creations) {
+                download(creation)
+            }
+
+            return Promise.resolve(true)
         },
     }
 }

@@ -30,13 +30,6 @@ interface KeysProviderProps {
     readonly children: ReactNode
 }
 
-/** The visible tail of a credential, enough to tell keys apart later. */
-function keyTailOf(credentials: Readonly<Record<string, string>>): string {
-    const primary = Object.values(credentials)[0]?.trim() ?? ''
-
-    return primary.slice(-4)
-}
-
 /** Umber no longer works with Reve, so Settings has no row to see or remove its key in. */
 const RETIRED = 'reve'
 
@@ -96,11 +89,8 @@ export function KeysProvider({ children, vault = localVault }: KeysProviderProps
         ready,
         connections,
         connectedProviders: new Set(connections.map(({ providerId }) => providerId)),
-        connect: async (providerId, credentials) => {
-            const keyTail = keyTailOf(credentials)
-
-            replace(providerId, [await vault.save({ providerId, credentials, keyTail })])
-        },
+        connect: async (providerId, credentials) =>
+            replace(providerId, [await vault.save({ providerId, credentials })]),
         remove: async (providerId) => {
             await vault.remove(providerId)
             replace(providerId, [])

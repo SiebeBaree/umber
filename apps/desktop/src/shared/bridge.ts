@@ -40,14 +40,12 @@ type UmberOperatingSystem = 'macos' | 'windows' | 'linux'
 /** A connected provider, as the vault reports it. Mirrors `@umber/ui`'s shape. */
 export interface VaultConnectionDto {
     readonly providerId: string
-    readonly keyTail: string
     /** ISO timestamp of when the key was saved. */
     readonly addedAt: string
 }
 
 export interface VaultSaveDto {
     readonly providerId: string
-    readonly keyTail: string
     /** Field id → value, exactly as the provider's credential form declares. */
     readonly credentials: Readonly<Record<string, string>>
 }
@@ -126,7 +124,10 @@ export const LIBRARY_CHANNELS = {
     save: 'umber:library:save',
     trash: 'umber:library:trash',
     trashAll: 'umber:library:trash-all',
-    reveal: 'umber:library:reveal',
+    saveAs: 'umber:library:save-as',
+    choosePlace: 'umber:library:choose-place',
+    saveCopy: 'umber:library:save-copy',
+    showCopy: 'umber:library:show-copy',
 } as const
 
 export const OPENROUTER_CHANNEL = 'umber:openrouter:sign-in'

@@ -54,7 +54,11 @@ function Actions({ creation }: { readonly creation: Creation }) {
             {creation.deletedAt === undefined ? (
                 <>
                     <LikeButton className="size-8" creation={creation} iconSize={16} />
-                    <TileButton icon={Download} label="Save" onClick={() => save([creation])} />
+                    <TileButton
+                        icon={Download}
+                        label="Save"
+                        onClick={() => void save([creation])}
+                    />
                     <TileButton
                         icon={Trash2}
                         label="Delete"

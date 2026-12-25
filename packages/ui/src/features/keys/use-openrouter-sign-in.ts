@@ -13,7 +13,7 @@ const OPENROUTER = findKeyProvider('openrouter')
  * and started over: only the last one counts. Without a shell to sign in through
  * it opens the page where keys are made.
  */
-export function useOpenRouterSignIn(onSaved: OnSaved) {
+export function useOpenRouterSignIn(onSaved?: OnSaved) {
     const { signInToOpenRouter } = useHost()
     const { check, connect, connectAnyway, fail, reset } = useConnectCheck(onSaved)
     const [isWaiting, setWaiting] = useState(false)

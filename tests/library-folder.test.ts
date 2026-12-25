@@ -104,9 +104,8 @@ test('saving again does nothing until the file is gone', async () => {
     expect(await visible()).toHaveLength(1)
 
     await rename(join(pictures(), '2026-12-22 a white fox.png'), join(root, 'moved.png'))
-    expect(await library.pathOf(fox.id)).toBeUndefined()
     await library.save(fox)
-    expect(await library.pathOf(fox.id)).toBe(join(pictures(), '2026-12-22 a white fox.png'))
+    expect(await visible()).toEqual(['2026-12-22 a white fox.png'])
 })
 
 // macOS and Windows see one name in the second pair, however it is written.
@@ -120,7 +119,6 @@ test.each(['a white fox', 'A white fox'])(
         await library.save(newer)
         await library.trash([older.id])
 
-        expect(await library.pathOf(newer.id)).toBeDefined()
         expect(await visible()).toEqual([`2026-12-22 ${prompt} 2.png`])
     },
 )
@@ -154,8 +152,12 @@ test('the folder and the files are remembered, and older files stay where they w
 
     const reopened = await open()
     expect(reopened.folder).toBe(join(root, 'Elsewhere'))
-    expect(await reopened.pathOf(fox.id)).toBe(join(pictures(), '2026-12-22 a fox.png'))
-    expect(await reopened.pathOf(owl.id)).toBe(join(root, 'Elsewhere', '2026-12-22 an owl.png'))
+    expect([await visible(), await visible(reopened.folder)]).toEqual([
+        ['2026-12-22 a fox.png'],
+        ['2026-12-22 an owl.png'],
+    ])
+    await reopened.trash([fox.id, owl.id])
+    expect([await visible(), await visible(reopened.folder)]).toEqual([[], []])
 })
 
 test('saving after a change of folder adds one file there, and deleting takes both', async () => {
@@ -168,8 +170,6 @@ test('saving after a change of folder adds one file there, and deleting takes bo
         await library.useFolder(folder)
         // oxlint-disable-next-line no-await-in-loop
         expect(await library.save(fox)).toBe(true)
-        // oxlint-disable-next-line no-await-in-loop
-        expect(await library.pathOf(fox.id)).toBe(join(folder, '2026-12-22 a fox.png'))
     }
     expect([await visible(), await visible(elsewhere)]).toEqual([
         ['2026-12-22 a fox.png'],
@@ -196,7 +196,8 @@ test('the list of an earlier build, which had the ids first, is understood', asy
     const library = await open()
 
     expect(library.missing([id])).toEqual([])
-    expect(await library.pathOf(id)).toBe(path)
+    await library.trash([id])
+    expect(trashed).toEqual([path])
 })
 
 test('a choice that cannot be written down is not made', async () => {
@@ -219,7 +220,6 @@ test('trash takes the file and its details, and skips what is not there', async 
         join(pictures(), '.umber', '2026-12-22 a fox.png.json'),
         join(pictures(), '.umber', '2026-12-22 an owl.png.json'),
     ])
-    expect(await library.pathOf(fox.id)).toBeUndefined()
     // Undo writes it back under the name it had.
     await library.save(fox)
     expect(await visible()).toEqual(['2026-12-22 a fox.png'])

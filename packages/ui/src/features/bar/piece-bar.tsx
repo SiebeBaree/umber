@@ -1,10 +1,8 @@
 import type { RefObject } from 'react'
-import { createPortal } from 'react-dom'
 
 import { useOnLeave } from '../../lib/use-on-leave'
 import { useCreate } from '../create/create-context'
 import { useComposer } from '../create/use-composer'
-import { isBlank } from '../create/use-drafts'
 import { useSend } from '../create/use-send'
 import { useGallery } from '../gallery/gallery-context'
 import type { Creation } from '../gallery/records'
@@ -14,7 +12,6 @@ import { fileOf } from '../pictures/files'
 import { Still } from '../pictures/still'
 import { REFERENCE } from './attached'
 import { ComposerBar } from './composer-bar'
-import { Hints, MOVE } from './hints'
 
 type Picture = RefObject<HTMLElement | null>
 
@@ -42,14 +39,12 @@ interface PieceBarProps {
     readonly field: RefObject<HTMLTextAreaElement | null>
     /** The open picture. When it is a clip, a change starts from the frame it stands at. */
     readonly picture: Picture
-    /** Where the hints go: over the bar, outside its edges. */
-    readonly above: HTMLElement | null
     /** The bar is out of sight. */
     readonly isAway: boolean
 }
 
 /** Changes the picture that is open. Whatever comes back is its next version. */
-export function PieceBar({ above, creation, field, isAway, picture }: PieceBarProps) {
+export function PieceBar({ creation, field, isAway, picture }: PieceBarProps) {
     const { giveBack } = useCreate()
     const composer = usePieceComposer(creation, picture)
     const { draft } = composer
@@ -68,32 +63,15 @@ export function PieceBar({ above, creation, field, isAway, picture }: PieceBarPr
     })
     useOnLeave(draft.leave)
 
-    const pick = (hint: string) => {
-        draft.change({ words: hint, mode: hint === MOVE ? 'video' : creation.kind })
-        field.current?.focus()
-    }
-
     return (
-        <>
-            <ComposerBar
-                before={<Still className={REFERENCE} creation={creation} />}
-                composer={composer}
-                field={field}
-                isAway={isAway}
-                isBig={false}
-                placeholder="What should change?"
-                sending={sending}
-            />
-            {above === null
-                ? null
-                : createPortal(
-                      <Hints
-                          creation={creation}
-                          hidden={isAway || !isBlank(draft)}
-                          onPick={pick}
-                      />,
-                      above,
-                  )}
-        </>
+        <ComposerBar
+            before={<Still className={REFERENCE} creation={creation} />}
+            composer={composer}
+            field={field}
+            isAway={isAway}
+            isBig={false}
+            placeholder="What should change?"
+            sending={sending}
+        />
     )
 }

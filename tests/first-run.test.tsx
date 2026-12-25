@@ -19,7 +19,7 @@ vi.mock('../packages/ui/src/features/keys/verify-connection', () => ({
     verifyConnection: vi.fn(() => Promise.resolve({ ok: true })),
 }))
 
-const KEY_FIELD = '[aria-label="Paste a key"]'
+const KEY_FIELD = '[aria-label="Paste your Google key"]'
 
 beforeEach(() => {
     vi.clearAllMocks()
@@ -36,8 +36,9 @@ async function sendAndPaste(key: string) {
     expect(runGeneration).not.toHaveBeenCalled()
 
     await press('Paste a key')
+    await press('Google')
     type(KEY_FIELD, key)
-    await press('Use this key')
+    await press('Connect')
 }
 
 test('a stored name is greeted', async () => {

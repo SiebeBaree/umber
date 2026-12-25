@@ -6,7 +6,7 @@ import { ProviderMark } from '../create/catalog/provider-mark'
 import type { ListedModel } from '../create/model-list'
 import { formatCost } from '../create/pricing'
 import { limitOf } from '../create/source'
-import { keysThatRun } from '../keys/key-owner'
+import { keysThatRun } from '../keys/key-words'
 
 /** "Feb 10". A day on a calendar and not a moment, so no time zone may shift it. */
 function dayOf(isoDate: string): string {

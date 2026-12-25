@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useRef, type RefObject } from 'react'
 
 import { cn } from '../../lib/cn'
 import { useFadeOut } from '../../lib/use-fade-out'
@@ -78,12 +78,10 @@ interface ContentProps {
     readonly use: Use
     readonly prompt: RefObject<HTMLTextAreaElement | null>
     readonly picture: RefObject<HTMLElement | null>
-    /** Over the bar, outside its edges. */
-    readonly above: HTMLElement | null
     readonly isAway: boolean
 }
 
-function Inside({ above, isAway, picture, prompt, use }: ContentProps) {
+function Inside({ isAway, picture, prompt, use }: ContentProps) {
     switch (use.kind) {
         case 'create': {
             return <CreateBar field={prompt} isAway={isAway} isBig={use.isBig} />
@@ -91,7 +89,6 @@ function Inside({ above, isAway, picture, prompt, use }: ContentProps) {
         case 'piece': {
             return (
                 <PieceBar
-                    above={above}
                     creation={use.creation}
                     field={prompt}
                     isAway={isAway}
@@ -136,7 +133,6 @@ interface BarProps {
  * the other instead of being swapped.
  */
 export function Bar({ creation, hidden, picture, where }: BarProps) {
-    const [above, setAbove] = useState<HTMLElement | null>(null)
     const prompt = useRef<HTMLTextAreaElement>(null)
     const { isIdle, use } = useUse(where, creation)
     const isAway = isIdle || hidden
@@ -150,7 +146,7 @@ export function Bar({ creation, hidden, picture, where }: BarProps) {
     return (
         <div
             className={cn(
-                'group/bar fixed bottom-0 left-0 z-20 bg-white shadow-lift will-change-transform',
+                'fixed bottom-0 left-0 z-20 bg-white shadow-lift will-change-transform',
                 'inset-ring-accent transition-[border-radius] duration-300 has-data-over:inset-ring-3 data-over:inset-ring-3',
                 isBig ? 'rounded-big' : 'rounded-bar',
             )}
@@ -158,7 +154,6 @@ export function Bar({ creation, hidden, picture, where }: BarProps) {
             inert={isAway}
             ref={boxRef}
         >
-            <div className="animate-appear [animation-delay:0.15s]" key={use.kind} ref={setAbove} />
             <div className="absolute inset-0 overflow-clip rounded-[inherit]">
                 <div
                     className={cn(
@@ -168,7 +163,6 @@ export function Bar({ creation, hidden, picture, where }: BarProps) {
                     ref={contentRef}
                 >
                     <Content
-                        above={above}
                         isAway={isAway}
                         key={use.kind}
                         picture={picture}

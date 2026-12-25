@@ -1,7 +1,7 @@
 import { getCreation } from '../gallery/creations-db'
 import type { CreationRecord } from '../gallery/records'
 import type { Notice } from '../notifications/notifications-context'
-import type { LibraryBridge } from './contract'
+import type { LibraryBridge, LibraryFile } from './contract'
 
 /** What to say when a file does not get to the folder. */
 export const NOT_IN_FOLDER: Notice = {
@@ -16,15 +16,16 @@ export const STILL_IN_FOLDER: Notice = {
 }
 
 /**
- * Writes one creation to the folder as its maker sent it. The shell only adds
- * the standard AI label to a picture that arrived without any mark of origin.
- * Resolves with false when the folder does not take this kind of file.
+ * A creation as the shell takes it. The file is as its maker sent it, and the
+ * shell only adds the standard AI label to a picture without any mark of origin.
  */
-export async function saveToLibrary(
-    library: LibraryBridge,
-    { id, image, via, ...record }: CreationRecord,
-): Promise<boolean> {
-    return library.save({
+export async function libraryFile({
+    id,
+    image,
+    via,
+    ...record
+}: CreationRecord): Promise<LibraryFile> {
+    return {
         id,
         bytes: new Uint8Array(await image.arrayBuffer()),
         details: {
@@ -39,14 +40,14 @@ export async function saveToLibrary(
             cost: record.cost ?? record.estimatedCost ?? undefined,
             createdAt: record.createdAt,
         },
-    })
+    }
 }
 
 async function copyOne(library: LibraryBridge, id: string) {
     const record = await getCreation(id)
 
     if (record !== undefined) {
-        await saveToLibrary(library, record)
+        await library.save(await libraryFile(record))
 
         // Deleted on its way there, when the folder did not have the file yet to let go of.
         if ((await getCreation(id)) === undefined) {

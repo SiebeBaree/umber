@@ -25,12 +25,12 @@ function spring(response: number, damping: number) {
 export type Spring = ReturnType<typeof spring>
 
 export const SPRINGS = {
-    /** The sheet coming up, and going down without a bounce. */
-    sheetUp: spring(0.5, 0.9),
-    sheetDown: spring(0.5, 1),
+    /** The sheet coming up and going down. Short, because someone waits for what is on it. */
+    sheetUp: spring(0.26, 1),
+    sheetDown: spring(0.24, 1),
     /** The bar on its way to another page, and only growing with its text. */
-    barMove: spring(0.46, 0.84),
-    barGrow: spring(0.4, 1),
+    barMove: spring(0.3, 0.92),
+    barGrow: spring(0.3, 1),
     /** A picture on its way to another place, and to the whole window. */
     picture: spring(0.44, 0.86),
     fill: spring(0.46, 0.92),

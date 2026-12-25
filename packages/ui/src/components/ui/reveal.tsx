@@ -13,7 +13,7 @@ export function Reveal({
     return (
         <div
             className={cn(
-                'grid transition-[grid-template-rows,opacity] duration-450 ease-settle',
+                'grid transition-[grid-template-rows,opacity] duration-300 ease-settle',
                 open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr] opacity-0',
             )}
             inert={!open}

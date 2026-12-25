@@ -43,7 +43,7 @@ function Actions({ creation }: { readonly creation: Creation }) {
             {creation.kind === 'image' ? (
                 <TileButton icon={Copy} label="Copy" onClick={() => copy(creation)} />
             ) : null}
-            <TileButton icon={Download} label="Save" onClick={() => save([creation])} />
+            <TileButton icon={Download} label="Save" onClick={() => void save([creation])} />
         </TileActions>
     )
 }

@@ -8,8 +8,7 @@ import { Clip } from '../pictures/clip'
 import { flyTo } from '../pictures/flight'
 import { Photo } from '../pictures/photo'
 import { usePlaceOfPicture } from '../pictures/use-place-of-picture'
-import { useSeconds } from '../pictures/waiting'
-import { workOf } from './tools'
+import { Sheen, useSeconds } from '../pictures/waiting'
 import { isAbout } from './use-piece'
 
 /** As large as it goes in the window, in the middle. */
@@ -57,7 +56,7 @@ function Change({ job }: { readonly job: RunningJob }) {
 
     return (
         <li className="flex animate-appear gap-3">
-            <span className="truncate">{workOf(job)}</span>
+            <span className="truncate">{job.prompt}</span>
             {seconds === undefined ? null : (
                 <span className="shrink-0 tabular-nums">{seconds} s</span>
             )}
@@ -159,6 +158,7 @@ export function OpenPicture(props: OpenPictureProps) {
             >
                 <Layers creation={creation} isFull={isFull} onFill={onFill} peeked={peeked} />
             </div>
+            {isBusy ? <Sheen /> : null}
             {creation.kind === 'image' ? (
                 <button
                     aria-label={isFull ? 'Back to the page' : 'Fill the window'}

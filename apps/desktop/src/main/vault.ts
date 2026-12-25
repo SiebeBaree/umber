@@ -11,14 +11,12 @@ import { rendererOnly } from './ipc-guard'
  *
  * Secrets are encrypted with `safeStorage` — the OS keychain's key, so the
  * file on disk is useless off this machine — and kept in one JSON file in
- * `userData`. Only the display metadata (provider, key tail, date) is stored
- * in the clear. Where the OS offers no keystore (some Linux setups) the
+ * `userData`. Only the provider and the date are stored in the clear. Where the OS offers no keystore (some Linux setups) the
  * payload falls back to plain base64, marked as such, which is still no worse
  * than what those setups' browsers do.
  */
 
 interface VaultRecord {
-    readonly keyTail: string
     readonly addedAt: string
     readonly scheme: 'safeStorage' | 'plain'
     /** The credentials JSON: encrypted or not per `scheme`, then base64. */
@@ -103,7 +101,7 @@ function decrypt(record: VaultRecord): Record<string, string> | null {
 }
 
 function toConnection(providerId: string, record: VaultRecord): VaultConnectionDto {
-    return { providerId, keyTail: record.keyTail, addedAt: record.addedAt }
+    return { providerId, addedAt: record.addedAt }
 }
 
 /** A short printable string, or empty — nothing else crosses into the file. */
@@ -127,7 +125,6 @@ async function handleSave(entry: VaultSaveDto): Promise<VaultConnectionDto> {
     }
 
     const record: VaultRecord = {
-        keyTail: typeof entry.keyTail === 'string' ? entry.keyTail.slice(-8) : '',
         addedAt: new Date().toISOString(),
         ...encrypt(entry.credentials),
     }

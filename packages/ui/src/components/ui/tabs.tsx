@@ -1,6 +1,7 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
 
 import { cn } from '../../lib/cn'
+import { onPress } from '../../lib/on-press'
 
 export interface Tab<Value extends string> {
     readonly value: Value
@@ -43,8 +44,8 @@ function useFollow(value: string) {
 }
 
 /**
- * A row of words of which one is chosen. The highlight slides to it. Tab stops at
- * the chosen one, and the arrows go to the others.
+ * A row of words of which one is chosen. Tab stops at the chosen one, and the
+ * arrows go to the others.
  */
 export function Tabs<Value extends string>({
     className,
@@ -68,31 +69,25 @@ export function Tabs<Value extends string>({
     }
 
     return (
-        <div
-            aria-label={label}
-            className={cn('mark-scope flex gap-0.5', className)}
-            ref={row}
-            role="tablist"
-        >
+        <div aria-label={label} className={cn('flex gap-0.5', className)} ref={row} role="tablist">
             {tabs.map((tab) => (
                 <button
                     aria-selected={tab.value === value}
                     className={cn(
                         'press flex h-8.5 shrink-0 items-center rounded-control px-3.5 font-semibold whitespace-nowrap hover:text-ink data-over:bg-accent/14 data-over:text-accent',
-                        tab.value === value ? 'mark-here text-ink' : 'text-soft',
+                        tab.value === value ? 'bg-fill text-ink' : 'text-soft',
                     )}
                     data-tab={tab.value}
                     key={tab.value}
-                    onClick={() => onChange(tab.value)}
                     onKeyDown={onKeyDown}
                     role="tab"
                     tabIndex={tab.value === value ? 0 : -1}
                     type="button"
+                    {...onPress(() => onChange(tab.value))}
                 >
                     <span className="max-w-50 truncate">{tab.label}</span>
                 </button>
             ))}
-            <span aria-hidden className="mark rounded-control bg-fill" />
         </div>
     )
 }

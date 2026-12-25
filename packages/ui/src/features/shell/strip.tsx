@@ -3,6 +3,7 @@ import type { ReactNode, RefObject } from 'react'
 
 import { IconButton } from '../../components/ui/button'
 import { cn } from '../../lib/cn'
+import { onPress } from '../../lib/on-press'
 import { onSingleClick } from '../../lib/single-click'
 import { useHost } from '../host/host-context'
 import { useGo, useWhere } from '../navigation/where'
@@ -10,12 +11,12 @@ import { useGo, useWhere } from '../navigation/where'
 function Place({
     children,
     here,
-    onClick,
+    onGo,
     ref,
 }: {
     readonly children: ReactNode
     readonly here: boolean
-    readonly onClick: () => void
+    readonly onGo: () => void
     readonly ref?: RefObject<HTMLButtonElement | null>
 }) {
     return (
@@ -23,11 +24,11 @@ function Place({
             aria-current={here ? 'page' : undefined}
             className={cn(
                 'press no-drag relative h-8.5 rounded-control px-3.5 font-semibold hover:text-ink',
-                here ? 'mark-here text-ink' : 'text-ink/80',
+                here ? 'bg-white/82 text-ink shadow-low' : 'text-ink/80',
             )}
-            onClick={onSingleClick(onClick)}
             ref={ref}
             type="button"
+            {...onPress(onGo)}
         >
             {children}
         </button>
@@ -76,7 +77,6 @@ export function Strip({ galleryRef, hasNews, hidden }: StripProps) {
     const { overlaidWindowControls = false } = useHost()
     const where = useWhere()
     const go = useGo()
-    const atWall = where.page === 'gallery' && where.piece === undefined
 
     return (
         <header
@@ -87,25 +87,18 @@ export function Strip({ galleryRef, hasNews, hidden }: StripProps) {
             )}
             inert={hidden}
         >
-            <nav aria-label="Pages" className="mark-scope flex gap-1">
-                <Place here={where.page === 'new'} onClick={() => go.to({ page: 'new' })}>
+            <nav aria-label="Pages" className="flex gap-1">
+                <Place here={where.page === 'new'} onGo={() => go.to({ page: 'new' })}>
                     New
                 </Place>
                 <Place
                     here={where.page === 'gallery'}
-                    onClick={() => go.to({ page: atWall ? 'new' : 'gallery' })}
+                    onGo={() => go.to({ page: 'gallery' })}
                     ref={galleryRef}
                 >
                     Gallery
                     {hasNews ? <News /> : null}
                 </Place>
-                <span
-                    aria-hidden
-                    className={cn(
-                        'mark rounded-control bg-white/82 shadow-low transition-[inset,opacity]',
-                        where.page !== 'new' && where.page !== 'gallery' && 'opacity-0',
-                    )}
-                />
             </nav>
             <SettingsButton />
         </header>

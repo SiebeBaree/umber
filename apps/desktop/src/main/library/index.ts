@@ -8,6 +8,7 @@ import { z } from 'zod'
 
 import { LIBRARY_CHANNELS } from '../../shared/bridge'
 import { rendererOnly } from '../ipc-guard'
+import { choosePlace, saveAs, saveCopy, showCopy } from './copies'
 import { Library } from './library'
 
 const id = z.uuid()
@@ -78,10 +79,22 @@ async function openFolder(library: Library): Promise<void> {
     if (problem !== '') throw new Error(problem)
 }
 
-async function reveal(library: Library, creationId: string): Promise<boolean> {
-    const path = await library.pathOf(creationId)
-    if (path !== undefined) shell.showItemInFolder(path)
-    return path !== undefined
+function registerCopiesIpc(): void {
+    ipcMain.handle(
+        LIBRARY_CHANNELS.saveAs,
+        rendererOnly((file: unknown) => saveAs(creation.parse(file))),
+    )
+    ipcMain.handle(LIBRARY_CHANNELS.choosePlace, rendererOnly(choosePlace))
+    ipcMain.handle(
+        LIBRARY_CHANNELS.saveCopy,
+        rendererOnly((place: unknown, file: unknown) =>
+            saveCopy(id.parse(place), creation.parse(file)),
+        ),
+    )
+    ipcMain.handle(
+        LIBRARY_CHANNELS.showCopy,
+        rendererOnly((place: unknown) => showCopy(id.parse(place))),
+    )
 }
 
 /** The folder on disk. Paths stay on this side: the app only ever names a creation. */
@@ -121,8 +134,5 @@ export async function registerLibraryIpc(): Promise<void> {
         LIBRARY_CHANNELS.trashAll,
         rendererOnly(() => library.trashAll()),
     )
-    ipcMain.handle(
-        LIBRARY_CHANNELS.reveal,
-        rendererOnly((creationId: unknown) => reveal(library, id.parse(creationId))),
-    )
+    registerCopiesIpc()
 }

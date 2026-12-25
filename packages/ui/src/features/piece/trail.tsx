@@ -1,14 +1,41 @@
-import { ChevronRight } from 'lucide-react'
-import { Fragment, useEffect, useRef } from 'react'
+import { ChevronDown, ChevronRight } from 'lucide-react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 
+import { Popover, PopoverTrigger } from '../../components/ui/popover'
 import { cn } from '../../lib/cn'
 import type { Creation } from '../gallery/records'
-import { titleOf } from './tools'
+import { PromptPanel } from './prompt-panel'
 
 /** Everything in the row that is not a title. The titles share the rest. */
 const TAKEN = 300
 /** What a title gets when that is not much. */
 const LEAST = 280
+
+const TITLE = 'press flex h-8.5 min-w-14 items-center rounded-control px-2'
+
+/** What the open version was asked for. It opens to show all of that. */
+function CurrentTitle({ creation }: { readonly creation: Creation }) {
+    const [isOpen, setOpen] = useState(false)
+
+    return (
+        <Popover onOpenChange={setOpen} open={isOpen}>
+            <PopoverTrigger asChild>
+                <button
+                    aria-current
+                    className={cn(
+                        TITLE,
+                        'gap-1 font-semibold hover:bg-fill data-[state=open]:bg-fill',
+                    )}
+                    type="button"
+                >
+                    <span className="truncate">{creation.prompt}</span>
+                    <ChevronDown aria-hidden className="text-soft" size={15} />
+                </button>
+            </PopoverTrigger>
+            <PromptPanel creation={creation} onClose={() => setOpen(false)} />
+        </Popover>
+    )
+}
 
 interface TrailProps {
     readonly versions: readonly Creation[]
@@ -40,22 +67,25 @@ export function Trail({ current, onPeek, onPick, versions }: TrailProps) {
                     {at === 0 ? null : (
                         <ChevronRight aria-hidden className="text-faint" size={14} />
                     )}
-                    <button
-                        aria-current={version.id === current.id || undefined}
-                        className={cn(
-                            'press h-8.5 min-w-14 truncate rounded-control px-2 hover:text-ink',
-                            versions.length > 1 && 'shrink-0',
-                            version.id === current.id ? 'font-semibold text-ink' : 'text-soft',
-                        )}
-                        onClick={() => onPick(version)}
+                    <div
+                        className={cn('flex min-w-0', versions.length > 1 && 'shrink-0')}
                         onPointerMove={() => onPeek(version)}
                         style={{
                             maxWidth: `max(${LEAST}px, (100vw - ${TAKEN}px) / ${versions.length})`,
                         }}
-                        type="button"
                     >
-                        {titleOf(version)}
-                    </button>
+                        {version.id === current.id ? (
+                            <CurrentTitle creation={version} />
+                        ) : (
+                            <button
+                                className={cn(TITLE, 'text-soft hover:text-ink')}
+                                onClick={() => onPick(version)}
+                                type="button"
+                            >
+                                <span className="truncate">{version.prompt}</span>
+                            </button>
+                        )}
+                    </div>
                 </Fragment>
             ))}
         </nav>

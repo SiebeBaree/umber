@@ -1,34 +1,11 @@
-import { KeyRound } from 'lucide-react'
-
 import { Button } from '../../components/ui/button'
 import { Tabs } from '../../components/ui/tabs'
-import { cn } from '../../lib/cn'
 import { useOnLeave } from '../../lib/use-on-leave'
 import { ProviderMark } from '../create/catalog/provider-mark'
 import { CheckLine } from './check-line'
-import { KEY_PROVIDERS, type CredentialField, type KeyProvider } from './key-providers'
-import { useKeyEntry, type KeyEntryOptions } from './use-key-entry'
-
-/** Whoever it can be from when the key does not say. The first keys of OpenAI did not either. */
-const SILENT = KEY_PROVIDERS.filter(
-    ({ id, keyStarts }) => keyStarts === undefined || id === 'openai',
-)
-
-function WhoseKey({ onAnswer }: { readonly onAnswer: (provider: KeyProvider) => void }) {
-    return (
-        <fieldset className="mt-2 animate-rise pb-2">
-            <legend className="pb-2">Whose key is this?</legend>
-            <div className="flex flex-wrap gap-1.5">
-                {SILENT.map((provider) => (
-                    <Button key={provider.id} onClick={() => onAnswer(provider)}>
-                        <ProviderMark className="size-4" provider={provider.id} />
-                        {provider.name}
-                    </Button>
-                ))}
-            </div>
-        </fieldset>
-    )
-}
+import { API_KEY, type CredentialField, type KeyProvider } from './key-providers'
+import type { OnSaved } from './use-connect-check'
+import { useKeyEntry } from './use-key-entry'
 
 interface MoreProps {
     readonly field: CredentialField
@@ -41,7 +18,7 @@ function More({ field, onChange, value }: MoreProps) {
     const id = `key-${field.id}`
 
     return (
-        <div className="flex min-h-12 animate-rise items-center gap-4">
+        <div className="flex min-h-12 items-center gap-4 ps-2.5">
             <label className="flex-1" htmlFor={id}>
                 {field.label}
                 {field.hint === undefined ? null : (
@@ -65,46 +42,59 @@ function More({ field, onChange, value }: MoreProps) {
     )
 }
 
-type Entry = ReturnType<typeof useKeyEntry>
+interface KeyFieldProps {
+    readonly provider: KeyProvider
+    readonly value: string
+    readonly onChange: (value: string) => void
+    readonly focused?: boolean | undefined
+    readonly isChecking: boolean
+}
 
-/** What comes under the line with the key: whatever is still to be known, and how the check goes. */
-function Below({ entry }: { readonly entry: Entry }) {
+/** The key itself, with the button that connects it once there is something to connect. */
+function KeyField({ focused, isChecking, onChange, provider, value }: KeyFieldProps) {
+    const placeholder = `Paste your ${provider.name} key`
+
     return (
-        <div className="px-2.5">
-            {entry.isAsking ? <WhoseKey onAnswer={entry.choose} /> : null}
-            {entry.fields.map(({ field, value }) => (
-                <More
-                    field={field}
-                    key={field.id}
-                    onChange={(next) => entry.fill(field.id, next)}
-                    value={value}
-                />
-            ))}
-            <CheckLine check={entry.check} connectAnyway={entry.connectAnyway} />
+        <div className="flex h-12 items-center gap-3 rounded-tile bg-fill pe-1.75 ps-2.5">
+            <ProviderMark className="size-5" provider={provider.id} />
+            <input
+                aria-label={placeholder}
+                autoComplete="off"
+                // Someone just asked for this very field.
+                // oxlint-disable-next-line jsx-a11y/no-autofocus
+                autoFocus={focused}
+                className="h-full min-w-0 flex-1 text-prompt"
+                onChange={({ target }) => onChange(target.value)}
+                placeholder={placeholder}
+                readOnly={isChecking}
+                spellCheck={false}
+                type="password"
+                value={value}
+            />
+            {value.trim() === '' ? null : (
+                <Button disabled={isChecking} look="accent" type="submit">
+                    Connect
+                </Button>
+            )}
         </div>
     )
 }
 
-interface KeyEntryProps extends KeyEntryOptions {
-    readonly placeholder: string
-    /** What the button says that connects it. */
-    readonly action: string
-    /** Of the line the key is typed on. */
-    readonly className: string
+interface KeyEntryProps {
+    readonly provider: KeyProvider
+    readonly onSaved?: OnSaved
     readonly focused?: boolean
     /** Closing it calls the check off. Otherwise a key that was given is still connected. */
     readonly stopsWhenGone?: boolean
 }
 
-/** Where a key is pasted. It sees whose it is, and asks only what it cannot see. */
-export function KeyEntry(props: KeyEntryProps) {
-    const { action, className, focused, placeholder, stopsWhenGone, ...options } = props
-    const entry = useKeyEntry(options)
-    const { key, owner, reset, send, write } = entry
-    const isChecking = entry.check.phase === 'checking'
+/** Where the key of a maker is pasted. */
+export function KeyEntry({ focused, onSaved, provider, stopsWhenGone = false }: KeyEntryProps) {
+    const entry = useKeyEntry(provider, onSaved)
+    const { check, connectAnyway, fields, fill, key, reset, send } = entry
 
     useOnLeave(() => {
-        if (stopsWhenGone === true) {
+        if (stopsWhenGone) {
             reset()
         }
     })
@@ -116,34 +106,22 @@ export function KeyEntry(props: KeyEntryProps) {
                 send()
             }}
         >
-            <div className={cn('flex items-center gap-3', className)}>
-                {owner === undefined ? (
-                    <KeyRound aria-hidden className="text-soft" size={19} />
-                ) : (
-                    <ProviderMark className="size-4.75" provider={owner.id} />
-                )}
-                <input
-                    aria-label={placeholder}
-                    autoComplete="off"
-                    // Someone just asked for this very field.
-                    // oxlint-disable-next-line jsx-a11y/no-autofocus
-                    autoFocus={focused}
-                    className="h-full min-w-0 flex-1 text-prompt"
-                    onChange={({ target }) => write(target.value)}
-                    placeholder={placeholder}
-                    readOnly={isChecking}
-                    spellCheck={false}
-                    type="password"
-                    value={key}
+            <KeyField
+                focused={focused}
+                isChecking={check.phase === 'checking'}
+                onChange={(next) => fill(API_KEY, next)}
+                provider={provider}
+                value={key}
+            />
+            {fields.map(({ field, value }) => (
+                <More
+                    field={field}
+                    key={field.id}
+                    onChange={(next) => fill(field.id, next)}
+                    value={value}
                 />
-                {owner === undefined ? null : <span className="text-soft">{owner.name}</span>}
-                {key.trim() === '' ? null : (
-                    <Button disabled={isChecking} look="accent" type="submit">
-                        {action}
-                    </Button>
-                )}
-            </div>
-            <Below entry={entry} />
+            ))}
+            <CheckLine check={check} className="px-2.5" connectAnyway={connectAnyway} />
         </form>
     )
 }

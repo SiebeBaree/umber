@@ -29,13 +29,15 @@ const host: Host = {
         save: () => Promise.resolve(true),
         trash,
         trashAll: () => trash([...drive.files]),
-        reveal: () => Promise.resolve(true),
+        saveAs: () => Promise.resolve(null),
+        choosePlace: () => Promise.resolve(null),
+        saveCopy: () => Promise.resolve(),
+        showCopy: () => Promise.resolve(),
     },
 }
 
 const vault = vaultWith([], {
-    list: () =>
-        Promise.resolve([...keys].map((providerId) => ({ providerId, keyTail: '', addedAt: '' }))),
+    list: () => Promise.resolve([...keys].map((providerId) => ({ providerId, addedAt: '' }))),
     remove: (providerId) => {
         keys.delete(providerId)
 

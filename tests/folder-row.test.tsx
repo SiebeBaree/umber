@@ -15,7 +15,10 @@ const host: Host = {
         save: refuse,
         trash: refuse,
         trashAll: refuse,
-        reveal: refuse,
+        saveAs: refuse,
+        choosePlace: refuse,
+        saveCopy: refuse,
+        showCopy: refuse,
     },
 }
 

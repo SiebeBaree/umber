@@ -71,7 +71,11 @@ const bridge: UmberBridge = {
         save: (file: LibraryFile) => ipcRenderer.invoke(LIBRARY_CHANNELS.save, file),
         trash: (ids: readonly string[]) => ipcRenderer.invoke(LIBRARY_CHANNELS.trash, ids),
         trashAll: () => ipcRenderer.invoke(LIBRARY_CHANNELS.trashAll),
-        reveal: (id: string) => ipcRenderer.invoke(LIBRARY_CHANNELS.reveal, id),
+        saveAs: (file: LibraryFile) => ipcRenderer.invoke(LIBRARY_CHANNELS.saveAs, file),
+        choosePlace: () => ipcRenderer.invoke(LIBRARY_CHANNELS.choosePlace),
+        saveCopy: (place: string, file: LibraryFile) =>
+            ipcRenderer.invoke(LIBRARY_CHANNELS.saveCopy, place, file),
+        showCopy: (place: string) => ipcRenderer.invoke(LIBRARY_CHANNELS.showCopy, place),
     },
     signInToOpenRouter: () => ipcRenderer.invoke(OPENROUTER_CHANNEL),
     reportRunsAtRisk: (count: number) => {

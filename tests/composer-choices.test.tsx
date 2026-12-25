@@ -2,7 +2,6 @@ import { act, useEffect, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 
-import { UPSCALE } from '../packages/ui/src/features/create/catalog'
 import { againChoices, editChoices } from '../packages/ui/src/features/create/settings/choices-of'
 import { useStoredSettings } from '../packages/ui/src/features/create/settings/use-stored-settings'
 import type { ComposerSource } from '../packages/ui/src/features/create/source'
@@ -189,13 +188,13 @@ test('a picture that is made again starts on the nearest shape its model lists',
 test('an edit starts from what made its picture, one at a time', async () => {
     const create = composer()
     const edit = composer({ ...PICTURE, ratio: '16:9', resolution: '2K' })
-    const upscaled = composer({ ...PICTURE, modelId: UPSCALE.id })
+    const retired = composer({ ...PICTURE, modelId: 'reve-create' })
     await show(
         vaultWith(['google']),
         <>
             <create.Probe />
             <edit.Probe />
-            <upscaled.Probe />
+            <retired.Probe />
         </>,
     )
     act(() => create.now().choices.update({ modelId: 'nano-banana-2', outputCount: 4 }))
@@ -206,8 +205,8 @@ test('an edit starts from what made its picture, one at a time', async () => {
         resolution: '2K',
         outputCount: 1,
     })
-    // Upscaling is not a model to edit with, so this one goes on with that of New.
-    expect(upscaled.now().choices.settings.modelId).toBe('nano-banana-2')
+    // Umber no longer has the model that made this one, so it goes on with that of New.
+    expect(retired.now().choices.settings.modelId).toBe('nano-banana-2')
 })
 
 test('taking the selected model out of a comparison never selects one nobody chose', async () => {

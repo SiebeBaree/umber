@@ -1,7 +1,6 @@
 import { useState } from 'react'
 
 import { ProviderMark } from '../create/catalog/provider-mark'
-import { KeyEntry } from '../keys/key-entry'
 import { findKeyProvider, KEY_PROVIDERS, type KeyProvider } from '../keys/key-providers'
 import { useKeys } from '../keys/keys-context'
 import type { OnSaved } from '../keys/use-connect-check'
@@ -12,18 +11,12 @@ import {
     useNotifications,
 } from '../notifications/notifications-context'
 import { Maker } from './maker'
-import { Column, Group, Note, RemoveButton, Row } from './rows'
+import { Column, Group, RemoveButton, Row } from './rows'
 
 type Credentials = Readonly<Record<string, string>>
 
 /** A key that is in. Taking it out can be undone for as long as the notice stays. */
-function Connected({
-    keyTail,
-    provider: { id, name, unlocks },
-}: {
-    readonly keyTail: string
-    readonly provider: KeyProvider
-}) {
+function Connected({ provider: { id, name, unlocks } }: { readonly provider: KeyProvider }) {
     const keys = useKeys()
     const { notify } = useNotifications()
 
@@ -53,7 +46,6 @@ function Connected({
 
     return (
         <Row detail={unlocks} icon={<ProviderMark className="size-5" provider={id} />} title={name}>
-            <span className="text-soft">ends in {keyTail}</span>
             <RemoveButton label={`Remove the ${name} key`} onClick={() => void remove()} />
         </Row>
     )
@@ -69,24 +61,15 @@ export function KeysTab() {
     const onSaved: OnSaved = (id) => {
         setOpen(undefined)
         notify({ title: `${findKeyProvider(id).name} is connected`, lifetime: BRIEF_MS })
-
-        return null
     }
 
     return (
         <Column>
-            <KeyEntry
-                action="Add"
-                className="mb-3 h-13.5 rounded-bar bg-white pe-2.5 ps-4 shadow-low outline-accent focus-within:outline-2"
-                likely={open}
-                onSaved={onSaved}
-                placeholder="Paste a key, Umber sees whose it is"
-            />
-            {connections.toReversed().map(({ keyTail, providerId }) => {
+            {connections.toReversed().map(({ providerId }) => {
                 const provider = KEY_PROVIDERS.find(({ id }) => id === providerId)
 
                 return provider === undefined ? null : (
-                    <Connected key={providerId} keyTail={keyTail} provider={provider} />
+                    <Connected key={providerId} provider={provider} />
                 )
             })}
             {others.length === 0 ? null : (
@@ -102,10 +85,6 @@ export function KeysTab() {
                     ))}
                 </Group>
             )}
-            <Note>
-                Keys stay in the keychain of this computer. OpenRouter adds a fee when you buy
-                credit, so $5 costs $5.80 there.
-            </Note>
         </Column>
     )
 }

@@ -9,20 +9,13 @@ import { Back, HeadRow } from '../navigation/head-row'
 import { useShape } from '../pictures/shape'
 import { LikeButton } from '../pictures/tile-actions'
 import { usePictureActions } from '../pictures/use-picture-actions'
-import { MoreMenu } from './more-menu'
 import { OpenPicture } from './open-picture'
 import { Siblings, STRIP } from './siblings'
 import { Trail } from './trail'
 import { usePiece, type Around } from './use-piece'
 import { usePieceKeys } from './use-piece-keys'
 
-function Actions({
-    creation,
-    onDelete,
-}: {
-    readonly creation: Creation
-    readonly onDelete: () => void
-}) {
+function Actions({ creation }: { readonly creation: Creation }) {
     const { copy, save } = usePictureActions()
 
     return (
@@ -31,8 +24,7 @@ function Actions({
             {creation.kind === 'image' ? (
                 <IconButton icon={Copy} label="Copy" onClick={() => copy(creation)} />
             ) : null}
-            <IconButton icon={Download} label="Save" onClick={() => save([creation])} />
-            <MoreMenu creation={creation} onDelete={onDelete} />
+            <IconButton icon={Download} label="Save" onClick={() => void save([creation])} />
         </div>
     )
 }
@@ -62,7 +54,7 @@ export function PiecePage({ around, creation, isFull, onFill, picture }: PiecePa
     const piece = usePiece(creation, around)
     const [peeked, setPeeked] = useState<Creation | null>(null)
     const shape = useShape(creation)
-    const { changes, remove, show, siblings, versions } = piece
+    const { changes, show, siblings, versions } = piece
     const others = siblings.filter((slot) => slot.creation !== creation)
     const room = others.length === 0 ? '100cqw' : `100cqw - ${STRIP}px`
 
@@ -75,10 +67,10 @@ export function PiecePage({ around, creation, isFull, onFill, picture }: PiecePa
             <HeadRow hidden={isFull}>
                 <Back />
                 <Trail current={creation} onPeek={setPeeked} onPick={show} versions={versions} />
-                <Actions creation={creation} onDelete={remove} />
+                <Actions creation={creation} />
             </HeadRow>
             <Dark isOn={isFull} />
-            <div className="@container-size absolute inset-x-5 top-13 bottom-29 z-20 flex items-center justify-center">
+            <div className="@container-size absolute inset-x-5 top-13 bottom-24 z-20 flex items-center justify-center">
                 <div className="flex items-start gap-3">
                     <div
                         className="relative z-10 shrink-0"

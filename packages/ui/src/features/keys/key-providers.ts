@@ -54,8 +54,8 @@ export interface KeyProvider {
     /** What else to know before pasting. */
     readonly note?: string
     /**
-     * How this provider's keys begin, where they begin in a way no other's do.
-     * It lets a pasted key say by itself whose it is.
+     * How this provider's keys begin, where that says it is a key. It keeps one
+     * that was pasted where the words go from being sent as a prompt.
      */
     readonly keyStarts?: readonly string[]
 }
@@ -144,7 +144,7 @@ export const KEY_PROVIDERS: readonly KeyProvider[] = [
     {
         id: 'recraft',
         name: PROVIDERS.recraft.name,
-        unlocks: 'Recraft pictures, upscaling and background removal',
+        unlocks: 'Recraft pictures',
         consoleUrl: 'https://app.recraft.ai/profile/api',
         setup: [
             {

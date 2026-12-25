@@ -61,6 +61,13 @@ export function SelectionBar() {
         clear()
     }
 
+    /** Someone can still change their mind about where. */
+    const saveSelected = async () => {
+        if (await save(selected)) {
+            clear()
+        }
+    }
+
     return (
         <div className="flex h-13.5 translate-x-(--dx) items-center px-2">
             <span className="px-2.5 font-semibold whitespace-nowrap tabular-nums">
@@ -77,7 +84,7 @@ export function SelectionBar() {
                 <>
                     <Act icon={ImagePlus} label="Use" onClick={andClear(() => take(selected))} />
                     <InFolder />
-                    <Act icon={Download} label="Save" onClick={andClear(() => save(selected))} />
+                    <Act icon={Download} label="Save" onClick={() => void saveSelected()} />
                     <Act icon={Trash2} label="Delete" onClick={andClear(() => remove(ids))} />
                 </>
             )}

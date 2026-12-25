@@ -11,16 +11,16 @@ Read this before you add or change anything that people see.
 
 ## Where something new goes
 
-| What it is about             | Where it goes                                                                        |
-| ---------------------------- | ------------------------------------------------------------------------------------ |
-| Making pictures              | The panel of the bar: `bar/recipe-options.tsx`                                       |
-| One picture                  | A row in `piece/more-menu.tsx`. An icon beside it only when people need it every day |
-| Many pictures                | `bar/selection-bar.tsx`                                                              |
-| The whole app                | A `Row` in one of the tabs of Settings                                               |
-| Something that happened      | A notice, with `notify`. With `undoWith` when it can be taken back                   |
-| Money or files that would go | A question first, in the place where someone pressed                                 |
+| What it is about             | Where it goes                                                                    |
+| ---------------------------- | -------------------------------------------------------------------------------- |
+| Making pictures              | The panel of the bar: `bar/recipe-options.tsx`                                   |
+| One picture                  | An icon at the top of `piece/piece-page.tsx`, only when people need it every day |
+| Many pictures                | `bar/selection-bar.tsx`                                                          |
+| The whole app                | A `Row` in one of the tabs of Settings                                           |
+| Something that happened      | A notice, with `notify`. With `undoWith` when it can be taken back               |
+| Money or files that would go | A question first, in the place where someone pressed                             |
 
-If it fits nowhere, do not add a sidebar, a toolbar or a floating card. Make a few static mocks and ask which one it should be.
+There is no menu for the rest. What people do not need often is left out. If something fits nowhere, do not add a sidebar, a toolbar or a floating card. Make a few static mocks and ask which one it should be.
 
 ## Look
 
@@ -29,6 +29,7 @@ If it fits nowhere, do not add a sidebar, a toolbar or a floating card. Make a f
 - Text is 14px, a prompt 15px, a tip, a count or a chart 13px and a heading 16px. Only the question on New and the total on Usage are large.
 - Group with space. No cards or pills around things, no small grey labels above sections and no subtitles that explain.
 - An `IconButton` takes a `label`. Its tip and its name for a screen reader come from that.
+- No notes that explain how Umber works, no suggested prompts and no clever extras beside what someone came for.
 - Copy is short and in sentence case. People make a **picture** or a **video**, never an image, a clip or a creation. No em dashes.
 
 ## Movement
@@ -37,7 +38,8 @@ If it fits nowhere, do not add a sidebar, a toolbar or a floating card. Make a f
 - What someone can interrupt goes along a spring from `lib/springs.ts`, with `glide`, so it can turn around halfway. What only answers them, like a button, is a short animation that runs once.
 - Everything is at its place at once for people who asked for less motion. The stylesheet does that for CSS, and `prefersStill` for the rest.
 - Animate `transform` and `opacity`. Anything else needs a reason, like the one time that a new picture develops.
-- Nothing repeats: no spinners, pulses or shimmer. A wait shows its seconds. Umber uses no CPU when nobody touches it, and it has to stay like that.
+- Tabs answer when the pointer goes down (`lib/on-press.ts`), not when it comes back up.
+- Nothing repeats: no spinners, pulses or shimmer. The one exception is the picture that is being made (`pictures/waiting.tsx`), which only moves layers that the GPU already has. Umber uses no CPU when nobody touches it, and it has to stay like that.
 
 ## Code
 

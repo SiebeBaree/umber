@@ -78,6 +78,17 @@ function Models({ measure, models }: ModelsProps) {
     )
 }
 
+/** How much of a total is missing, because nobody said what it cost. */
+function Unpriced({ count, unknown }: Pick<UsageSummary, 'count' | 'unknown'>) {
+    return unknown === 0 ? null : (
+        <Note>
+            {unknown} of {count}{' '}
+            {unknown === 1 ? 'has no known price and is' : 'have no known price and are'} not
+            counted.
+        </Note>
+    )
+}
+
 export function UsageTab() {
     const { kept } = useGallery()
     const { isFailed, records } = useUsage()
@@ -118,12 +129,7 @@ export function UsageTab() {
                 <Models measure={measure} models={summary.models} />
             )}
             <LatestRuns kept={kept} records={records} />
-            <Note>
-                Umber works these out from the prices of each maker. Their bill is the final word.
-                {summary.unknown === 0
-                    ? null
-                    : ` ${summary.unknown} of ${summary.count} ${summary.unknown === 1 ? 'has no known price and is' : 'have no known price and are'} not counted.`}
-            </Note>
+            <Unpriced count={summary.count} unknown={summary.unknown} />
         </Column>
     )
 }

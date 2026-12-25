@@ -22,15 +22,15 @@ type Check =
 
 const IDLE: Check = { phase: 'idle' }
 
-/** Hears whose key is in the vault now, and may answer why that is not enough. */
-export type OnSaved = (providerId: ProviderId) => string | null
+/** Hears whose key is in the vault now. */
+export type OnSaved = (providerId: ProviderId) => void
 
 function failed(message: string): Check {
     return { phase: 'failed', message }
 }
 
 /** Puts a key in the vault, and says where that leaves the check. */
-function useSave(onSaved: OnSaved) {
+function useSave(onSaved?: OnSaved) {
     const keys = useKeys()
 
     return async ({ credentials, providerId }: NewConnection): Promise<Check> => {
@@ -40,14 +40,14 @@ function useSave(onSaved: OnSaved) {
             return failed('The key could not be saved on this device. Try again.')
         }
 
-        const missing = onSaved(providerId)
+        onSaved?.(providerId)
 
-        return missing === null ? IDLE : failed(missing)
+        return IDLE
     }
 }
 
 /** Checks a key live where that is possible, then saves it. */
-export function useConnectCheck(onSaved: OnSaved) {
+export function useConnectCheck(onSaved?: OnSaved) {
     const save = useSave(onSaved)
     const begin = useAttempt()
     const [check, setCheck] = useState(IDLE)

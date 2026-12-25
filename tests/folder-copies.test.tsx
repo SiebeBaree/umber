@@ -31,7 +31,10 @@ const host: Host = {
         save,
         trash,
         trashAll: () => Promise.resolve(),
-        reveal: () => Promise.resolve(false),
+        saveAs: () => Promise.resolve(null),
+        choosePlace: () => Promise.resolve(null),
+        saveCopy: () => Promise.resolve(),
+        showCopy: () => Promise.resolve(),
     },
 }
 

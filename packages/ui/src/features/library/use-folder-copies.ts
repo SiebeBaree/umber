@@ -5,7 +5,7 @@ import type { CreationRecord } from '../gallery/records'
 import { useHost } from '../host/host-context'
 import { useNotifications } from '../notifications/notifications-context'
 import type { LibraryBridge } from './contract'
-import { copyToLibrary, NOT_IN_FOLDER, saveToLibrary } from './save-to-library'
+import { copyToLibrary, libraryFile, NOT_IN_FOLDER } from './save-to-library'
 
 /** What never got a file, because it is older than the folder or the folder could not be written. */
 async function copyMissing(library: LibraryBridge) {
@@ -44,7 +44,9 @@ export function useFolderCopies() {
         }
 
         try {
-            await Promise.all(records.map((record) => saveToLibrary(library, record)))
+            await Promise.all(
+                records.map(async (record) => library.save(await libraryFile(record))),
+            )
             isReported.current = false
         } catch {
             if (!isReported.current) {
