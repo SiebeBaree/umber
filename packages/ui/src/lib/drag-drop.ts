@@ -1,5 +1,7 @@
 import { useEffect } from 'react'
 
+import { isTypingTarget } from './use-shortcut'
+
 /**
  * What the app does with a drag it did not ask for.
  *
@@ -22,17 +24,7 @@ export function carriesFiles(event: DragEvent): boolean {
  * textarea navigates like anywhere else.
  */
 function insertsAsText(event: DragEvent): boolean {
-    const target = event.target
-
-    if (carriesFiles(event) || !(target instanceof HTMLElement)) {
-        return false
-    }
-
-    return (
-        target.isContentEditable ||
-        target instanceof HTMLInputElement ||
-        target instanceof HTMLTextAreaElement
-    )
+    return !carriesFiles(event) && isTypingTarget(event.target)
 }
 
 export function useDropGuard(): void {

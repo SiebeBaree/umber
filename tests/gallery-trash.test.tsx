@@ -1,28 +1,15 @@
-import { act, useMemo } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import {
-    clearCreations,
+    allCreations,
     deleteCreations,
-    listCreations,
-    listTrash,
     patchCreations,
     saveCreations,
-    type CreationRecord,
 } from '../packages/ui/src/features/gallery/creations-db'
-import {
-    GalleryProvider,
-    useGallery,
-    type GalleryApi,
-} from '../packages/ui/src/features/gallery/gallery-context'
-import { HostProvider } from '../packages/ui/src/features/host/host-context'
+import { useGallery } from '../packages/ui/src/features/gallery/gallery-context'
 import type { LibraryBridge } from '../packages/ui/src/features/library/contract'
-import { NotificationStack } from '../packages/ui/src/features/notifications/notification-stack'
-import {
-    NotificationsProvider,
-    useNotifications,
-} from '../packages/ui/src/features/notifications/notifications-context'
+import { useNotifications } from '../packages/ui/src/features/notifications/notifications-context'
+import { closeApp, openStores, record, run } from './app'
 
 /**
  * Deleting without a question: it happens at once, everything can be taken back,
@@ -31,25 +18,25 @@ import {
 
 vi.mock('../packages/ui/src/features/gallery/creations-db', { spy: true })
 
-declare global {
-    var IS_REACT_ACT_ENVIRONMENT: boolean
-}
-
 /** What the folder was asked to do, in order. */
 let disk: string[] = []
-let root: Root | null = null
-const store: { api: GalleryApi | null; notices: readonly string[] } = { api: null, notices: [] }
+/** Whether it lets go of a file. */
+let isStuck = false
 
 const LIBRARY: LibraryBridge = {
     folder: () => Promise.resolve('/Pictures/Umber'),
     chooseFolder: () => Promise.resolve('/Pictures/Umber'),
     openFolder: () => Promise.resolve(),
     trashAll: () => Promise.resolve(),
-    reveal: () => Promise.resolve(true),
+    saveAs: () => Promise.resolve(null),
+    choosePlace: () => Promise.resolve(null),
+    saveCopy: () => Promise.resolve(),
+    showCopy: () => Promise.resolve(),
+    missing: () => Promise.resolve([]),
     save: ({ id }) => {
         disk.push(`save ${id}`)
 
-        return Promise.resolve()
+        return Promise.resolve(true)
     },
     // Slow enough for an undo to arrive while the files are still moving.
     trash: async (ids) => {
@@ -57,99 +44,52 @@ const LIBRARY: LibraryBridge = {
             setTimeout(resolve, 20)
         })
         disk.push(`trash ${ids.join(' ')}`)
+
+        if (isStuck) {
+            throw new Error('in use')
+        }
     },
 }
 
-function Probe() {
-    store.api = useGallery()
-    store.notices = useNotifications().notifications.map(({ title }) => title)
+const useStores = () => ({
+    gallery: useGallery(),
+    notices: useNotifications().notifications,
+})
 
-    return null
-}
+let umber: () => ReturnType<typeof useStores>
 
-function App() {
-    const host = useMemo(() => ({ library: LIBRARY }), [])
-
-    return (
-        <HostProvider value={host}>
-            <NotificationsProvider>
-                <GalleryProvider>
-                    <Probe />
-                    <NotificationStack />
-                </GalleryProvider>
-            </NotificationsProvider>
-        </HostProvider>
-    )
-}
-
-function creation(id: string): CreationRecord {
-    return {
-        id,
-        prompt: id,
-        modelId: 'nano-banana-3',
-        modelName: 'Nano Banana 3',
-        providerId: 'google',
-        ratio: '1:1',
-        createdAt: Date.now(),
-        image: new Blob([id], { type: 'image/png' }),
-    }
-}
-
-function gallery(): GalleryApi {
-    if (store.api === null) {
-        throw new Error('the probe never mounted')
-    }
-
-    return store.api
-}
-
-async function run(change: () => void) {
-    await act(async () => {
-        change()
-        await Promise.resolve()
-    })
-}
-
-const kept = () => gallery().creations?.kept.map(({ id }) => id)
-const deleted = () => gallery().creations?.deleted.map(({ id }) => id)
+const gallery = () => umber().gallery
+const kept = () => gallery().kept.map(({ id }) => id)
+const deleted = () => gallery().deleted.map(({ id }) => id)
 
 beforeEach(async () => {
-    globalThis.IS_REACT_ACT_ENVIRONMENT = true
-    // jsdom does not implement object URLs.
-    URL.createObjectURL = () => 'blob:test'
-    URL.revokeObjectURL = () => null
     disk = []
-    await clearCreations()
-    await saveCreations([creation('one'), creation('two'), creation('three')])
-    const container = document.createElement('div')
-    document.body.replaceChildren(container)
-    root = createRoot(container)
-    await run(() => root?.render(<App />))
+    isStuck = false
+    await saveCreations([record('one'), record('two'), record('three')])
+    umber = await openStores(useStores, { host: { library: LIBRARY } })
     await vi.waitFor(() => {
         expect(kept()).toHaveLength(3)
     })
 })
 
-afterEach(() => {
-    act(() => root?.unmount())
-})
+afterEach(closeApp)
 
 test('undo from the notice puts everything back, after the files are gone from the folder', async () => {
     await run(() => {
         gallery().remove(['one', 'two'])
     })
     expect(kept()).toEqual(['three'])
-    expect(deleted()?.toSorted()).toEqual(['one', 'two'])
-    expect(document.querySelector('li')?.textContent).toBe('2 deletedUndo')
+    expect(deleted().toSorted()).toEqual(['one', 'two'])
+    expect(umber().notices.map(({ title }) => title)).toEqual(['2 pictures deleted'])
 
     await run(() => {
-        document.querySelector<HTMLButtonElement>('li button')?.click()
+        umber().notices[0]?.action?.run()
     })
     await vi.waitFor(() => {
         expect(disk).toEqual(['trash one two', 'save one', 'save two'])
     })
-    expect(kept()?.toSorted()).toEqual(['one', 'three', 'two'])
-    expect(await listTrash()).toEqual([])
+    expect(kept().toSorted()).toEqual(['one', 'three', 'two'])
+    expect(umber().notices).toEqual([])
 })
 
 test('undo goes back one deletion at a time', async () => {
@@ -171,7 +111,7 @@ test('undo goes back one deletion at a time', async () => {
     await vi.waitFor(() => {
         expect(deleted()).toEqual([])
     })
-    expect(await listCreations()).toHaveLength(3)
+    expect(await allCreations()).toHaveLength(3)
 })
 
 test('what was erased is still known to be gone, and what was put back is not', async () => {
@@ -185,7 +125,7 @@ test('what was erased is still known to be gone, and what was put back is not', 
     await vi.waitFor(() => {
         expect(deleted()).toEqual([])
     })
-    expect([...(gallery().creations?.gone ?? [])]).toEqual(['one'])
+    expect([...gallery().gone]).toEqual(['one'])
 })
 
 test('a deletion that is not stored takes its notice back, and undo skips it', async () => {
@@ -196,8 +136,10 @@ test('a deletion that is not stored takes its notice back, and undo skips it', a
     await run(() => {
         gallery().remove(['two'])
     })
-    expect(kept()?.toSorted()).toEqual(['three', 'two'])
-    expect(store.notices).toEqual(['Umber could not change your gallery'])
+    expect(kept().toSorted()).toEqual(['three', 'two'])
+    expect(umber().notices.map(({ title }) => title)).toEqual([
+        'Umber could not change your gallery',
+    ])
     expect(disk).not.toContain('trash two')
 
     await run(() => {
@@ -206,4 +148,43 @@ test('a deletion that is not stored takes its notice back, and undo skips it', a
     await vi.waitFor(() => {
         expect(deleted()).toEqual([])
     })
+})
+
+test('undo skips what was deleted for good in the meantime', async () => {
+    await run(() => gallery().remove(['one', 'two']))
+    await run(() => gallery().deleteForGood(['one']))
+    await run(() => gallery().undo())
+
+    await vi.waitFor(() => {
+        expect(kept().toSorted()).toEqual(['three', 'two'])
+    })
+    expect(deleted()).toEqual([])
+})
+
+test('deleting for good asks the folder again, and says it when a file stays', async () => {
+    isStuck = true
+    await run(() => gallery().remove(['one']))
+    await run(() => gallery().deleteForGood(['one']))
+    await vi.waitFor(() => {
+        expect(umber().notices.map(({ title }) => title)).toEqual([
+            'Copies are still in your folder',
+        ])
+    })
+    expect(disk).toEqual(['trash one', 'trash one'])
+    expect(await allCreations()).toHaveLength(2)
+})
+
+test('what was deleted long ago is gone at the next start, and its file as well', async () => {
+    closeApp()
+    await saveCreations([
+        record('one', { deletedAt: Date.now() - 31 * 86_400_000 }),
+        record('two', { deletedAt: Date.now() }),
+    ])
+    umber = await openStores(useStores, { host: { library: LIBRARY } })
+
+    await vi.waitFor(() => {
+        // Strict mode starts everything twice.
+        expect(new Set(disk)).toEqual(new Set(['trash one']))
+    })
+    expect([kept(), deleted()]).toEqual([['three'], ['two']])
 })

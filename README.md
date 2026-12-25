@@ -11,7 +11,7 @@
 
 Umber is a free desktop app that makes images and video with your own API keys, for you or for your coding agent. Claude Code or Codex asks for a picture, and the file lands in your project. You pay the maker of the model and Umber adds nothing. There is no account and no subscription.
 
-One key is enough to start: OpenRouter, Google, OpenAI, Black Forest Labs, ByteDance, Kling, Alibaba, Runway, Ideogram, Recraft, MiniMax, xAI or ImagineArt. [umber.cc/prices](https://umber.cc/prices) has every model and what it costs.
+One key is enough to start: OpenRouter, Google, OpenAI, Black Forest Labs, ByteDance, Kling, Alibaba, Runway, Ideogram, Recraft, MiniMax, xAI, ImagineArt or Higgsfield. [umber.cc/prices](https://umber.cc/prices) has every model and what it costs.
 
 ## Download
 
@@ -38,13 +38,12 @@ Umber downloads new versions in the background and asks before it restarts.
 ## What it does
 
 - **Many models, one composer.** Nano Banana 3, GPT Image 2.6, FLUX, Seedream, Ideogram and Recraft for images. Seedance, Kling, Omni Flash, Wan and Gen-4.5 for video. Send one prompt to a few of them and keep the best.
-- **The price first.** The Generate button shows what a run costs before you start it.
-- **Templates.** Pick your profile, app, website or product, add your photos and Umber writes the prompts for a whole set.
+- **The price first.** The send button says what a run costs before you press it, for every maker that publishes its prices.
 - **Agents.** Umber has a local MCP server for Claude Code, Codex, Cursor and other agents on your computer.
 
 ## Use it from Claude Code or Codex
 
-Turn on **MCP** in Settings and press **Connect** next to your agent. Start a new session and ask for a picture. A new install lets agents spend $5 a day until you change that, and Umber asks you before a job over $1. [docs/MCP.md](docs/MCP.md) has the manual setup and every tool.
+Open **Settings**, then **Agents**. Turn on **Let agents on this computer use Umber** and press **Connect** next to your agent. Start a new session and ask for a picture. A new install lets agents spend $5 a day until you change that, and Umber asks you before a job over $1. [docs/MCP.md](docs/MCP.md) has the manual setup and every tool.
 
 ## Where things go
 

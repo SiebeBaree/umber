@@ -56,14 +56,27 @@
             "env": { "node": true, "browser": false }
         },
         {
-            "files": ["apps/web/**"],
-            "env": { "node": true },
+            "files": ["apps/web/**", "packages/ui/**"],
             "rules": {
-                // The site builds with the React Compiler, which memoizes props for us.
+                // Both build with the React Compiler, which memoizes props for us.
                 "react-perf/jsx-no-new-object-as-prop": "off",
                 "react-perf/jsx-no-new-array-as-prop": "off",
                 "react-perf/jsx-no-new-function-as-prop": "off",
                 "react-perf/jsx-no-jsx-as-prop": "off",
+                "react/jsx-no-constructed-context-values": "off"
+            }
+        },
+        {
+            "files": ["packages/ui/**", "tests/**"],
+            "rules": {
+                // Many small components and hooks, each in its own file, take a few more imports.
+                "import/max-dependencies": ["warn", { "max": 15, "ignoreTypeImports": true }]
+            }
+        },
+        {
+            "files": ["apps/web/**"],
+            "env": { "node": true },
+            "rules": {
                 // Each page section is one long, scroll-driven component on purpose.
                 "eslint/max-lines": "off",
                 "eslint/max-lines-per-function": "off",
@@ -103,31 +116,21 @@
             "files": [
                 "packages/ui/src/features/create/catalog/*-models.ts",
                 "packages/ui/src/features/create/catalog/logos/index.ts",
-                "packages/ui/src/features/settings/key-providers.ts",
-                "packages/ui/src/features/generate/engine.ts",
-                "packages/ui/src/features/templates/profile/*-scenes.ts"
+                "packages/ui/src/features/keys/key-providers.ts",
+                "packages/ui/src/features/generate/engine.ts"
             ],
             "rules": {
-                // Catalog files are tables: one entry per model, provider,
-                // logo or scene, and the dispatch table imports every
+                // Catalog files are tables: one entry per model, provider
+                // or logo, and the dispatch table imports every
                 // integration it routes.
                 "eslint/max-lines": "off",
                 "import/max-dependencies": "off"
             }
         },
         {
-            "files": ["packages/ui/src/features/gallery/zip.ts"],
-            "rules": {
-                // The archive reads one file at a time on purpose: a CRC wants
-                // the bytes, and holding a whole selection of them at once is
-                // exactly what reading them in turn avoids.
-                "eslint/no-await-in-loop": "off"
-            }
-        },
-        {
             "files": [
-                "packages/ui/src/components/ui/video-player.tsx",
-                "packages/ui/src/features/gallery/tile-media.tsx"
+                "packages/ui/src/features/pictures/clip.tsx",
+                "packages/ui/src/features/gallery/gallery-tile.tsx"
             ],
             "rules": {
                 // Generated clips carry no caption stream to point a track at.

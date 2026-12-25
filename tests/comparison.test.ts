@@ -10,9 +10,8 @@ import {
 } from '../packages/ui/src/features/create/catalog'
 import { toggled } from '../packages/ui/src/features/create/comparison'
 import { runsFor } from '../packages/ui/src/features/create/run-inputs'
-import { nearestShape } from '../packages/ui/src/features/create/settings/nearest-shape'
+import { comparedSettings } from '../packages/ui/src/features/create/settings/nearest-shape'
 import { defaultModeSettings } from '../packages/ui/src/features/create/settings/reconcile'
-import type { ComposerSource } from '../packages/ui/src/features/create/source'
 import { referenceImage } from './model-request'
 
 /** One prompt on several models, and a composer that starts from a picture. */
@@ -38,14 +37,7 @@ const SQUARISH: ImageModel = {
     aspectRatios: ['1:1', '3:2', '2:3'],
 }
 
-const SOURCE: ComposerSource = {
-    file: referenceImage(),
-    mode: 'image',
-    parentId: 'second',
-    rootId: 'first',
-    version: 3,
-    settings: {},
-}
+const SOURCE = { file: referenceImage(), parentId: 'second', rootId: 'first', version: 3 }
 
 afterEach(() => {
     vi.unstubAllGlobals()
@@ -59,56 +51,59 @@ test('up to four models are compared, and the last one stays', () => {
 })
 
 test('a model without the chosen shape gets its nearest', () => {
-    expect(nearestShape({ ...SETTINGS, aspectRatio: '16:9' }, SQUARISH).aspectRatio).toBe('3:2')
-    expect(nearestShape({ ...SETTINGS, aspectRatio: '9:16' }, SQUARISH).aspectRatio).toBe('2:3')
+    expect(comparedSettings({ ...SETTINGS, aspectRatio: '16:9' }, SQUARISH).aspectRatio).toBe('3:2')
+    expect(comparedSettings({ ...SETTINGS, aspectRatio: '9:16' }, SQUARISH).aspectRatio).toBe('2:3')
 })
 
 test('a model that takes any shape keeps the exact one of the first picture', () => {
     expect(
-        nearestShape({ ...SETTINGS, aspectRatio: '880:1184' }, model('gpt-image-2.6-flare'))
+        comparedSettings({ ...SETTINGS, aspectRatio: '880:1184' }, model('gpt-image-2.6-flare'))
             .aspectRatio,
     ).toBe('880:1184')
 })
 
 test('a model without the chosen size gets its nearest', () => {
     // FLUX 1.1 [pro] stops at 1K, Nano Banana Pro at 4K.
-    expect(nearestShape({ ...SETTINGS, resolution: '4K' }, model('flux-pro-1-1')).resolution).toBe(
-        '1K',
-    )
     expect(
-        nearestShape({ ...SETTINGS, resolution: '8K' }, model('nano-banana-pro')).resolution,
+        comparedSettings({ ...SETTINGS, resolution: '4K' }, model('flux-pro-1-1')).resolution,
+    ).toBe('1K')
+    expect(
+        comparedSettings({ ...SETTINGS, resolution: '8K' }, model('nano-banana-pro')).resolution,
     ).toBe('4K')
 })
 
-test('compared runs share an id and make one picture each', async () => {
-    const runs = await runsFor([offer('nano-banana-3'), { via: 'google', model: SQUARISH }], {
-        prompt: 'a lighthouse',
-        settings: { ...SETTINGS, aspectRatio: '16:9', outputCount: 4 },
-        assets: [],
-    })
+test('compared runs share one id and make one picture each', async () => {
+    const { runId, runs } = await runsFor(
+        [offer('nano-banana-3'), { via: 'google', model: SQUARISH }],
+        {
+            prompt: 'a lighthouse',
+            settings: { ...SETTINGS, aspectRatio: '16:9', outputCount: 4 },
+            assets: [],
+        },
+    )
 
     expect(runs.map((run) => [run.model.id, run.settings.aspectRatio])).toEqual([
         ['nano-banana-3', '16:9'],
         ['squarish', '3:2'],
     ])
     expect(runs.map((run) => run.settings.outputCount)).toEqual([1, 1])
-    expect(runs[0]?.compareId).toBeDefined()
-    expect(new Set(runs.map((run) => run.compareId)).size).toBe(1)
+    expect(runs.map((run) => run.runId)).toEqual([runId, runId])
 })
 
-test('a single run keeps the count and carries no shared id', async () => {
-    const [run] = await runsFor([offer('nano-banana-3')], {
+test('a single model keeps the count', async () => {
+    const { runs } = await runsFor([offer('nano-banana-3')], {
         prompt: 'a lighthouse',
         settings: { ...SETTINGS, outputCount: 4 },
         assets: [],
     })
 
-    expect(run?.settings.outputCount).toBe(4)
-    expect(run?.compareId).toBeUndefined()
+    expect(runs.map(({ settings }) => settings.outputCount)).toEqual([4])
 })
 
 test('an edit sends the picture first and becomes its next version', async () => {
-    const [run] = await runsFor([offer('nano-banana-3')], {
+    const {
+        runs: [run],
+    } = await runsFor([offer('nano-banana-3')], {
         prompt: 'make it night',
         settings: SETTINGS,
         assets: [],
@@ -120,7 +115,9 @@ test('an edit sends the picture first and becomes its next version', async () =>
 })
 
 test('a clip starts from the picture as its first frame', async () => {
-    const [run] = await runsFor([bestOffer(defaultModel('video'), new Set())], {
+    const {
+        runs: [run],
+    } = await runsFor([bestOffer(defaultModel('video'), new Set())], {
         prompt: 'the light turns',
         settings: defaultModeSettings('video'),
         assets: [],
@@ -138,7 +135,9 @@ test('a clip on a model without frames takes the picture as its first reference'
         throw new Error('Test fixture missing Muse Video 2')
     }
 
-    const [run] = await runsFor([bestOffer(muse, new Set())], {
+    const {
+        runs: [run],
+    } = await runsFor([bestOffer(muse, new Set())], {
         prompt: 'the light turns',
         settings: defaultModeSettings('video'),
         assets: [],
@@ -169,10 +168,10 @@ test.each([
     )
 
     const file = new File(['webp'], 'made earlier', { type: 'image/webp' })
-    const runs = await runsFor([offer('nano-banana-3'), offer('mai-image-2-7')], {
+    const { runs } = await runsFor([offer('nano-banana-3'), offer('mai-image-2-7')], {
         prompt: 'make it night',
         settings: SETTINGS,
-        assets: [{ id: 'a', name: 'a', previewUrl: '', file, slot: 'reference' }],
+        assets: [{ id: 'a', file, slot: 'reference' }],
         source: { ...SOURCE, file },
     })
 

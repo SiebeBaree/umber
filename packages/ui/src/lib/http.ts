@@ -126,7 +126,7 @@ async function toFormParts(form: FormData): Promise<readonly HttpFormPart[]> {
     return parts
 }
 
-export interface HttpFetchInit {
+interface HttpFetchInit {
     readonly method?: string
     readonly headers?: Readonly<Record<string, string>>
     /** A JSON-able body is sent as JSON text; FormData is sent as multipart. */

@@ -1,126 +1,55 @@
-import { App } from '@umber/ui'
-import { act, StrictMode } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { runGeneration } from '../packages/ui/src/features/generate/engine'
-import { localVault } from '../packages/ui/src/features/keys/vault'
-// Reached by path rather than through `@umber/ui`: the storage key is an
-// internal of the profile feature, and seeding it should not force it into
-// the package's public surface.
-import { PROFILE_KEY } from '../packages/ui/src/features/profile/profile-context'
-import { verifyConnection } from '../packages/ui/src/features/settings/verify-connection'
+import { GenerationError } from '../packages/ui/src/features/generate/errors'
+import { verifyConnection } from '../packages/ui/src/features/keys/verify-connection'
+import { PROFILE_KEY } from '../packages/ui/src/features/profile/use-profile'
+import { closeApp, find, openApp, press, run, strike, type, vaultWith } from './app'
 
 /**
- * The first minute: the app opens on Create, the first send asks for a key, and
- * the run it was asked for starts by itself once there is one.
+ * The first minute: the app opens on New, the first send asks for a key, and the
+ * run it was asked for starts by itself once there is one.
  */
 
 vi.mock('../packages/ui/src/features/generate/engine', () => ({
     runGeneration: vi.fn(() => new Promise(() => {})),
 }))
 
-vi.mock('../packages/ui/src/features/settings/verify-connection', () => ({
+vi.mock('../packages/ui/src/features/keys/verify-connection', () => ({
     verifyConnection: vi.fn(() => Promise.resolve({ ok: true })),
 }))
 
-/** React only allows `act` where the environment says tests are running. */
-declare global {
-    var IS_REACT_ACT_ENVIRONMENT: boolean
-}
-
-let root: Root | undefined
+const KEY_FIELD = '[aria-label="Paste your Google key"]'
 
 beforeEach(() => {
-    localStorage.clear()
-    // jsdom does not implement these.
-    URL.createObjectURL = () => 'blob:test'
-    URL.revokeObjectURL = () => null
-    globalThis.IS_REACT_ACT_ENVIRONMENT = true
     vi.clearAllMocks()
 })
 
-afterEach(() => {
-    act(() => root?.unmount())
-    document.body.replaceChildren()
-})
+afterEach(closeApp)
 
-function find<T extends Element = HTMLElement>(selector: string): T {
-    const found = document.querySelector<T>(selector)
+/** Sends the first prompt, and pastes a key into the question that comes of it. */
+async function sendAndPaste(key: string) {
+    await openApp()
+    type('textarea', 'a lighthouse')
+    await strike('Enter')
+    expect(document.body.textContent).toContain('Umber runs on your own key.')
+    expect(runGeneration).not.toHaveBeenCalled()
 
-    if (found === null) {
-        throw new Error(`Nothing on screen matches ${selector}`)
-    }
-
-    return found
+    await press('Paste a key')
+    await press('Google')
+    type(KEY_FIELD, key)
+    await press('Connect')
 }
-
-async function mount() {
-    const container = document.createElement('div')
-    document.body.append(container)
-
-    await act(async () => {
-        root = createRoot(container)
-        root.render(
-            <StrictMode>
-                <App />
-            </StrictMode>,
-        )
-        await Promise.resolve()
-    })
-    // The router resolves its first match asynchronously, so poll for paint.
-    await vi.waitFor(() => find('form[aria-label="Create with AI"]'))
-}
-
-/** Typing, as React hears it: through the setter of the element itself. */
-function type(field: HTMLInputElement | HTMLTextAreaElement, text: string) {
-    act(() => {
-        Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value')?.set?.call(
-            field,
-            text,
-        )
-        field.dispatchEvent(new Event('input', { bubbles: true }))
-    })
-}
-
-async function submit(form: string) {
-    await act(async () => {
-        find<HTMLFormElement>(form).requestSubmit()
-        await Promise.resolve()
-    })
-}
-
-async function send(prompt: string) {
-    type(find<HTMLTextAreaElement>('textarea'), prompt)
-    await submit('form[aria-label="Create with AI"]')
-}
-
-async function sendWithoutKey() {
-    await mount()
-    await send('a lighthouse')
-}
-
-/** The offer under the very first picture, while it is there. */
-const hint = () =>
-    [...document.querySelectorAll('button')].find(({ textContent }) =>
-        textContent?.startsWith('Try it on another model'),
-    )
 
 test('a stored name is greeted', async () => {
     localStorage.setItem(PROFILE_KEY, JSON.stringify({ name: 'Robin' }))
-    await mount()
+    await openApp()
 
-    expect(document.body.textContent).toContain('Welcome back, Robin')
+    expect(document.body.textContent).toContain('What will you create today, Robin?')
 })
 
 test('the first send asks for a key and starts by itself once there is one', async () => {
-    await sendWithoutKey()
-
-    expect(find('[role="dialog"]').textContent).toContain('Connect a key to make this')
-    expect(runGeneration).not.toHaveBeenCalled()
-
-    type(find<HTMLInputElement>('[role="dialog"] input'), 'AIza-not-a-real-key')
-    await submit('[role="dialog"] form')
+    await sendAndPaste('AIza-not-a-real-key')
 
     await vi.waitFor(() => {
         expect(runGeneration).toHaveBeenCalledTimes(1)
@@ -129,7 +58,38 @@ test('the first send asks for a key and starts by itself once there is one', asy
         prompt: 'a lighthouse',
         providerId: 'google',
     })
-    expect(document.querySelector('[role="dialog"][data-state="open"]')).toBeNull()
+    expect(location.hash).toMatch(/^#\/run\//u)
+    expect(document.querySelector(KEY_FIELD)).toBeNull()
+})
+
+test('the question about a key says what this very run costs', async () => {
+    await openApp()
+    const price = find('[aria-label^="Make, "]').ariaLabel?.replace('Make, ', '')
+    type('textarea', 'a lighthouse')
+    await strike('Enter')
+
+    expect(price).toMatch(/^about \$0\.\d\d$/u)
+    expect(document.body.textContent).toContain(`You pay the maker directly, ${price} for this.`)
+})
+
+test('Enter that is held down orders nothing', async () => {
+    await openApp('/', { vault: vaultWith(['google']) })
+    type('textarea', 'a lighthouse')
+    await strike('Enter', { repeat: true })
+    expect(runGeneration).not.toHaveBeenCalled()
+
+    await strike('Enter')
+    expect(runGeneration).toHaveBeenCalledTimes(1)
+})
+
+test('a run that makes nothing gives the words back for another try', async () => {
+    vi.mocked(runGeneration).mockRejectedValueOnce(new GenerationError('Google is busy.'))
+    await openApp('/', { vault: vaultWith(['google']) })
+    type('textarea', 'a lighthouse')
+    await strike('Enter')
+
+    expect(document.body.textContent).toContain('Google is busy.')
+    expect(find<HTMLTextAreaElement>('textarea').value).toBe('a lighthouse')
 })
 
 test('a key that is refused says so under the field and starts nothing', async () => {
@@ -137,59 +97,31 @@ test('a key that is refused says so under the field and starts nothing', async (
         ok: false,
         message: 'Google did not accept this key.',
     })
-    await sendWithoutKey()
+    await sendAndPaste('AIza-not-a-real-key')
 
-    type(find<HTMLInputElement>('[role="dialog"] input'), 'AIza-not-a-real-key')
-    await submit('[role="dialog"] form')
+    expect(document.body.textContent).toContain('Google did not accept this key.')
+    expect(runGeneration).not.toHaveBeenCalled()
+})
 
-    expect(find('[role="dialog"]').textContent).toContain('Google did not accept this key.')
+test('a key that is still checked when the question is closed is not kept', async () => {
+    const check = Promise.withResolvers<{ ok: true }>()
+    vi.mocked(verifyConnection).mockReturnValueOnce(check.promise)
+    await sendAndPaste('AIza-not-a-real-key')
+    await strike('Escape')
+    expect(document.querySelector(KEY_FIELD)).toBeNull()
+
+    await run(() => check.resolve({ ok: true }))
+    expect(localStorage.getItem('umber.vault.v1')).toBeNull()
     expect(runGeneration).not.toHaveBeenCalled()
 })
 
 test('Enter that confirms a word in an input method sends nothing', async () => {
-    await mount()
-    const prompt = find<HTMLTextAreaElement>('textarea')
-    const enter = (isComposing: boolean) =>
-        act(() => {
-            prompt.dispatchEvent(
-                new KeyboardEvent('keydown', { bubbles: true, isComposing, key: 'Enter' }),
-            )
-        })
-    type(prompt, '灯台')
+    await openApp()
+    type('textarea', '灯台')
 
-    enter(true)
-    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    await strike('Enter', { isComposing: true })
+    expect(document.body.textContent).not.toContain('Umber runs on your own key.')
 
-    enter(false)
-    expect(find('[role="dialog"]').textContent).toContain('Connect a key to make this')
-})
-
-test('the first picture is offered to another model with the prompt that made it', async () => {
-    vi.mocked(runGeneration)
-        .mockResolvedValueOnce([new Blob(['png'], { type: 'image/png' })])
-        .mockRejectedValueOnce(new Error('Not today.'))
-    await localVault.save({
-        providerId: 'openrouter',
-        keyTail: '1234',
-        credentials: { apiKey: 'test' },
-    })
-    await mount()
-
-    await send('a lighthouse')
-    await vi.waitFor(() => {
-        expect(hint()).toBeDefined()
-    })
-
-    // Another prompt that comes to nothing leaves the first picture alone again.
-    await send('a windmill')
-    await vi.waitFor(() => {
-        expect(document.body.textContent).toContain('Your image didn’t come out')
-        expect(hint()).toBeDefined()
-    })
-
-    act(() => hint()?.click())
-    await vi.waitFor(() => {
-        expect(runGeneration).toHaveBeenCalledTimes(3)
-    })
-    expect(vi.mocked(runGeneration).mock.calls[2]?.[0]).toMatchObject({ prompt: 'a lighthouse' })
+    await strike('Enter')
+    expect(document.body.textContent).toContain('Umber runs on your own key.')
 })

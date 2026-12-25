@@ -1,9 +1,9 @@
-import { httpFetch, type HttpFetchInit } from '../../lib/http'
-import { REMOVE_BACKGROUND, UPSCALE } from '../create/catalog'
+import { httpFetch } from '../../lib/http'
+import { decodeBase64Blob } from './base64'
 import { GenerationError, moderationError, offlineError, unexpectedError } from './errors'
 import type { KeyVerification } from './openai'
 import type { EngineRequest } from './request'
-import { decodeBase64Blob, nearestSize, readJson } from './shared'
+import { nearestSize, readJson } from './shared'
 
 /**
  * The Recraft API: OpenAI-shaped synchronous generation. Results are asked
@@ -54,28 +54,12 @@ interface RecraftImage {
 
 interface RecraftResponse {
     readonly data?: readonly RecraftImage[]
-    /** The tools answer with one picture instead of a list. */
-    readonly image?: RecraftImage
     /** What the request cost, in units. */
     readonly credits?: number
 }
 
-/** Catalog id of a tool to the endpoint that runs it. */
-const TOOL_PATHS: Readonly<Record<string, string>> = {
-    [UPSCALE.id]: 'crispUpscale',
-    [REMOVE_BACKGROUND.id]: 'removeBackground',
-}
-
-const MAX_TOOL_BYTES = 20 * 1024 * 1024
-
-function wrongSizeError(): GenerationError {
-    return new GenerationError(
-        'Recraft cannot work on a picture of this size. It takes 256 to 4096 pixels a side, up to 16 megapixels and 20 MB.',
-    )
-}
-
 /** Recraft tells its refusals apart by code, most of them on the same 400. */
-async function toGenerationError(response: Response, modelId: string): Promise<GenerationError> {
+async function toGenerationError(response: Response): Promise<GenerationError> {
     const body = (await readJson(response)) as { readonly code?: string } | null
 
     if (response.status === 401) {
@@ -84,7 +68,7 @@ async function toGenerationError(response: Response, modelId: string): Promise<G
 
     if (response.status === 429) {
         return new GenerationError(
-            'Recraft is rate limiting this key. Give it a moment and try again.',
+            'Recraft is getting too many requests from this key. Wait a minute and try again.',
         )
     }
 
@@ -98,33 +82,40 @@ async function toGenerationError(response: Response, modelId: string): Promise<G
         return moderationError('Recraft')
     }
 
-    // A tool sends nothing but the picture, so the picture is what was wrong.
-    if (response.status === 400 && Object.hasOwn(TOOL_PATHS, modelId)) {
-        return wrongSizeError()
-    }
-
     return unexpectedError('Recraft', response.status)
 }
 
-/** Sends one request, reports what it cost and returns every picture in the answer. */
-async function callRecraft(
-    request: EngineRequest,
-    path: string,
-    body: Pick<HttpFetchInit, 'form' | 'json'>,
-): Promise<Blob[]> {
+export async function generateRecraftImages(request: EngineRequest): Promise<Blob[]> {
+    if (request.references.length > 0) {
+        throw new GenerationError(
+            'This Recraft model takes no pictures. Remove them or pick another model.',
+        )
+    }
+
+    const sizes = request.modelId === 'recraft-v3' ? V3_SIZES : V4_SIZES
     let response: Response
 
     try {
-        response = await httpFetch(`${API_ROOT}/images/${path}`, {
+        response = await httpFetch(`${API_ROOT}/images/generations`, {
             headers: { Authorization: `Bearer ${request.credentials['apiKey'] ?? ''}` },
-            ...body,
+            json: {
+                prompt: request.prompt,
+                model: WIRE_MODEL_IDS[request.modelId] ?? request.modelId,
+                size:
+                    request.modelId === 'recraft-v4-1-pro'
+                        ? request.ratio
+                        : nearestSize(request.ratio, sizes),
+                image_format: 'png',
+                n: request.count,
+                response_format: 'b64_json',
+            },
         })
     } catch (error: unknown) {
         throw offlineError('Recraft', error)
     }
 
     if (!response.ok) {
-        throw await toGenerationError(response, request.modelId)
+        throw await toGenerationError(response)
     }
 
     const answer = (await readJson(response)) as RecraftResponse | null
@@ -133,61 +124,13 @@ async function callRecraft(
         request.onCharged?.(answer.credits * USD_PER_UNIT)
     }
 
-    return [...(answer?.data ?? []), ...(answer?.image === undefined ? [] : [answer.image])]
+    const images = (answer?.data ?? [])
         .map((entry) => entry.b64_json)
         .filter((b64): b64 is string => typeof b64 === 'string' && b64 !== '')
         .map((b64) => decodeBase64Blob(b64, 'image/png'))
-}
-
-/** The one picture a tool works on, as the upload Recraft wants. */
-function toolForm({ references: [picture] }: EngineRequest): FormData {
-    if (picture === undefined) {
-        throw new GenerationError('There is no picture to work on. Pick one and try again.')
-    }
-
-    if (picture.size > MAX_TOOL_BYTES) {
-        throw wrongSizeError()
-    }
-
-    const form = new FormData()
-    form.set('file', picture)
-    form.set('response_format', 'b64_json')
-    form.set('image_format', 'png')
-
-    return form
-}
-
-function drawingBody(request: EngineRequest): Readonly<Record<string, unknown>> {
-    if (request.references.length > 0) {
-        throw new GenerationError(
-            'Recraft does not take reference images here. Remove them or switch models.',
-        )
-    }
-
-    const sizes = request.modelId === 'recraft-v3' ? V3_SIZES : V4_SIZES
-
-    return {
-        prompt: request.prompt,
-        model: WIRE_MODEL_IDS[request.modelId] ?? request.modelId,
-        size:
-            request.modelId === 'recraft-v4-1-pro'
-                ? request.ratio
-                : nearestSize(request.ratio, sizes),
-        image_format: 'png',
-        n: request.count,
-        response_format: 'b64_json',
-    }
-}
-
-export async function generateRecraftImages(request: EngineRequest): Promise<Blob[]> {
-    const toolPath = TOOL_PATHS[request.modelId]
-    const images =
-        toolPath === undefined
-            ? await callRecraft(request, 'generations', { json: drawingBody(request) })
-            : await callRecraft(request, toolPath, { form: toolForm(request) })
 
     if (images.length === 0) {
-        throw new GenerationError('Recraft returned no image. Try again.')
+        throw new GenerationError('Recraft returned no picture. Try again.')
     }
 
     return images

@@ -4,6 +4,7 @@ import { generateBflVideo } from './bfl-video'
 import { generateBytedanceImages, generateBytedanceVideo } from './bytedance'
 import { GenerationError } from './errors'
 import { generateGoogleImages } from './google'
+import { generateHiggsfieldImages, generateHiggsfieldVideo } from './higgsfield'
 import { generateIdeogramImages } from './ideogram'
 import { generateImagineArtImages } from './imagineart'
 import { generateKlingImages, generateKlingVideo } from './kling-three'
@@ -42,6 +43,7 @@ const IMAGE_GENERATORS: Readonly<Record<string, Generator>> = {
     minimax: generateMinimaxImages,
     xai: generateXaiImages,
     imagineart: generateImagineArtImages,
+    higgsfield: generateHiggsfieldImages,
 }
 
 const VIDEO_GENERATORS: Readonly<Record<string, Generator>> = {
@@ -54,6 +56,7 @@ const VIDEO_GENERATORS: Readonly<Record<string, Generator>> = {
     blackForestLabs: generateBflVideo,
     minimax: generateMinimaxVideo,
     xai: generateXaiVideo,
+    higgsfield: generateHiggsfieldVideo,
 }
 
 export function runGeneration(request: EngineRequest): Promise<Blob[]> {
@@ -62,7 +65,9 @@ export function runGeneration(request: EngineRequest): Promise<Blob[]> {
 
     if (generate === undefined) {
         return Promise.reject(
-            new GenerationError(`No ${request.mode} integration exists for this provider yet.`),
+            new GenerationError(
+                `Umber cannot make ${request.mode === 'video' ? 'video' : 'pictures'} with this key yet. Pick another model.`,
+            ),
         )
     }
 

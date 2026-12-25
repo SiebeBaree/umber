@@ -1,4 +1,5 @@
 import { FLUX_2_SIZE, GPT_IMAGE_2_SIZE, pixelSize, type SizeRule } from '../create/catalog'
+import { decodeBase64Blob, encodeDataUri } from './base64'
 import { GenerationError, moderationError, nothingToFollowError } from './errors'
 import {
     isAboutContent,
@@ -9,14 +10,7 @@ import {
     type OpenRouterUsage,
 } from './openrouter-api'
 import type { EngineRequest } from './request'
-import {
-    awaitJob,
-    decodeBase64Blob,
-    encodeDataUri,
-    fanOut,
-    readJson,
-    submitOrResume,
-} from './shared'
+import { awaitJob, fanOut, readJson, submitOrResume } from './shared'
 
 /**
  * Images and video through OpenRouter. One key and one body reach most makers,
@@ -93,7 +87,7 @@ async function generateOneImage(request: EngineRequest): Promise<Blob> {
     const image = body?.data?.find(({ b64_json: b64 }) => typeof b64 === 'string' && b64 !== '')
 
     if (image?.b64_json === undefined) {
-        throw new GenerationError('OpenRouter returned no image for this prompt.')
+        throw new GenerationError('OpenRouter returned no picture for this prompt.')
     }
 
     return decodeBase64Blob(image.b64_json, image.media_type ?? 'image/png')
@@ -132,7 +126,7 @@ async function startVideo(request: EngineRequest): Promise<string> {
     // Given both, OpenRouter drops the references without a word.
     if (framed && request.references.length > 0) {
         throw new GenerationError(
-            'OpenRouter takes either frames or reference images, not both. Remove one or the other.',
+            'OpenRouter takes frames or reference pictures, not both. Remove one or the other.',
         )
     }
 

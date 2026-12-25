@@ -52,7 +52,6 @@
     --color-muted: #4a5468;
     --color-surface: #ffffff;
     --color-canvas: #cbdaf2;
-    --color-mist: #e2eaf7;
     --color-night: #0b1120;
     --color-accent: #3164e4;
     --color-accent-strong: #2450c4;
@@ -78,8 +77,7 @@ body [data-theme='accent'] {
     --dim: 92%;
 }
 
-body [data-theme='canvas'],
-body [data-theme='mist'] {
+body [data-theme='canvas'] {
     color: var(--color-ink);
 }
 
@@ -161,7 +159,6 @@ body [data-theme='mist'] {
     transition: opacity 700ms ease;
     will-change: opacity;
 
-    :root[data-theme='mist'] &[data-for='mist'],
     :root[data-theme='night'] &[data-for='night'],
     :root[data-theme='accent'] &[data-for='accent'] {
         opacity: 1;

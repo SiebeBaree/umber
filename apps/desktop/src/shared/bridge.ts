@@ -16,9 +16,6 @@ export const BRIDGE_KEY = 'umber'
 interface UmberVersions {
     /** Umber's own version, as `apps/desktop/package.json` declares it. */
     readonly app: string
-    readonly electron: string
-    readonly chrome: string
-    readonly node: string
 }
 
 /**
@@ -43,14 +40,12 @@ type UmberOperatingSystem = 'macos' | 'windows' | 'linux'
 /** A connected provider, as the vault reports it. Mirrors `@umber/ui`'s shape. */
 export interface VaultConnectionDto {
     readonly providerId: string
-    readonly keyTail: string
     /** ISO timestamp of when the key was saved. */
     readonly addedAt: string
 }
 
 export interface VaultSaveDto {
     readonly providerId: string
-    readonly keyTail: string
     /** Field id → value, exactly as the provider's credential form declares. */
     readonly credentials: Readonly<Record<string, string>>
 }
@@ -125,10 +120,14 @@ export const LIBRARY_CHANNELS = {
     folder: 'umber:library:folder',
     chooseFolder: 'umber:library:choose-folder',
     openFolder: 'umber:library:open-folder',
+    missing: 'umber:library:missing',
     save: 'umber:library:save',
     trash: 'umber:library:trash',
     trashAll: 'umber:library:trash-all',
-    reveal: 'umber:library:reveal',
+    saveAs: 'umber:library:save-as',
+    choosePlace: 'umber:library:choose-place',
+    saveCopy: 'umber:library:save-copy',
+    showCopy: 'umber:library:show-copy',
 } as const
 
 export const OPENROUTER_CHANNEL = 'umber:openrouter:sign-in'

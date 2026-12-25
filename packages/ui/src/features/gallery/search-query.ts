@@ -8,19 +8,12 @@ import type { Creation } from './records'
  */
 
 /** A word, or a few in a row, that filters rather than being looked for. */
-export interface KnownWord {
+interface KnownWord {
     /** Lower case, with single spaces. */
     readonly phrase: string
     /** Filters in one group widen each other, filters across groups narrow. */
-    readonly group: 'kind' | 'shape' | 'time' | 'favourite' | 'deleted' | 'folder' | 'model'
+    readonly group: 'kind' | 'shape' | 'time' | 'favourite' | 'folder' | 'model'
     readonly matches: (creation: Creation) => boolean
-}
-
-/** Where a filter stands in the text, so the field can show it and take it out whole. */
-export interface SearchFilter {
-    readonly word: KnownWord
-    readonly start: number
-    readonly end: number
 }
 
 interface SearchWord {
@@ -30,7 +23,7 @@ interface SearchWord {
 }
 
 interface SearchQuery {
-    readonly filters: readonly SearchFilter[]
+    readonly filters: readonly KnownWord[]
     readonly words: readonly SearchWord[]
 }
 
@@ -94,28 +87,23 @@ export function folderNames(creations: readonly Creation[]): readonly string[] {
 /**
  * Every word that filters: the fixed ones, and the folders and models these
  * creations have. The first of two equal words wins, so a folder called "Videos"
- * means the folder, and nothing can stand in front of the trash.
+ * means the folder.
  */
 export function knownWords(creations: readonly Creation[], now: number): readonly KnownWord[] {
     const models = new Set(creations.map(({ modelName }) => normalized(modelName)))
 
     return [
-        {
-            phrase: 'deleted',
-            group: 'deleted',
-            matches: ({ deletedAt }) => deletedAt !== undefined,
-        },
         ...folderNames(creations).map<KnownWord>((name) => ({
             phrase: normalized(name),
             group: 'folder',
             matches: ({ folder }) => folder === name,
         })),
-        ...['image', 'images'].map<KnownWord>((phrase) => ({
+        ...['picture', 'pictures', 'image', 'images'].map<KnownWord>((phrase) => ({
             phrase,
             group: 'kind',
             matches: ({ kind }) => kind === 'image',
         })),
-        ...['video', 'videos'].map<KnownWord>((phrase) => ({
+        ...['video', 'videos', 'clip', 'clips'].map<KnownWord>((phrase) => ({
             phrase,
             group: 'kind',
             matches: ({ kind }) => kind === 'video',
@@ -145,12 +133,12 @@ export function knownWords(creations: readonly Creation[], now: number): readonl
  */
 export function parseSearch(text: string, known: readonly KnownWord[]): SearchQuery {
     const longestFirst = known.toSorted((a, b) => b.phrase.length - a.phrase.length)
-    const filters: SearchFilter[] = []
+    const filters: KnownWord[] = []
     const words: SearchWord[] = []
-    let rest = [...text.matchAll(/\S+/gu)]
+    let rest = text.toLowerCase().split(/\s+/u).filter(Boolean)
 
     while (rest.length > 0) {
-        const line = rest.map(([word]) => word.toLowerCase()).join(' ')
+        const line = rest.join(' ')
         const word = longestFirst.find(({ phrase }) => `${line} `.startsWith(`${phrase} `))
 
         if (word === undefined) {
@@ -160,14 +148,8 @@ export function parseSearch(text: string, known: readonly KnownWord[]): SearchQu
             words.push({ text: unfinished.length > 0 ? line : first, unfinished })
             rest = unfinished.length > 0 ? [] : rest.slice(1)
         } else {
-            const taken = rest.splice(0, word.phrase.split(' ').length)
-            const last = taken.at(-1)
-
-            filters.push({
-                word,
-                start: taken[0]?.index ?? 0,
-                end: (last?.index ?? 0) + (last?.[0].length ?? 0),
-            })
+            filters.push(word)
+            rest = rest.slice(word.phrase.split(' ').length)
         }
     }
 
@@ -178,15 +160,19 @@ const MAKER_NAMES = new Map<string, string>(
     Object.values(PROVIDERS).map(({ id, name }) => [id, name]),
 )
 
-export function matchesSearch(creation: Creation, { filters, words }: SearchQuery): boolean {
-    const text = [creation.prompt, creation.modelName, MAKER_NAMES.get(creation.providerId)]
-        .join(' ')
-        .toLowerCase()
-    const groups = new Set(filters.map(({ word }) => word.group))
+/** `first` is what the first version of it was asked for, which a change to it does not say again. */
+export function matchesSearch(
+    creation: Creation,
+    { filters, words }: SearchQuery,
+    first = '',
+): boolean {
+    const { modelName, prompt, providerId } = creation
+    const text = [prompt, first, modelName, MAKER_NAMES.get(providerId)].join(' ').toLowerCase()
+    const groups = new Set(filters.map(({ group }) => group))
 
     return (
         [...groups].every((group) =>
-            filters.some(({ word }) => word.group === group && word.matches(creation)),
+            filters.some((word) => word.group === group && word.matches(creation)),
         ) &&
         words.every(
             (word) =>

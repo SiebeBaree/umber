@@ -102,13 +102,16 @@ export async function compareRequests({
     ...input
 }: z.output<typeof compareInput>): Promise<readonly GenerationRequest[]> {
     const images = await readImages(paths)
-    const compareId = randomUUID()
-    return models.map((id) => ({
+    const runId = randomUUID()
+    const now = Date.now()
+    return models.map((id, at) => ({
         ...input,
         kind: 'image',
         model: id,
         count: 1,
         references: images,
-        compareId,
+        runId,
+        // The gallery has the newest first.
+        askedAt: now - at,
     }))
 }

@@ -12,7 +12,7 @@ const WINDOW_DEFAULTS = {
     width: 1080,
     height: 760,
     minWidth: 720,
-    minHeight: 520,
+    minHeight: 600,
 } as const
 
 export function createWindowOptions(
@@ -27,11 +27,10 @@ export function createWindowOptions(
         show: false,
         autoHideMenuBar: true,
         titleBarStyle: macOS ? 'hiddenInset' : 'default',
-        // Centres the traffic lights on the header's own row, which the wordmark
-        // shares with them (see `overlaidWindowControls`). That row runs from
-        // 16px to 60px down the window, so its centre is 38px; the buttons are
-        // 12px tall, hence a 32px top offset.
-        ...(macOS ? { trafficLightPosition: { x: 20, y: 32 } } : {}),
+        // Centres the traffic lights in the strip at the top of the window, which
+        // they share with the page buttons (see `overlaidWindowControls`). The
+        // strip is 52px high and the buttons are 12px.
+        ...(macOS ? { trafficLightPosition: { x: 20, y: 20 } } : {}),
         webPreferences: {
             preload: preloadPath,
             // The sandboxed preload cannot ask Electron what version this build

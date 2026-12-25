@@ -8,10 +8,10 @@ import { ProviderMark } from './provider-mark'
  * One sentence about what Umber is, set over the hero's final image. The
  * hero lights its words up one by one (every `[data-word]`) as the visitor
  * scrolls. `{key}` inside a word drops in a lab's logo or a small
- * generation, set inline with the type.
+ * generation, set inline with the type. A key that is neither fails the build.
  */
 const NAMED_LABS = 3
-const TEXT = `Make images {koiAbove}, video {whaleTail} and photos of yourself {tplLinkedin} with models from {google}Google, {openai}OpenAI, {blackForestLabs}Black Forest Labs and ${LAB_IDS.length - NAMED_LABS} other labs. Bring your own API key and pay the labs directly. Umber takes nothing.`
+const TEXT = `Make images {koiAbove} and video {whaleTail} with models from {google}Google, {openai}OpenAI, {blackForestLabs}Black Forest Labs and ${LAB_IDS.length - NAMED_LABS} other labs. Bring your own API key and pay the labs directly. Umber takes nothing.`
 
 const WORDS = TEXT.split(' ')
 
@@ -50,6 +50,7 @@ function Word({ word }: { word: string }) {
                 </span>
             )
         }
+        if (key) throw new Error(`The manifesto has no picture or logo for {${key}}`)
         return part
     })
 }

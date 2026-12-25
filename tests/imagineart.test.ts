@@ -56,7 +56,7 @@ test('a failed ImagineArt job surfaces as a generation error', async () => {
 test('an over-long prompt is refused before anything is submitted', async () => {
     await expect(
         runGeneration(modelRequest('imagineart-2-0', { prompt: 'x'.repeat(2001) })),
-    ).rejects.toThrow('capped at 2,000 characters')
+    ).rejects.toThrow('up to 2,000 characters')
     expect(httpFetch).not.toHaveBeenCalled()
 })
 

@@ -31,7 +31,7 @@ function launch(kind: 'image' | 'video' = 'video') {
             accepted: vi.fn(),
             settle: vi.fn(),
             fail: vi.fn(),
-            onPersisted: vi.fn(),
+            onStored: vi.fn(),
         },
     )
 }

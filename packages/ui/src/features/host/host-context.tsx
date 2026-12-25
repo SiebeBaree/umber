@@ -8,6 +8,10 @@ import type { LibraryBridge } from '../library/contract'
  * whatever is missing.
  */
 export interface Host {
+    /** The version of the app that is running. */
+    readonly version?: string | undefined
+    /** Whether the window's own buttons are painted over the app, as macOS does. */
+    readonly overlaidWindowControls?: boolean | undefined
     /** Copies of every creation in a normal folder. */
     readonly library?: LibraryBridge | undefined
     /**
@@ -17,8 +21,8 @@ export interface Host {
      */
     readonly signInToOpenRouter?: (() => Promise<string>) | undefined
     /**
-     * Hears how many running jobs would be lost by quitting now, so the shell
-     * knows when to ask. A run the provider already has is not one of them.
+     * Hears how many runs would be lost by quitting now, so the shell knows when
+     * to ask. A run the provider already has is not one of them.
      */
     readonly onRunsAtRisk?: ((count: number) => void) | undefined
 }

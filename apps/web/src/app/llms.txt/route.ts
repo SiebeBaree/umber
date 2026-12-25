@@ -46,9 +46,8 @@ Key facts:
   compare one prompt on up to four models and save files into a project. A new
   install lets agents spend $5 a day until you change that, and Umber asks
   before a job over $1. Agents never get a key.
-- Templates: matching sets of pictures for a profile, an app, a website or a
-  product.
-- Cost preview: the price of every generation is shown before it runs.
+- Cost preview: the price is on the button before you send. Higgsfield publishes
+  no prices, so there you see it after the run.
 - Storage: images and video are saved in a folder you choose, with the prompt,
   model and settings behind each one. API keys are encrypted with the operating
   system's keychain.

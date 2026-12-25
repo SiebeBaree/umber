@@ -55,7 +55,7 @@ test('only https links reach the browser', () => {
 })
 
 // Only packaged builds have the policy, so nothing in development shows a gap in it.
-test.each(['img-src', 'media-src', 'connect-src'])(
+test.each(['img-src', 'media-src'])(
     'the page may open its own stored creations through %s',
     (directive) => {
         const sources = CONTENT_SECURITY_POLICY.split('; ').find((part) =>

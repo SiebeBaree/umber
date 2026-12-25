@@ -8,7 +8,6 @@ export function Backdrop() {
             <div className="backdrop-glow absolute inset-0">
                 <div className="grain absolute inset-0 opacity-60" />
             </div>
-            <div className="theme-layer absolute inset-0 bg-white/40" data-for="mist" />
             <div className="theme-layer absolute inset-0 bg-night" data-for="night" />
             <div className="theme-layer absolute inset-0 bg-accent" data-for="accent" />
         </div>

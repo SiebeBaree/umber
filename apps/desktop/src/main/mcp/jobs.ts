@@ -3,6 +3,7 @@ import { once } from 'node:events'
 
 import { AgentError, type GenerationRequest, type McpSettings, type MediaKind } from '@umber/ui/mcp'
 
+import { oneAtATime } from '../one-at-a-time'
 import { Approvals, type Verdict } from './approvals'
 import type { CreationFiles } from './files'
 import { LOST, make, type Dispatch, type Made, type Outcome, type PricedRequest } from './make'
@@ -69,7 +70,7 @@ export class GenerationJobs {
     private readonly jobs = new Map<string, Job>()
     /** Has an event named after each job that settles, whichever way it went. */
     private readonly settled = new EventTarget()
-    private admission: Promise<unknown> = Promise.resolve()
+    private readonly inTurn = oneAtATime()
 
     constructor(private readonly options: JobsOptions) {
         this.approvals = new Approvals(options)
@@ -81,9 +82,7 @@ export class GenerationJobs {
      * squeeze under the same limit.
      */
     submit(submission: Submission) {
-        const result = this.admission.then(() => this.admit(submission))
-        this.admission = result.catch(() => null)
-        return result
+        return this.inTurn(() => this.admit(submission))
     }
 
     /** Answers as soon as the job settles, or with where it is after `timeout`. */

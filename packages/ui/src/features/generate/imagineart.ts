@@ -41,7 +41,7 @@ function toGenerationError(response: Response): GenerationError {
 
     if (response.status === 429) {
         return new GenerationError(
-            'ImagineArt is rate limiting this key. Give it a moment and try again.',
+            'ImagineArt is getting too many requests from this key. Wait a minute and try again.',
         )
     }
 
@@ -99,7 +99,7 @@ async function readImageUrl(response: Response): Promise<string | null> {
     const imageUrl = body.data.images?.[0]?.url
 
     if (typeof imageUrl !== 'string' || imageUrl === '') {
-        throw new GenerationError('ImagineArt returned no image for this prompt.')
+        throw new GenerationError('ImagineArt returned no picture for this prompt.')
     }
 
     return imageUrl
@@ -111,7 +111,7 @@ async function generateOneImage(request: EngineRequest): Promise<Blob> {
     // a job that can only come back as a 400.
     if ([...request.prompt].length > 2000) {
         throw new GenerationError(
-            'ImagineArt prompts are capped at 2,000 characters. Shorten this one and try again.',
+            'ImagineArt takes prompts of up to 2,000 characters. Shorten yours and try again.',
         )
     }
 

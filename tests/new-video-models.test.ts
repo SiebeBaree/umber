@@ -60,7 +60,7 @@ test.each(['wan-3', 'minimax-h3-max'])(
                     references: [referenceImage()],
                 }),
             ),
-        ).rejects.toThrow(/either frames|either.*reference/iu)
+        ).rejects.toThrow('takes frames or reference pictures, not both')
         expect(httpFetch).not.toHaveBeenCalled()
     },
 )
@@ -147,7 +147,7 @@ test('Kling 4.0 Flash rejects an end frame before sending a request', async () =
                 lastFrame: referenceImage(),
             }),
         ),
-    ).rejects.toThrow('does not accept an end frame')
+    ).rejects.toThrow('takes no last frame')
     expect(httpFetch).not.toHaveBeenCalled()
 })
 
@@ -163,7 +163,7 @@ test.each([
                 references: Array.from({ length: limit }, referenceImage),
             }),
         ),
-    ).rejects.toThrow(`${limit} images`)
+    ).rejects.toThrow(`${limit} pictures`)
     expect(httpFetch).not.toHaveBeenCalled()
 })
 
@@ -281,6 +281,6 @@ test('Seedance 2.5 Flash refuses frames mixed with reference images before sendi
                 references: [referenceImage()],
             }),
         ),
-    ).rejects.toThrow(/either frames or reference images/u)
+    ).rejects.toThrow('take frames or reference pictures, not both')
     expect(httpFetch).not.toHaveBeenCalled()
 })

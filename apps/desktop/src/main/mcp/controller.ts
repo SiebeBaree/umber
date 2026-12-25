@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import type { McpSettings, McpStatus } from '@umber/ui/mcp'
 
 import { MCP_PORT, MCP_URL } from '../../shared/mcp'
+import { oneAtATime } from '../one-at-a-time'
 import {
     DEFAULT_SETTINGS,
     parseAnswer,
@@ -22,7 +23,7 @@ export class McpController {
     private readonly server: McpListener
     private listening = false
     private error: string | null = null
-    private queue: Promise<unknown> = Promise.resolve()
+    private readonly serialize = oneAtATime()
 
     constructor(
         private readonly path: string,
@@ -61,6 +62,7 @@ export class McpController {
             return this.synchronize()
         })
 
+    /** Resolves with false, and changes nothing, while a job of an agent is waiting or running. */
     reset = () =>
         this.serialize(async () => {
             // Stop admission before checking work in flight. Otherwise a request can
@@ -70,18 +72,18 @@ export class McpController {
             this.settings = DEFAULT_SETTINGS
             await this.server.stop()
             this.listening = false
+            let next = previous
             try {
-                if (this.server.busy)
-                    throw new Error('Wait for the running agent generation before erasing data.')
+                if (this.server.busy) return false
                 await writeJson(this.path, DEFAULT_SETTINGS)
                 await this.options.ledger.clear()
                 this.server.clear()
-            } catch (error: unknown) {
-                this.settings = previous
+                next = DEFAULT_SETTINGS
+                return true
+            } finally {
+                this.settings = next
                 await this.synchronize()
-                throw error
             }
-            return this.synchronize()
         })
 
     get busy(): boolean {
@@ -89,12 +91,6 @@ export class McpController {
     }
 
     stop = () => this.server.stop()
-
-    private serialize<T>(operation: () => Promise<T>): Promise<T> {
-        const result = this.queue.then(operation)
-        this.queue = result.catch(() => null)
-        return result
-    }
 
     private async synchronize(): Promise<McpStatus> {
         this.error = null
@@ -104,7 +100,7 @@ export class McpController {
                 this.listening = true
             } catch {
                 this.listening = false
-                this.error = `Could not listen on port ${MCP_PORT}. Close the app using it, then turn MCP off and on.`
+                this.error = `Another app uses port ${MCP_PORT}. Close it, then turn this off and on.`
             }
         } else {
             await this.server.stop()

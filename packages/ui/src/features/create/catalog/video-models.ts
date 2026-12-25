@@ -17,7 +17,7 @@ export const VIDEO_MODELS: readonly VideoModel[] = [
         name: 'Gemini Omni Flash 1.2',
         provider: 'google',
         kind: 'video',
-        bestFor: '1080p and 4K clips',
+        bestFor: '1080p and 4K video',
         releasedOn: '2026-11-05',
         aspectRatios: ['16:9', '9:16'],
         resolutions: ['720p', '1080p', '4K'],
@@ -283,7 +283,7 @@ export const VIDEO_MODELS: readonly VideoModel[] = [
         name: 'HappyWan',
         provider: 'alibaba',
         kind: 'video',
-        bestFor: 'Long clips with speech',
+        bestFor: 'Long videos with speech',
         releasedOn: '2026-12-08',
         aspectRatios: ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9'],
         resolutions: ['480p', '720p', '1080p'],
@@ -433,6 +433,19 @@ export const VIDEO_MODELS: readonly VideoModel[] = [
         assets: { lastFrame: false, referenceImages: 3, types: COMMON_IMAGE_TYPES },
         pricePerSecond: { '480p': 0.08, '720p': 0.14, '1080p': 0.25 },
         inputImagePrice: { free: 0, each: 0.01 },
+    },
+    // References only go in as links, which Umber has no place to make.
+    {
+        id: 'cinema-studio-4',
+        name: 'Cinema Studio 4.0',
+        provider: 'higgsfield',
+        kind: 'video',
+        releasedOn: '2026-08-12',
+        aspectRatios: ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9'],
+        resolutions: ['720p', '480p'],
+        durations: { kind: 'range', min: 4, max: 30, step: 1 },
+        assets: { firstFrame: false, lastFrame: false, referenceImages: 0, types: [] },
+        pricePerSecond: null,
     },
     // No frame slots at Meta or its resellers: a still goes in as a reference
     // that the prompt points at. References are free.

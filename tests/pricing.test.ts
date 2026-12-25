@@ -122,7 +122,7 @@ test.each(['gpt-image-2.5-flare', 'gpt-image-2.5-sunburst'])(
                 aspectRatio: '16:9',
                 tokens: { low: 371, medium: 865, high: 3336, xhigh: 5930, max: 13342 },
             },
-        ]
+        ] as const
         for (const { resolution, aspectRatio, tokens } of fixtures) {
             for (const [quality, count] of Object.entries(tokens)) {
                 expect(costOf(model, { resolution, aspectRatio, quality })).toBeCloseTo(
@@ -166,7 +166,7 @@ test.each(['gpt-image-2.6-flare', 'gpt-image-2.6-sunburst'])(
                 aspectRatio: '9:16',
                 tokens: { low: 1558, medium: 2855, high: 3336, xhigh: 5930, max: 13342 },
             },
-        ]
+        ] as const
         for (const { resolution, aspectRatio, tokens } of fixtures) {
             for (const [quality, count] of Object.entries(tokens)) {
                 expect(costOf(model, { resolution, aspectRatio, quality })).toBeCloseTo(

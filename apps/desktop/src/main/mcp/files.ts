@@ -55,7 +55,7 @@ export async function readImages(paths: readonly string[]): Promise<readonly Ref
 }
 
 const UNSAVED =
-    'Umber could not write this file. Ask the user to free up disk space and to save it from the Create page in Umber before quitting.'
+    'Umber could not write this file. Ask the user to free up disk space and to save it in Umber before quitting.'
 
 /** Where a result was wanted, and what it is for. */
 interface Destination {

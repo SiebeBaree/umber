@@ -3,7 +3,6 @@ import { StrictMode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 
 import type { UmberBridge } from '../../shared/bridge'
-import { describeRuntime } from './runtime'
 
 import './styles.css'
 
@@ -29,6 +28,8 @@ function toTransport(bridge: UmberBridge): HttpTransport {
 /** What the shell adds to the page: the folder, the sign-in and the question before quitting. */
 function toHost(bridge: UmberBridge): Host {
     return {
+        version: bridge.versions.app,
+        overlaidWindowControls: bridge.os === 'macos',
         library: bridge.library,
         signInToOpenRouter: async () => {
             const result = await bridge.signInToOpenRouter()
@@ -56,12 +57,9 @@ export function mount(container: HTMLElement): Root {
             <App
                 host={window.umber === undefined ? undefined : toHost(window.umber)}
                 mcp={window.umber?.mcp}
-                overlaidWindowControls={window.umber?.os === 'macos'}
-                runtime={describeRuntime(window.umber)}
                 transport={window.umber === undefined ? undefined : toTransport(window.umber)}
                 updates={window.umber?.updates}
                 vault={window.umber === undefined ? undefined : toKeyVault(window.umber)}
-                version={window.umber?.versions.app}
             />
         </StrictMode>,
     )

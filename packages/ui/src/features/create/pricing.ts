@@ -2,7 +2,7 @@ import { isImageModel, priceAt, type Model, type Price, type PriceContext } from
 import type { ModeSettings } from './settings/schema'
 
 /**
- * The estimate shown on the Generate button.
+ * The estimate on the button that sends.
  *
  * Deliberately a pure function of the current settings: every control that
  * changes cost (resolution, shape, quality, image count, clip length, whether
@@ -31,9 +31,9 @@ function unitPrice(model: Model, context: PriceContext): number | null {
     // A tiered model is priced off the chosen quality; `reconcileToModel`
     // guarantees the tier is one the model offers.
     if (model.quality !== undefined) {
-        const tier = context.quality as keyof typeof model.quality.pricePerImage
-
-        const rate = model.quality.pricePerImage[tier] ?? model.pricePerImage
+        const tiers: Readonly<Record<string, Price | null | undefined>> =
+            model.quality.pricePerImage
+        const rate = tiers[context.quality] ?? model.pricePerImage
 
         return rate === null ? null : priceAt(rate, context, cheapest)
     }
@@ -50,7 +50,7 @@ export function estimateCost(model: Model, settings: ModeSettings, references = 
     if (settings.aspectRatio === 'first-image') return null
     const context: PriceContext = {
         resolution: settings.resolution,
-        ratio: settings.aspectRatio as PriceContext['ratio'],
+        ratio: settings.aspectRatio,
         quality: settings.quality,
         references,
         ...(isImageModel(model) ? { outputs: settings.outputCount } : {}),

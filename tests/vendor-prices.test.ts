@@ -66,7 +66,7 @@ test('MiniMax H3 bills stills past the free allowance once per run', () => {
 })
 
 test('Seedance 2.0 Fast and Mini and 2.6 Flash match the totals BytePlus publishes for 5 seconds', () => {
-    const wide = { aspectRatio: '16:9' }
+    const wide = { aspectRatio: '16:9' } as const
 
     expect(costOf(video('seedance-2-0-fast'), { ...wide, resolution: '480p' })).toBeCloseTo(0.28, 2)
     expect(costOf(video('seedance-2-0-fast'), { ...wide, resolution: '720p' })).toBeCloseTo(0.6, 1)

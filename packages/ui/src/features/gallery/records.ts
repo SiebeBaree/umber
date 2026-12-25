@@ -6,8 +6,8 @@ export interface CreationRecord {
     readonly parentId?: string | undefined
     readonly rootId?: string | undefined
     readonly version?: number | undefined
-    /** Shared by the results of one comparison. */
-    readonly compareId?: string | undefined
+    /** Shared by everything one press of send made. Absent on rows from before runs were kept together. */
+    readonly runId?: string | undefined
     /** Estimate captured at generation time, in USD. Null means unknown. */
     readonly estimatedCost?: number | null | undefined
     /** What the provider said it charged for this file, in USD. Few of them say. */
@@ -37,7 +37,10 @@ export interface CreationRecord {
      * Umber was closed for.
      */
     readonly generationMs?: number | undefined
-    /** Epoch milliseconds; the gallery sorts newest first on this. */
+    /**
+     * When it was asked for, in epoch milliseconds. Older rows have when it was
+     * done. The gallery sorts newest first on this.
+     */
     readonly createdAt: number
     /** The file itself. Named for the store's image-only beginnings; video
      * rows keep their clip here too. */
@@ -49,33 +52,18 @@ export interface CreationRecord {
     readonly deletedAt?: number | undefined
 }
 
-/**
- * A creation as the screens show it: the record, with its file as an object URL
- * and the gaps of older rows filled in. Whoever made the URL also revokes it.
- */
-export interface Creation extends Omit<CreationRecord, 'image' | 'kind' | 'via'> {
+/** A creation as the screens show it: the record, with the gaps of older rows filled in. */
+export interface Creation extends CreationRecord {
     readonly kind: 'image' | 'video'
     readonly via: string
-    readonly url: string
-    /** The blob's own media type, so a download can be named correctly. */
-    readonly mediaType: string
 }
 
-/**
- * Mints an object URL over the file, which the caller owns from there, unless it
- * already holds one.
- */
-export function toCreation(
-    { image, kind = 'image', via, ...record }: CreationRecord,
-    url = URL.createObjectURL(image),
-): Creation {
+export function toCreation(record: CreationRecord): Creation {
     return {
         ...record,
-        kind,
+        kind: record.kind ?? 'image',
         // Before a model could have a second seller, its maker was the only one.
-        via: via ?? record.providerId,
-        url,
-        mediaType: image.type,
+        via: record.via ?? record.providerId,
     }
 }
 

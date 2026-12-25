@@ -152,7 +152,7 @@ export const IMAGE_MODELS: readonly ImageModel[] = [
         pricePerImage: 0.039,
     },
     gptImageFlareModel('2.6', 'Flare', '2026-11-04'),
-    { ...gptImageFlareModel('2.6', 'Sunburst', '2026-11-04'), bestFor: 'Text in images' },
+    { ...gptImageFlareModel('2.6', 'Sunburst', '2026-11-04'), bestFor: 'Text in pictures' },
     gptImageFlareModel('2.5', 'Flare', '2026-09-08'),
     gptImageFlareModel('2.5', 'Sunburst', '2026-09-08'),
     {
@@ -748,6 +748,32 @@ export const IMAGE_MODELS: readonly ImageModel[] = [
         maxOutputs: 4,
         references: NO_REFERENCES,
         pricePerImage: 0.045,
+    },
+    // Higgsfield publishes no prices, and takes references only as links.
+    {
+        id: 'soul-v2',
+        name: 'Soul V2',
+        provider: 'higgsfield',
+        kind: 'image',
+        releasedOn: '2026-02-19',
+        aspectRatios: ['1:1', '3:2', '2:3', '4:3', '3:4', '16:9', '9:16'],
+        resolutions: ['720p', '1080p'],
+        maxOutputs: 4,
+        references: NO_REFERENCES,
+        pricePerImage: null,
+    },
+    {
+        id: 'soul-cinema',
+        name: 'Soul Cinema',
+        provider: 'higgsfield',
+        kind: 'image',
+        // The day of its preview. Higgsfield names no day for the full release.
+        releasedOn: '2026-03-04',
+        aspectRatios: ['1:1', '3:2', '2:3', '4:3', '3:4', '16:9', '9:16'],
+        resolutions: ['720p', '1080p'],
+        maxOutputs: 4,
+        references: NO_REFERENCES,
+        pricePerImage: null,
     },
     // Umber takes no Meta key, so this runs through OpenRouter. One price at
     // every size, and Meta caps the output at 4.6 megapixels.

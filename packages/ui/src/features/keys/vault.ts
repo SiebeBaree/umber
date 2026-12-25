@@ -10,15 +10,12 @@
 
 export interface VaultConnection {
     readonly providerId: string
-    /** The last few characters of the key, for display as `···· 4f2a`. */
-    readonly keyTail: string
     /** ISO timestamp of when the key was saved. */
     readonly addedAt: string
 }
 
 interface VaultEntry {
     readonly providerId: string
-    readonly keyTail: string
     /** Field id → value, exactly as the provider's credential form declares. */
     readonly credentials: Readonly<Record<string, string>>
 }
@@ -33,7 +30,6 @@ export interface KeyVault {
 const LOCAL_KEY = 'umber.vault.v1'
 
 interface LocalRecord {
-    readonly keyTail: string
     readonly addedAt: string
     readonly credentials: Readonly<Record<string, string>>
 }
@@ -66,11 +62,7 @@ export const localVault: KeyVault = {
 
         return Promise.resolve(
             Object.entries(records)
-                .map(([providerId, record]) => ({
-                    providerId,
-                    keyTail: record.keyTail,
-                    addedAt: record.addedAt,
-                }))
+                .map(([providerId, { addedAt }]) => ({ providerId, addedAt }))
                 .toSorted((a, b) => a.addedAt.localeCompare(b.addedAt)),
         )
     },
@@ -79,12 +71,10 @@ export const localVault: KeyVault = {
         const records = readLocal()
         const connection: VaultConnection = {
             providerId: entry.providerId,
-            keyTail: entry.keyTail,
             addedAt: new Date().toISOString(),
         }
 
         records[entry.providerId] = {
-            keyTail: entry.keyTail,
             addedAt: connection.addedAt,
             credentials: entry.credentials,
         }

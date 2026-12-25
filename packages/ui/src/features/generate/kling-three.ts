@@ -1,4 +1,5 @@
 import { httpFetch } from '../../lib/http'
+import { encodeBase64 } from './base64'
 import { AccessError, GenerationError, nothingToFollowError, offlineError } from './errors'
 import {
     generateKlingLegacyImages,
@@ -8,7 +9,7 @@ import {
     unwrapKling,
 } from './kling'
 import type { EngineRequest } from './request'
-import { awaitJob, downloadAll, encodeBase64, fetchBinary, submitOrResume } from './shared'
+import { awaitJob, downloadAll, fetchBinary, submitOrResume } from './shared'
 
 /**
  * Kling 3.0, 4.0 and 4.5 Preview on the API 2.0 surface, split from the legacy module
@@ -44,21 +45,21 @@ async function klingThreeContents(request: EngineRequest): Promise<Record<string
 
     if (lastFrame !== undefined && firstFrame === undefined) {
         throw new GenerationError(
-            'Kling renders towards an end frame only from a start frame. Add one, or remove the end frame.',
+            'Kling takes a last frame only with a first frame. Add a first frame or remove the last one.',
         )
     }
 
     if (request.modelId === 'kling-3-0-turbo' && lastFrame !== undefined) {
-        throw new GenerationError('Kling 3.0 Turbo does not accept an end frame.')
+        throw new GenerationError('Kling 3.0 Turbo takes no last frame. Remove it and try again.')
     }
 
     if (request.modelId === 'kling-4-0-flash' && lastFrame !== undefined) {
-        throw new GenerationError('Kling 4.0 Flash does not accept an end frame.')
+        throw new GenerationError('Kling 4.0 Flash takes no last frame. Remove it and try again.')
     }
 
     if (request.modelId === 'kling-4-5-preview' && request.references.length > 0) {
         throw new GenerationError(
-            'Kling 4.5 Preview takes start and end frames, not reference images. Remove the references.',
+            'Kling 4.5 Preview takes frames, but no reference pictures. Remove those and try again.',
         )
     }
 
@@ -70,7 +71,7 @@ async function klingThreeContents(request: EngineRequest): Promise<Record<string
             Number(lastFrame !== undefined) >
         imageLimit
     ) {
-        throw new GenerationError(`Kling accepts up to ${imageLimit} images, including frames.`)
+        throw new GenerationError(`Kling takes up to ${imageLimit} pictures, frames included.`)
     }
 
     return [
@@ -163,7 +164,7 @@ async function awaitKlingThreeTask(request: EngineRequest, taskId: string): Prom
 function requireApiKey(request: EngineRequest): void {
     if ((request.credentials['apiKey'] ?? '') === '') {
         throw new AccessError(
-            'Kling 3.0 and newer need an API key, not the older key pair. Reconnect Kling in Settings with a key from the developer console.',
+            'Kling 3.0 and newer need an API key, not the older key pair. Paste one in Settings.',
         )
     }
 }
@@ -189,7 +190,7 @@ const KLING_IMAGE_4_REFERENCES = 10
 async function klingFourImageContents(request: EngineRequest): Promise<Record<string, unknown>[]> {
     if (request.references.length > KLING_IMAGE_4_REFERENCES) {
         throw new GenerationError(
-            `Kling Image 4.0 accepts up to ${KLING_IMAGE_4_REFERENCES} reference images.`,
+            `Kling Image 4.0 takes up to ${KLING_IMAGE_4_REFERENCES} pictures.`,
         )
     }
 
@@ -243,7 +244,7 @@ async function generateKlingFourImages(request: EngineRequest): Promise<Blob[]> 
         .filter((url): url is string => typeof url === 'string' && url !== '')
 
     if (urls.length === 0) {
-        throw new GenerationError('Kling finished the run but returned no images.')
+        throw new GenerationError('Kling finished the run but returned no pictures.')
     }
 
     return downloadAll(request, 'Kling', urls, 'image/png')

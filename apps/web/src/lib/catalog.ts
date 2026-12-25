@@ -19,6 +19,7 @@ export const LABS = {
     xai: 'xAI',
     minimax: 'MiniMax',
     imagineart: 'ImagineArt',
+    higgsfield: 'Higgsfield',
     meta: 'Meta',
     microsoft: 'Microsoft',
     pixverse: 'PixVerse',

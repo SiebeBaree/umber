@@ -1,5 +1,6 @@
 // @vitest-environment node
 import {
+    chmod,
     lstat,
     mkdir,
     mkdtemp,
@@ -15,7 +16,11 @@ import { delimiter, join } from 'node:path'
 
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-import { connectAgentApp, listAgentApps } from '../apps/desktop/src/main/mcp/agent-apps'
+import {
+    connectAgentApp,
+    disconnectAgentApp,
+    listAgentApps,
+} from '../apps/desktop/src/main/mcp/agent-apps'
 import { MCP_URL } from '../apps/desktop/src/shared/mcp'
 
 /** Connecting apps in a home folder of its own, with stand-ins for their commands. */
@@ -90,6 +95,22 @@ test('Cursor keeps everything else in its settings, with the old file as a backu
     expect(await connected()).toEqual(['cursor'])
 })
 
+test('disconnecting only takes Umber out', async () => {
+    await command('claude', `echo "$@" > "$HOME/claude"`)
+    await command('codex', `[ "$2" = remove ] && echo "$@" > "$HOME/codex"`)
+    await writeFile(cursor(), '{"theme":"dark","mcpServers":{"other":{"command":"x"}}}')
+    await connectAgentApp('cursor')
+    await disconnectAgentApp('cursor')
+    expect(JSON.parse(await readFile(cursor(), 'utf8'))).toEqual({
+        theme: 'dark',
+        mcpServers: { other: { command: 'x' } },
+    })
+    await disconnectAgentApp('claude-code')
+    expect(await readFile(join(home, 'claude'), 'utf8')).toBe('mcp remove --scope user umber\n')
+    await disconnectAgentApp('codex')
+    expect(await readFile(join(home, 'codex'), 'utf8')).toBe('mcp remove umber\n')
+})
+
 test('Cursor settings that are a link stay one', async () => {
     const real = join(home, 'dotfiles.json')
     await writeFile(real, '{}')
@@ -97,6 +118,29 @@ test('Cursor settings that are a link stay one', async () => {
     await connectAgentApp('cursor')
     expect((await lstat(cursor())).isSymbolicLink()).toBe(true)
     expect(await readFile(real, 'utf8')).toContain(MCP_URL)
+})
+
+test('a link to settings that are not there is left as it is', async () => {
+    await symlink(join(home, 'nowhere.json'), cursor())
+    await expect(connectAgentApp('cursor')).rejects.toThrow('ENOENT')
+    expect((await lstat(cursor())).isSymbolicLink()).toBe(true)
+    expect(await readdir(join(home, '.cursor'))).toEqual(['mcp.json'])
+})
+
+test('settings that are write protected are left as they are', async () => {
+    await writeFile(cursor(), '{}')
+    await chmod(cursor(), 0o444)
+    await expect(connectAgentApp('cursor')).rejects.toThrow('EACCES')
+    expect(await readFile(cursor(), 'utf8')).toBe('{}')
+    expect(await readdir(join(home, '.cursor'))).toEqual(['mcp.json'])
+})
+
+test('a server of their own with the same name is still in the backup after a disconnect', async () => {
+    const own = '{"mcpServers":{"umber":{"command":"my-own"}}}'
+    await writeFile(cursor(), own)
+    await connectAgentApp('cursor')
+    await disconnectAgentApp('cursor')
+    expect(await readFile(`${cursor()}.umber-backup`, 'utf8')).toBe(own)
 })
 
 test.each(['{ "mcpServers": { // mine\n } }', '[]', '{"mcpServers":[]}'])(

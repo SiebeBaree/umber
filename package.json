@@ -31,12 +31,16 @@
         "prepare": "lefthook install"
     },
     "devDependencies": {
+        "@babel/core": "catalog:",
         "@modelcontextprotocol/client": "2.6.0",
+        "@rolldown/plugin-babel": "catalog:",
         "@types/react": "catalog:",
         "@types/react-dom": "catalog:",
         "@umber/tsconfig": "workspace:*",
         "@umber/ui": "workspace:*",
         "@vitejs/plugin-react": "catalog:",
+        "babel-plugin-react-compiler": "catalog:",
+        "fake-indexeddb": "6.2.9",
         "jsdom": "30.1.3",
         "lefthook": "2.2.2",
         "oxfmt": "0.73.0",

@@ -41,12 +41,12 @@ function listed(names: readonly string[]): string {
         : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
 }
 
-/** "24 images, Nano Banana 3" */
+/** "24 pictures, Nano Banana 3" */
 function detailOf(asks: readonly Ask[]): string {
     const images = asks.reduce((total, ask) => total + ask.images, 0)
     const videos = asks.reduce((total, ask) => total + ask.videos, 0)
     const media = [
-        ...(images > 0 ? [counted(images, 'image')] : []),
+        ...(images > 0 ? [counted(images, 'picture')] : []),
         ...(videos > 0 ? [counted(videos, 'video')] : []),
     ]
     const models = [...new Set(asks.flatMap((ask) => ask.models))]

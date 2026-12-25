@@ -1,70 +1,90 @@
-import { useEffect } from 'react'
+import type { MouseEvent } from 'react'
 
-import { cn } from '../../lib/cn'
-import { MarqueeOverlay } from './marquee'
-import { Masonry } from './masonry-grid'
-import type { TileActions } from './tile-controls'
-import type { GalleryEntry } from './use-gallery-entries'
-import type { GallerySelection } from './use-gallery-selection'
+import { useSize, type Box, type Size } from '../../lib/use-size'
+import { useGeneration } from '../generate/generation-context'
+import { GalleryEmpty } from './gallery-empty'
+import { GalleryTile } from './gallery-tile'
+import { useGalleryView } from './gallery-view'
+import { justify, overlaps } from './justify'
+import { madeSlot, wallSlots, type Placed, type Slot } from './slots'
+import { useHands } from './use-hands'
+import { COVERED, useIsStill, useReturn, useReveal, useWallScroll } from './use-wall-scroll'
 
-/**
- * The pictures, in a masonry of the shapes they were made in. The extra padding
- * at the bottom keeps the last row clear of the selection dock, and the padding
- * at the top makes room for the search field.
- *
- * The root div is the marquee's surface: full-bleed and full-height, so a
- * sweep can start from any pixel of the page — the margins beside the wall
- * and the space below it included. The strip at the top annexes the header's
- * bottom padding for sweeps too: it lies over the empty band under the nav
- * pill (the header is `py-4` around an `h-11` row, so the band is the 1rem
- * above `main`), `fixed` so the scroll container cannot clip it, `no-drag`
- * so Electron yields it, and inside this div so its presses bubble into the
- * same handler. The header's controls end above it, and the rest of the
- * header stays the window's drag handle. `select-none` keeps a sweep from
- * painting text selections on the way through, and the heading is for screen
- * readers, which otherwise land on an unlabelled wall of images.
- */
-export function Wall({
-    actions,
-    entries,
-    marquee,
-    search,
-    selection,
-}: Pick<GallerySelection, 'marquee' | 'selection'> & {
-    readonly entries: readonly GalleryEntry[]
-    readonly search: string | null
-    readonly actions: TileActions
-}) {
-    const { containerRef } = marquee
-    const words = search?.trim() ?? ''
+/** Beside the pictures, on both sides together. */
+const MARGINS = 24
 
-    // What a search finds starts at the top, however far down the wall it began.
-    useEffect(() => {
-        containerRef.current?.scrollIntoView()
-    }, [containerRef, words])
+/** What is on the wall. All of it has what is being made right now as well. */
+function useSlots(): readonly Slot[] {
+    const { search, shown, tab } = useGalleryView()
+    const { jobs } = useGeneration()
+
+    return tab === 'all' && search.trim() === ''
+        ? wallSlots(jobs, shown)
+        : shown.map((creation) => madeSlot(creation))
+}
+
+/** Where all of it belongs, as soon as it is known how wide the wall is. */
+function usePlaces(size: Size | null) {
+    const slots = useSlots()
+    const ratios = size === null ? [] : slots.map(({ ratio }) => ratio)
+    const { boxes, height } = justify(ratios, (size?.width ?? 0) - MARGINS)
+    const places = slots.flatMap((slot, at): readonly Placed[] => {
+        const box = boxes[at]
+
+        return box === undefined ? [] : [{ box, slot }]
+    })
+
+    return { height, isEmpty: slots.length === 0, places }
+}
+
+function touching(places: readonly Placed[], area: Box): readonly Placed[] {
+    return places.filter(({ box }) => overlaps(box, area))
+}
+
+/** Every picture whole, in rows from side to side. `open` is the one that is open on top of it. */
+export function Wall({ open }: { readonly open: string | undefined }) {
+    const { selection } = useGalleryView()
+    const [area, size] = useSize<HTMLDivElement>()
+    const { height, isEmpty, places } = usePlaces(size)
+    const { inView, onScroll } = useWallScroll(area, size, places)
+    const { lasso, onPointerDown } = useHands((box) =>
+        touching(places, box).flatMap(({ slot }) => slot.creation?.id ?? []),
+    )
+    const isStill = useIsStill()
+
+    useReturn(area, open)
+    useReveal(area, size, open, places.find(({ slot }) => slot.creation?.id === open)?.box)
+
+    const onClick = ({ target }: MouseEvent) => {
+        if (target instanceof Element && target.closest('button') === null) {
+            selection.clear()
+        }
+    }
 
     return (
+        // Everything a click does here has a key as well: Escape clears the selection.
+        // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
         <div
-            className={cn(
-                'flex w-full flex-1 flex-col transition-[padding] duration-200 ease-out select-none',
-                search === null ? 'pt-2' : 'pt-15',
-                selection.active ? 'pb-28' : 'pb-16',
-            )}
-            onPointerDown={marquee.onPointerDown}
-            ref={containerRef}
+            className="absolute inset-x-0 top-12 bottom-0 overflow-y-auto rounded-b-sheet scrollbar-none"
+            data-away={open === undefined ? undefined : ''}
+            data-still={isStill || undefined}
+            inert={open !== undefined}
+            onClick={onClick}
+            onPointerDown={onPointerDown}
+            onScroll={({ currentTarget }) => onScroll(currentTarget)}
+            ref={area}
         >
-            <div aria-hidden className="no-drag fixed inset-x-0 top-[3.75rem] h-4" />
-            <h1 className="sr-only">Gallery</h1>
-            <div className="mx-auto w-full max-w-6xl px-6">
-                <Masonry
-                    actions={actions}
-                    entries={entries}
-                    selectedIds={selection.selectedIds}
-                    selectionActive={selection.active}
+            <div className="relative mx-3 mt-1.5" style={{ height: height + COVERED }}>
+                {touching(places, inView).map(({ box, slot }) => (
+                    <GalleryTile box={box} key={slot.key} slot={slot} />
+                ))}
+                <div
+                    className="pointer-events-none absolute top-0 left-0 z-20 rounded-tick bg-accent/12 inset-ring inset-ring-accent/60"
+                    hidden
+                    ref={lasso}
                 />
             </div>
-
-            <MarqueeOverlay rect={marquee.rect} />
+            {isEmpty ? <GalleryEmpty /> : null}
         </div>
     )
 }

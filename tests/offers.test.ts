@@ -61,7 +61,8 @@ function pricesOf(model: Model): readonly Price[] {
 
 test('every offer has its own price for every resolution it sells', () => {
     for (const { via, model } of MODELS.flatMap((candidate) => offersOf(candidate))) {
-        expect(pricesOf(model), model.name).not.toHaveLength(0)
+        // Higgsfield publishes none.
+        expect(pricesOf(model).length > 0, model.name).toBe(via !== 'higgsfield')
         for (const price of pricesOf(model)) {
             for (const resolution of model.resolutions) {
                 // Read directly, because the app falls back to the cheapest tier in silence.

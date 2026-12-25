@@ -1,93 +1,13 @@
 // @vitest-environment node
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { expect, test } from 'vitest'
 
-import { extensionOf, fileStem } from '../apps/desktop/src/main/library/file-name'
-import { Library } from '../apps/desktop/src/main/library/library'
+import { CREATED_AT, creation, open, pictures, PNG, root, visible } from './library-on-disk'
 
-const PNG = Buffer.from('\u0089PNG\r\n\u001A\n not a whole picture', 'latin1')
-const CREATED_AT = new Date(2026, 11, 22, 21, 40).getTime()
-
-let root = ''
-const trashed: string[] = []
-
-const pictures = () => join(root, 'Pictures', 'Umber')
-
-function open(moveToTrash = (path: string) => rm(path)) {
-    return Library.open({
-        indexPath: join(root, 'library.json'),
-        defaultFolder: pictures(),
-        moveToTrash: async (path) => {
-            await moveToTrash(path)
-            trashed.push(path)
-        },
-        hide: () => {},
-    })
-}
-
-function creation(prompt: string, bytes: Uint8Array = PNG) {
-    return {
-        id: crypto.randomUUID(),
-        bytes,
-        details: {
-            prompt,
-            modelId: 'nano-banana-3',
-            modelName: 'Nano Banana 3',
-            via: 'google',
-            ratio: '1:1',
-            cost: 0.04,
-            createdAt: CREATED_AT,
-        },
-    }
-}
-
-/** What someone sees in Finder. */
-async function visible(folder = pictures()) {
-    return (await readdir(folder)).filter((name) => !name.startsWith('.')).toSorted()
-}
-
-beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), 'umber-library-'))
-    trashed.length = 0
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
-})
-
-afterEach(async () => {
-    vi.restoreAllMocks()
-    await rm(root, { recursive: true })
-})
-
-test.each([
-    ['a white fox asleep in fresh snow', 'a white fox asleep in fresh snow'],
-    ['  two\nlines\tand   gaps  ', 'two lines and gaps'],
-    ['../../etc/passwd', '.. .. etc passwd'],
-    ['C:\\Windows? "yes" <no> | *', 'C Windows yes no'],
-    ['ends with dots... ', 'ends with dots'],
-    ['invoice\u202Egnp.exe', 'invoice gnp.exe'],
-    ['half a pair \uD83E', 'half a pair'],
-    [`${'word '.repeat(40)}`, 'word '.repeat(16).trim()],
-    ['雪'.repeat(60), '雪'.repeat(26)],
-])('%j becomes a name every system takes', (prompt, name) => {
-    expect(fileStem(prompt, CREATED_AT)).toBe(`2026-12-22 ${name}`)
-})
-
-test('a prompt without a usable character leaves the date', () => {
-    expect(fileStem('???', CREATED_AT)).toBe('2026-12-22')
-})
-
-// All of these are the same kind of box, and only the brand says what is in it.
-test.each([
-    ['isom', 'mp4'],
-    ['qt  ', 'mov'],
-    ['avif', 'avif'],
-    ['heic', 'heic'],
-])('a file of brand %j is saved as .%s', (brand, extension) => {
-    expect(extensionOf(Buffer.from(`\0\0\0\u0018ftyp${brand}`))).toBe(extension)
-})
+/** What is saved lands in the folder, where people can do with it what they like. */
 
 test('a creation lands as a readable file with its details in the hidden folder', async () => {
     const library = await open()
@@ -133,30 +53,13 @@ test('saving again does nothing until the file is gone', async () => {
     expect(await visible()).toHaveLength(1)
 
     await rename(join(pictures(), '2026-12-22 a white fox.png'), join(root, 'moved.png'))
-    expect(await library.pathOf(fox.id)).toBeUndefined()
     await library.save(fox)
-    expect(await library.pathOf(fox.id)).toBe(join(pictures(), '2026-12-22 a white fox.png'))
+    expect(await visible()).toEqual(['2026-12-22 a white fox.png'])
 })
-
-// macOS and Windows see one name in the second pair, however it is written.
-test.each(['a white fox', 'A white fox'])(
-    'trashing a creation whose file is gone never takes the newer %j',
-    async (prompt) => {
-        const library = await open()
-        const [older, newer] = [creation('a white fox'), creation(prompt)]
-        await library.save(older)
-        await rm(join(pictures(), '2026-12-22 a white fox.png'))
-        await library.save(newer)
-        await library.trash([older.id])
-
-        expect(await library.pathOf(newer.id)).toBeDefined()
-        expect(await visible()).toEqual([`2026-12-22 ${prompt} 2.png`])
-    },
-)
 
 test('anything but a picture or a clip is refused and leaves nothing behind', async () => {
     const library = await open()
-    await expect(library.save(creation('a script', Buffer.from('#!/bin/sh\n')))).rejects.toThrow()
+    expect(await library.save(creation('a script', Buffer.from('#!/bin/sh\n')))).toBe(false)
     expect(await visible()).toEqual([])
 })
 
@@ -183,79 +86,46 @@ test('the folder and the files are remembered, and older files stay where they w
 
     const reopened = await open()
     expect(reopened.folder).toBe(join(root, 'Elsewhere'))
-    expect(await reopened.pathOf(fox.id)).toBe(join(pictures(), '2026-12-22 a fox.png'))
-    expect(await reopened.pathOf(owl.id)).toBe(join(root, 'Elsewhere', '2026-12-22 an owl.png'))
+    expect([await visible(), await visible(reopened.folder)]).toEqual([
+        ['2026-12-22 a fox.png'],
+        ['2026-12-22 an owl.png'],
+    ])
+    await reopened.trash([fox.id, owl.id])
+    expect([await visible(), await visible(reopened.folder)]).toEqual([[], []])
+})
+
+test('saving after a change of folder adds one file there, and deleting takes both', async () => {
+    const library = await open()
+    const elsewhere = join(root, 'Elsewhere')
+    const fox = creation('a fox')
+    // Twice around, so a second file in either folder would show.
+    for (const folder of [pictures(), elsewhere, pictures(), elsewhere]) {
+        // oxlint-disable-next-line no-await-in-loop
+        await library.useFolder(folder)
+        // oxlint-disable-next-line no-await-in-loop
+        expect(await library.save(fox)).toBe(true)
+    }
+    expect([await visible(), await visible(elsewhere)]).toEqual([
+        ['2026-12-22 a fox.png'],
+        ['2026-12-22 a fox.png'],
+    ])
+
+    await library.trash([fox.id])
+    expect([await visible(), await visible(elsewhere)]).toEqual([[], []])
+})
+
+test('only what never got a file is missing, also after a restart', async () => {
+    const [moved, older] = [creation('a fox'), creation('an owl')]
+    await (await open()).save(moved)
+    await rename(join(pictures(), '2026-12-22 a fox.png'), join(root, 'moved.png'))
+
+    expect((await open()).missing([moved.id, older.id])).toEqual([older.id])
 })
 
 test('a choice that cannot be written down is not made', async () => {
     const library = await open()
     await mkdir(join(root, 'library.json'))
     await expect(library.useFolder(join(root, 'Elsewhere'))).rejects.toThrow()
-    expect(library.folder).toBe(pictures())
-})
-
-test('trash takes the file and its details, and skips what is not there', async () => {
-    const library = await open()
-    const [fox, owl] = [creation('a fox'), creation('an owl')]
-    await library.save(fox)
-    await library.save(owl)
-    await rm(join(pictures(), '2026-12-22 an owl.png'))
-    await library.trash([fox.id, owl.id, crypto.randomUUID()])
-
-    expect(trashed).toEqual([
-        join(pictures(), '2026-12-22 a fox.png'),
-        join(pictures(), '.umber', '2026-12-22 a fox.png.json'),
-        join(pictures(), '.umber', '2026-12-22 an owl.png.json'),
-    ])
-    expect(await library.pathOf(fox.id)).toBeUndefined()
-    // Undo writes it back under the name it had.
-    await library.save(fox)
-    expect(await visible()).toEqual(['2026-12-22 a fox.png'])
-})
-
-test('a file that will not go is kept, does not stop the others and goes with the next try', async () => {
-    const library = await open((path) =>
-        path.includes('stubborn') ? Promise.reject(new Error('in use')) : rm(path),
-    )
-    const [stubborn, owl] = [creation('a stubborn fox'), creation('an owl')]
-    await library.save(stubborn)
-    await library.save(owl)
-    await expect(library.trash([stubborn.id, owl.id])).rejects.toThrow('1 files')
-    expect(await visible()).toEqual(['2026-12-22 a stubborn fox.png'])
-    await expect(library.trashAll()).rejects.toThrow('1 files')
-
-    // Also after a restart, and without anyone naming it.
-    const reopened = await open()
-    await reopened.trashAll()
-    expect(await visible()).toEqual([])
-})
-
-test('erasing goes back to the usual folder, but not before the last file has gone', async () => {
-    let stuck = true
-    const library = await open((path) => (stuck ? Promise.reject(new Error('in use')) : rm(path)))
-    const chosen = join(root, 'Elsewhere')
-    await library.useFolder(chosen)
-    await library.save(creation('a fox'))
-    await expect(library.trashAll()).rejects.toThrow('1 files')
-    expect(library.folder).toBe(chosen)
-
-    stuck = false
-    await library.trashAll()
-    expect(await visible(chosen)).toEqual([])
-    expect(library.folder).toBe(pictures())
-    expect((await open()).folder).toBe(pictures())
-})
-
-test('erasing on a drive without a trash is done once the pictures were deleted by hand', async () => {
-    const library = await open(() => Promise.reject(new Error('no trash here')))
-    await library.useFolder(join(root, 'Drive'))
-    await library.save(creation('a fox'))
-    await expect(library.trashAll()).rejects.toThrow('1 files')
-
-    // The details are in a hidden folder, so nobody can be asked to delete those.
-    await rm(join(root, 'Drive', '2026-12-22 a fox.png'))
-    await library.trashAll()
-    expect(await readdir(join(root, 'Drive', '.umber'))).toEqual([])
     expect(library.folder).toBe(pictures())
 })
 

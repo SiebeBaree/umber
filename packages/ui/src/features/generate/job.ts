@@ -1,6 +1,6 @@
 import { isImageModel, type AspectRatio, type Offer } from '../create/catalog'
 import { estimateEach } from '../create/pricing'
-import type { ModeSettings } from '../create/settings/schema'
+import type { RunSettings } from '../create/settings/schema'
 import type { Creation } from '../gallery/records'
 
 /**
@@ -9,19 +9,12 @@ import type { Creation } from '../gallery/records'
  * is captured here at the moment it starts.
  */
 
-/**
- * Which page started a run and shows its results. Create's stage shows its own
- * runs; Templates shows its photos itself, so its runs never reach the stage.
- */
-type JobOrigin = 'create' | 'templates'
-
 interface JobBase {
-    readonly origin: JobOrigin
+    /** Shared by everything one press of send started: several models each get a job of their own. */
+    readonly runId: string
     readonly parentId?: string | undefined
     readonly rootId?: string | undefined
     readonly version?: number | undefined
-    /** Shared by the runs of one comparison: one prompt sent to several models. */
-    readonly compareId?: string | undefined
     /** Estimate per output, captured at generation time, in USD. Null means unknown. */
     readonly estimatedCost?: number | null | undefined
 
@@ -44,29 +37,28 @@ interface JobBase {
     readonly count: number
     /** Clip length in seconds; zero for images or a model-selected duration. */
     readonly durationSeconds: number
+    /** When it was asked for, which is its place in the gallery from the start. */
+    readonly askedAt: number
     /** Unset on a clip picked up after a restart: nobody knows how long it was really worked on. */
     readonly startedAt?: number | undefined
+    /** The provider has the job and its ticket is written down, so quitting loses nothing. */
+    readonly resumable?: boolean | undefined
 }
 
 /**
- * A run is either working or finished. There is no failed state: a run that
- * made nothing leaves the stage and says why in a notification instead, since
- * a card of apology sitting where the pictures should be is the one thing the
- * stage cannot spend its space on.
+ * A job is either working or finished. There is no failed state: one that made
+ * nothing leaves the list and says why in a notice instead.
  */
 export type GenerationJob =
     | (JobBase & {
           readonly status: 'running'
-          /** The provider has the job and its ticket is written down, so quitting loses nothing. */
-          readonly resumable?: boolean
       })
     | (JobBase & {
           readonly status: 'done'
-          /**
-           * What actually landed, which may be fewer than `count` asked for.
-           * The store owns their object URLs and revokes them.
-           */
+          /** What actually landed, which may be fewer than `count` asked for. */
           readonly outputs: readonly Creation[]
+          /** False when it could not be written to the gallery, so this job has the only copy. */
+          readonly isStored: boolean
           /** How long the run took, in milliseconds. Unknown where `startedAt` is. */
           readonly generationMs?: number | undefined
       })
@@ -85,33 +77,43 @@ export interface RunFiles {
     readonly lastFrame?: File | undefined
 }
 
+/** How many pictures that is, whatever each of them is for. */
+export function fileCount({ firstFrame, lastFrame, references }: RunFiles): number {
+    return [...references, firstFrame, lastFrame].filter((file) => file !== undefined).length
+}
+
 /** An offer plus what to make with it. Spread the offer in: `start({ ...offer, prompt })`. */
 export interface StartInput extends Offer, RunFiles {
-    /** Defaults to Create, which is where every run came from before Templates. */
-    readonly origin?: JobOrigin
-    readonly parentId?: string
-    readonly rootId?: string
-    readonly version?: number
-    readonly compareId?: string
+    /** Left out by whoever starts just one job, which is then a run of its own. */
+    readonly runId?: string | undefined
+    readonly parentId?: string | undefined
+    readonly rootId?: string | undefined
+    readonly version?: number | undefined
+    /** Left out by whoever asks for it right now. */
+    readonly askedAt?: number | undefined
     readonly prompt: string
-    readonly settings: ModeSettings
+    readonly settings: RunSettings
+}
+
+/**
+ * When each of several things that were asked for at once counts as asked for. The
+ * gallery has the newest first, so the next one is a bit older than the one before it.
+ */
+export function inTurn(askedAt: number, at: number): number {
+    return askedAt - at
 }
 
 export function newJob(input: StartInput): RunningJob {
+    const now = Date.now()
     const image = isImageModel(input.model)
 
     return {
         id: crypto.randomUUID(),
-        origin: input.origin ?? 'create',
+        runId: input.runId ?? crypto.randomUUID(),
         parentId: input.parentId,
         rootId: input.rootId,
         version: input.version,
-        compareId: input.compareId,
-        estimatedCost: estimateEach(
-            input.model,
-            input.settings,
-            input.references.length + (input.firstFrame === undefined ? 0 : 1),
-        ),
+        estimatedCost: estimateEach(input.model, input.settings, fileCount(input)),
         kind: input.model.kind,
         prompt: input.prompt,
         providerId: input.model.provider,
@@ -119,23 +121,24 @@ export function newJob(input: StartInput): RunningJob {
         listingId: input.listingId,
         modelId: input.model.id,
         modelName: input.model.name,
-        ratio: input.settings.aspectRatio as AspectRatio,
+        ratio: input.settings.aspectRatio,
         resolution: input.settings.resolution,
         // Only models with tiers price by quality; for the rest the remembered
         // tier is dormant and saying so would be inventing a setting.
         quality: image && input.model.quality !== undefined ? input.settings.quality : '',
-        // Video runs render one clip; the count stepper is an image control.
+        // A video run renders one clip. How many is something only images ask for.
         count: image ? input.settings.outputCount : 1,
         durationSeconds: image ? 0 : input.settings.durationSeconds,
-        startedAt: Date.now(),
+        askedAt: input.askedAt ?? now,
+        startedAt: now,
         status: 'running',
     }
 }
 
 /**
- * How many runs the stage keeps. Older finished ones are dropped as new ones
- * arrive — every output is already in the gallery, so nothing is lost, and the
- * files behind the dropped tiles stop costing memory.
+ * How many jobs are kept. Older finished ones are dropped as new ones arrive.
+ * What they made is in the gallery, so nothing is lost, and their files stop
+ * costing memory.
  *
  * Comfortably above the number that may run at once, so a batch fired off
  * together is never half-eaten the moment it lands.
@@ -143,9 +146,8 @@ export function newJob(input: StartInput): RunningJob {
 const MAX_JOBS_KEPT = 12
 
 /**
- * Trims the stage back to its limit, oldest first. A run still working is
- * never dropped: it has results coming, and its skeletons are the only sign
- * that anything is happening.
+ * Trims the list back to its limit, oldest first. A job is never dropped while it
+ * works, or when the gallery does not have what it made.
  */
 export function pruned(jobs: readonly GenerationJob[]): readonly GenerationJob[] {
     if (jobs.length <= MAX_JOBS_KEPT) {
@@ -155,7 +157,7 @@ export function pruned(jobs: readonly GenerationJob[]): readonly GenerationJob[]
     let toDrop = jobs.length - MAX_JOBS_KEPT
 
     return jobs.filter((job) => {
-        if (toDrop === 0 || job.status === 'running') {
+        if (toDrop === 0 || job.status === 'running' || !job.isStored) {
             return true
         }
 

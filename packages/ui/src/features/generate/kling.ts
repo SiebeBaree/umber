@@ -1,14 +1,8 @@
 import { httpFetch } from '../../lib/http'
+import { encodeBase64 } from './base64'
 import { AccessError, GenerationError, nothingToFollowError, offlineError } from './errors'
 import type { EngineRequest } from './request'
-import {
-    awaitJob,
-    downloadAll,
-    encodeBase64,
-    fetchBinary,
-    readJson,
-    submitOrResume,
-} from './shared'
+import { awaitJob, downloadAll, fetchBinary, readJson, submitOrResume } from './shared'
 
 /**
  * The Kling open platform (international endpoint), spanning two API
@@ -97,7 +91,7 @@ interface KlingTask {
 
 async function unwrap<T>(response: Response, providerAction: string): Promise<T> {
     if (response.status === 401) {
-        throw new AccessError('Kling rejected the key pair. Check both keys in Settings.')
+        throw new AccessError('Kling rejected the key. Paste a new one in Settings.')
     }
 
     const body = (await readJson(response)) as KlingEnvelope<T> | null
@@ -236,7 +230,7 @@ export async function generateKlingLegacyImages(request: EngineRequest): Promise
         .filter((url): url is string => typeof url === 'string' && url !== '')
 
     if (urls.length === 0) {
-        throw new GenerationError('Kling finished the run but returned no images.')
+        throw new GenerationError('Kling finished the run but returned no pictures.')
     }
 
     return downloadAll(request, 'Kling', urls, 'image/png')

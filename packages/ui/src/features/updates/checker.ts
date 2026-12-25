@@ -13,6 +13,8 @@ export type UpdateStatus =
           readonly message: string
       }
 
+export const NOTHING_NEW: UpdateStatus = { state: 'idle', latestVersion: null }
+
 export interface UpdateChecker {
     status(): Promise<UpdateStatus>
     check(): Promise<void>
@@ -22,7 +24,7 @@ export interface UpdateChecker {
 
 /** Browser previews have no installed app to update. */
 export const NO_UPDATES: UpdateChecker = {
-    status: () => Promise.resolve({ state: 'idle', latestVersion: null }),
+    status: () => Promise.resolve(NOTHING_NEW),
     check: () => Promise.resolve(),
     install: () => Promise.resolve(),
     onStatus: () => () => {},

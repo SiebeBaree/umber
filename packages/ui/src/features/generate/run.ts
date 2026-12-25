@@ -2,22 +2,19 @@ import { saveCreations, saveFailure } from '../gallery/creations-db'
 import { toCreation, type CreationRecord } from '../gallery/records'
 import { runGeneration, type EngineRequest } from './engine'
 import { AccessError, GenerationError, LostTouchError, messageOf } from './errors'
-import type { FinishedJob, RunFiles, RunningJob } from './job'
+import { inTurn, type FinishedJob, type RunFiles, type RunningJob } from './job'
 import { removePendingRun, savePendingRun } from './pending-runs'
 
 /**
- * One run from end to end: credentials, the provider call, the gallery write,
- * and the object URLs the results are shown through. No component state and no
- * shared state, so any number of these can be in flight together.
+ * One run from end to end: credentials, the provider call and the gallery write.
+ * No component state and no shared state, so any number of these can be in flight
+ * together.
  */
 
 type CredentialsOf = (providerId: string) => Promise<Readonly<Record<string, string>> | null>
 
 interface RunResult {
-    readonly records: readonly CreationRecord[]
     readonly outcome: FinishedJob
-    /** False when the render finished but could not be written to the gallery. */
-    readonly persisted: boolean
     /**
      * One sentence per output that was asked for and did not arrive, where at
      * least one did. Empty for a run that delivered everything.
@@ -43,14 +40,14 @@ export interface RunInput {
 function toRecord(
     job: RunningJob,
     media: Blob,
-    { cost, generationMs }: Pick<CreationRecord, 'cost' | 'generationMs'>,
+    { cost, createdAt, generationMs }: Pick<CreationRecord, 'cost' | 'createdAt' | 'generationMs'>,
 ): CreationRecord {
     return {
         id: crypto.randomUUID(),
         parentId: job.parentId,
         rootId: job.rootId,
         version: job.version,
-        compareId: job.compareId,
+        runId: job.runId,
         estimatedCost: job.estimatedCost,
         cost,
         kind: job.kind,
@@ -66,56 +63,50 @@ function toRecord(
             ? { durationSeconds: job.durationSeconds }
             : {}),
         generationMs,
-        createdAt: Date.now(),
+        createdAt,
         image: media,
     }
 }
 
 /**
- * Writes the finished files to the gallery and mints the object URLs the tiles
- * are shown through.
+ * Writes the finished files to the gallery.
  *
  * The clock is read once, the moment the files are in hand, so every output of
  * a run reports the same figure — which is the truth: they rendered together.
  * A failed write must not eat a finished render, so it is reported rather than
  * thrown: the pictures still show, they just won't survive a restart. A run
- * nobody wants any more (Erase all data ran while it rendered) is not written
- * at all, so it can't put part of the gallery back.
+ * nobody wants any more (someone erased everything while it rendered) is not
+ * written at all, so it can't put part of the gallery back.
  */
 async function land(
     job: RunningJob,
     blobs: readonly Blob[],
     charged: number | null,
     wanted: RunEffects['wanted'],
-): Promise<Pick<RunResult, 'outcome' | 'persisted' | 'records'>> {
+): Promise<FinishedJob> {
     const generationMs = job.startedAt === undefined ? undefined : Date.now() - job.startedAt
     // The provider's charge is for the run. Its files share it evenly.
     const cost = charged === null ? undefined : charged / blobs.length
-    let records: readonly CreationRecord[] = blobs.map((blob) =>
-        toRecord(job, blob, { cost, generationMs }),
+    let records: readonly CreationRecord[] = blobs.map((blob, at) =>
+        toRecord(job, blob, { cost, createdAt: inTurn(job.askedAt, at), generationMs }),
     )
 
-    let persisted = wanted()
-    if (persisted) {
+    let isStored = wanted()
+    if (isStored) {
         try {
             records = await saveCreations(records)
         } catch {
-            persisted = false
+            isStored = false
         }
     }
 
-    const { resumable: _resumable, ...made } = job
-
     return {
-        outcome: {
-            ...made,
-            status: 'done',
-            version: records[0]?.version ?? job.version,
-            generationMs,
-            outputs: records.map((record) => toCreation(record)),
-        },
-        persisted,
-        records,
+        ...job,
+        status: 'done',
+        version: records[0]?.version ?? job.version,
+        generationMs,
+        outputs: records.map((record) => toCreation(record)),
+        isStored,
     }
 }
 
@@ -155,7 +146,7 @@ async function performRun(
     const credentials = await credentialsOf(job.via)
 
     if (credentials === null) {
-        throw new AccessError('No key is connected for this provider. Add one in Settings.')
+        throw new AccessError('No key is connected for this model. Add one in Settings.')
     }
 
     // One image of several failing is not the run failing. The ones that landed
@@ -185,21 +176,21 @@ async function performRun(
     // fewer than were asked for, and say nothing about it. The gap is the only
     // evidence, so it is what gets reported.
     if (blobs.length < job.count && failures.length === 0) {
-        failures.push(`${job.modelName} sent back fewer images than you asked for.`)
+        failures.push(`${job.modelName} sent back fewer pictures than you asked for.`)
     }
 
-    return { ...(await land(job, blobs, charged, wanted)), failures, maybeCharged }
+    return { outcome: await land(job, blobs, charged, wanted), failures, maybeCharged }
 }
 
 interface RunEffects {
     /** The provider took the job and its ticket is stored, so a restart can pick it up. */
-    readonly accepted: (ticket: string) => void
-    /** The run landed. Its object URLs belong to the store from here. */
+    readonly accepted: () => void
+    /** The run landed. */
     readonly settle: (result: RunResult) => void
-    /** The run made nothing at all, for this reason. */
+    /** The run made nothing at all, for this reason. Nobody hears it of one that has nowhere to land. */
     readonly fail: (reason: string) => void
     /** The results are in the gallery, exactly as given here. */
-    readonly onPersisted: (records: readonly CreationRecord[]) => void
+    readonly onStored: (outputs: FinishedJob['outputs']) => void
     /** Whether the run still has somewhere to land. Checked right before anything about it is stored. */
     readonly wanted: () => boolean
 }
@@ -217,7 +208,7 @@ async function keepTicket(
 ): Promise<void> {
     if (wanted()) {
         await savePendingRun({ id: job.id, job, ticket })
-        accepted(ticket)
+        accepted()
     }
 }
 
@@ -240,13 +231,13 @@ function recordFailure(
 
     // Asked for again when its key comes back or the next time Umber starts.
     if (kept) {
-        return `${reason} Umber looks for the clip again when you reopen it.`
+        return `${reason} Umber looks for the video again when you reopen it.`
     }
 
-    const { id, modelId, modelName, via } = job
+    const { askedAt: createdAt, id, modelId, modelName, via } = job
     const failure = { reason, charged }
     quietly(removePendingRun(id))
-    quietly(saveFailure({ id, modelId, modelName, via, createdAt: Date.now(), failure }))
+    quietly(saveFailure({ id, modelId, modelName, via, createdAt, failure }))
 
     return reason
 }
@@ -272,15 +263,15 @@ export async function launchRun(
                 }
             },
         })
-        const { persisted, records } = result
+        const { isStored, outputs } = result.outcome
 
-        if (persisted) {
-            effects.onPersisted(records)
+        if (isStored) {
+            effects.onStored(outputs)
         }
 
         // Last, so a crash in between finds the clip again rather than losing it. One
         // the gallery could not take keeps its ticket, to be asked for at the next start.
-        if (persisted || !effects.wanted()) {
+        if (isStored || !effects.wanted()) {
             quietly(removePendingRun(job.id))
         }
 
@@ -291,9 +282,10 @@ export async function launchRun(
         const kept = ticket !== undefined && !lastTry && (lost || error instanceof AccessError)
         // Nobody can tell when the connection drops halfway.
         const charged = taken || lost ? 'maybe' : 'no'
-        const reason = effects.wanted()
-            ? recordFailure(job, error, { charged, kept })
-            : messageOf(error)
+        if (!effects.wanted()) {
+            return { error: messageOf(error), charged }
+        }
+        const reason = recordFailure(job, error, { charged, kept })
         effects.fail(reason)
         return { error: reason, charged }
     }

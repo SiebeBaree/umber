@@ -1,10 +1,10 @@
-import { useCallback, useMemo, useState } from 'react'
-
 import { useKeys } from '../keys/keys-context'
-import { findModel, type GenerationMode, type Model } from './catalog'
+import { findModel, type Model } from './catalog'
 import { modelFor } from './settings/reconcile'
+import type { ComposerSettingsApi } from './settings/use-composer-settings'
+import type { Draft } from './use-drafts'
 
-/** One row on the stage holds four pictures. */
+/** As many as fit next to each other and still are worth looking at. */
 export const MOST_COMPARED = 4
 
 /** Adds a model to the ones a prompt goes to, or takes it out. The last one always stays. */
@@ -22,59 +22,51 @@ export interface Comparison {
     /** Added too, but they cannot take all the pictures. They are back once they can. */
     readonly leftOut: readonly Model[]
     /** Whether a model can take part with the pictures that go along now. */
-    readonly fits: (model: Model) => boolean
+    readonly canJoin: (model: Model) => boolean
     readonly toggle: (modelId: string) => void
     readonly clear: () => void
 }
 
 /**
  * The models a prompt goes to together with the selected one. Images only: a
- * clip costs too much to order four of. `selected` stays the model the settings
- * belong to, so taking that one out hands its place to the next one the keys
- * run. While there is none it stays, because the settings would go to a model
- * nobody chose.
+ * clip costs too much to order four of. The selected one stays the model the
+ * settings belong to, so taking that one out hands its place to the next one the
+ * keys run. While there is none it stays, because the settings would go to a
+ * model nobody chose.
  */
 export function useComparison(
-    mode: GenerationMode,
-    selected: string,
-    select: (modelId: string) => void,
-    fits: (model: Model) => boolean,
+    { change, compared, mode }: Draft,
+    { model: { id: selected }, update }: ComposerSettingsApi,
+    canJoin: (model: Model) => boolean,
 ): Comparison {
     const { connectedProviders } = useKeys()
-    const [ids, setIds] = useState<readonly string[]>([])
+    const added =
+        mode === 'video'
+            ? []
+            : compared.flatMap((id) => (id === selected ? [] : (findModel('image', id) ?? [])))
+    const others = added.filter((model) => canJoin(model))
+    const leftOut = added.filter((model) => !canJoin(model))
 
-    const { leftOut, others } = useMemo(() => {
-        const added =
-            mode === 'video'
-                ? []
-                : ids.flatMap((id) => (id === selected ? [] : (findModel('image', id) ?? [])))
+    const toggle = (modelId: string) => {
+        const next = toggled([selected, ...others.map(({ id }) => id)], modelId)
+        const runs = (id: string) => modelFor(mode, id, connectedProviders, canJoin).id === id
+        const first = next.includes(selected) ? selected : (next.find((id) => runs(id)) ?? selected)
 
-        return {
-            others: added.filter((model) => fits(model)),
-            leftOut: added.filter((model) => !fits(model)),
+        // Whoever sits this one out keeps its place, unless someone gave it away.
+        const beside = [...next.filter((id) => id !== first), ...leftOut.map(({ id }) => id)]
+
+        change({ compared: beside.slice(0, MOST_COMPARED - 1) })
+
+        if (first !== selected) {
+            update({ modelId: first })
         }
-    }, [fits, ids, mode, selected])
+    }
 
-    const toggle = useCallback(
-        (modelId: string) => {
-            const next = toggled([selected, ...others.map(({ id }) => id)], modelId)
-            const first = next.includes(selected)
-                ? selected
-                : (next.find((id) => modelFor(mode, id, connectedProviders, fits).id === id) ??
-                  selected)
-
-            setIds(next.filter((id) => id !== first))
-
-            if (first !== selected) {
-                select(first)
-            }
-        },
-        [connectedProviders, fits, mode, others, select, selected],
-    )
-
-    const clear = useCallback(() => {
-        setIds([])
-    }, [])
-
-    return { others, leftOut, fits, toggle, clear }
+    return {
+        others,
+        leftOut,
+        canJoin,
+        toggle,
+        clear: () => change({ compared: [] }),
+    }
 }

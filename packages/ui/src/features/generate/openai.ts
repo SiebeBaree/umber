@@ -1,8 +1,9 @@
 import { httpFetch } from '../../lib/http'
 import { GPT_IMAGE_2_SIZE, pixelSize } from '../create/catalog'
+import { decodeBase64Blob } from './base64'
 import { GenerationError, offlineError, unexpectedError } from './errors'
 import type { EngineRequest } from './request'
-import { decodeBase64Blob, readJson } from './shared'
+import { readJson } from './shared'
 
 /**
  * The OpenAI Images API, spoken with the user's own key. Plain
@@ -45,7 +46,7 @@ async function toGenerationError(response: Response): Promise<GenerationError> {
 
     if (response.status === 429) {
         return new GenerationError(
-            'OpenAI is rate limiting this key. Give it a moment and try again.',
+            'OpenAI is getting too many requests from this key. Wait a minute and try again.',
         )
     }
 
@@ -63,7 +64,7 @@ function decodeResponse(body: ImagesResponse): Blob[] {
         .map((b64) => decodeBase64Blob(b64, 'image/png'))
 
     if (images.length === 0) {
-        throw new GenerationError('OpenAI returned no images for this prompt.')
+        throw new GenerationError('OpenAI returned no picture for this prompt.')
     }
 
     return images
@@ -170,7 +171,7 @@ export async function verifyOpenAiKey(apiKey: string): Promise<KeyVerification> 
             return {
                 ok: true,
                 warning:
-                    'The key works, but no image models are available to it yet. Verify your organisation in the OpenAI console to unlock them.',
+                    'The key works, but it cannot make pictures yet. Verify your organisation in the OpenAI console.',
             }
         }
     } catch {

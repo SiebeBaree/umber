@@ -3,7 +3,7 @@
     "display": "Umber Node",
     "extends": "./base.json",
     "compilerOptions": {
-        "lib": ["ES2023"],
+        "lib": ["ES2025"],
         "types": ["node"]
     }
 }

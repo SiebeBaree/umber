@@ -23,16 +23,22 @@ const OPENROUTER_FEE = 1.055
 
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
 
-/** A price, or nothing where a key has no such model. */
-const priceOrNone = (price: number | null) => (price === null ? null : formatPrice(price))
+/** The lowest price, or nothing where a key has no such model. */
+function lowest(models: number, price: number | null): string | null {
+    if (models === 0) {
+        return null
+    }
 
-const KEY_ROWS = KEYS.map(({ id, imageFrom, name, secondFrom }) => {
+    return price === null ? 'Not published' : formatPrice(price)
+}
+
+const KEY_ROWS = KEYS.map(({ id, imageFrom, images, name, secondFrom, videos }) => {
     const provider = KEY_PROVIDERS.find((entry) => entry.id === id)
 
     return {
         id,
-        name: provider ? <TextLink href={provider.console.url}>{name}</TextLink> : name,
-        facts: [provider?.unlocks ?? null, priceOrNone(imageFrom), priceOrNone(secondFrom)],
+        name: provider ? <TextLink href={provider.consoleUrl}>{name}</TextLink> : name,
+        facts: [provider?.unlocks ?? null, lowest(images, imageFrom), lowest(videos, secondFrom)],
     }
 })
 

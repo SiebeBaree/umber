@@ -1,3 +1,4 @@
+// @vitest-environment node
 /* eslint-disable no-await-in-loop -- Inspect each request before the shared mock records the next one. */
 import { beforeEach, expect, test, vi } from 'vitest'
 

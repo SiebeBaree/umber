@@ -5,7 +5,7 @@ description: Make a matching set of pictures for a website with Umber, the image
 
 # Website pictures with Umber
 
-You need Umber's MCP tools: `list_models`, `estimate_image`, `generate_image`, `compare` and `wait_for_generation`. If they are missing, ask the user to open Umber, go to Settings, turn on MCP and press Connect next to this app. A new session has the tools.
+You need Umber's MCP tools: `list_models`, `estimate_image`, `generate_image`, `compare` and `wait_for_generation`. If they are missing, ask the user to open Umber, go to Settings, open Agents, turn it on and press Connect next to this app. A new session has the tools.
 
 ## 1. Read the site and write the list
 

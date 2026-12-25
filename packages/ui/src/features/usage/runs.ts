@@ -1,7 +1,7 @@
-import type { UsageRecord } from '../gallery/creations-db'
+import type { UsageRecord } from '../gallery/records'
 
-/** Files of one run are saved together, so their rows are never further apart than this. */
-const SAVED_TOGETHER_MS = 1000
+/** Files of one run were asked for together, so their rows are never further apart than this. */
+const TOGETHER_MS = 1000
 
 /**
  * What the rows of one run have in common. A run that failed has only the one row,
@@ -30,7 +30,7 @@ export function runsOf(records: readonly UsageRecord[]): readonly UsageRecord[] 
         const place = places.get(runKey(record)) ?? runs.length
         const run = runs[place]
 
-        if (run !== undefined && run.createdAt - record.createdAt < SAVED_TOGETHER_MS) {
+        if (run !== undefined && run.createdAt - record.createdAt < TOGETHER_MS) {
             runs[place] = {
                 ...run,
                 cost: sum(run.cost, record.cost),

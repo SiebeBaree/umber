@@ -1,7 +1,8 @@
+import { encodeDataUri } from './base64'
 import { collectBfl, submitBfl } from './bfl'
 import { GenerationError } from './errors'
 import type { EngineRequest } from './request'
-import { encodeDataUri, submitOrResume } from './shared'
+import { submitOrResume } from './shared'
 
 /** FLUX.3 and FLUX 3.1 Video, on the same task flow as the Black Forest Labs image models. */
 
@@ -22,7 +23,7 @@ async function fluxVideoKeyframes(request: EngineRequest): Promise<unknown> {
 
     if (lastFrame !== undefined && firstFrame === undefined) {
         throw new GenerationError(
-            'FLUX.3 renders towards an end frame only from a start frame. Add one, or remove the end frame.',
+            'FLUX.3 takes a last frame only with a first frame. Add a first frame or remove the last one.',
         )
     }
 
@@ -67,13 +68,13 @@ async function fluxThreeOneVideoBody(request: EngineRequest): Promise<Record<str
 
     if (lastFrame !== undefined) {
         throw new GenerationError(
-            'FLUX 3.1 Video takes no end frame. Remove it, or switch to FLUX.3 Video.',
+            'FLUX 3.1 Video takes no last frame. Remove it or switch to FLUX.3 Video.',
         )
     }
 
     if (firstFrame !== undefined && references.length > 0) {
         throw new GenerationError(
-            'FLUX 3.1 Video takes either a start frame or reference images, not both. Remove one or the other.',
+            'FLUX 3.1 Video takes a first frame or reference pictures, not both. Remove one or the other.',
         )
     }
 

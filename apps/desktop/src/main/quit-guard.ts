@@ -2,8 +2,9 @@ import { dialog } from 'electron'
 
 /**
  * Stands between every way of leaving Umber and the runs that would be lost by
- * it. The app reports how many there are: a run the maker can finish without
- * Umber does not count, because the next start picks it up.
+ * it. The app reports how many there are: those at work, and those that the
+ * gallery had no room for. A run the maker can finish without Umber does not
+ * count, because the next start picks it up.
  */
 class QuitGuard {
     private runs = 0
@@ -46,9 +47,9 @@ class QuitGuard {
                 type: 'warning',
                 message:
                     this.runs === 1
-                        ? '1 run is still working. Quit and lose it?'
-                        : `${this.runs} runs are still working. Quit and lose them?`,
-                buttons: ['Keep running', 'Quit'],
+                        ? '1 run is not in your gallery yet. Quit and lose it?'
+                        : `${this.runs} runs are not in your gallery yet. Quit and lose them?`,
+                buttons: ['Stay', 'Quit'],
                 defaultId: 0,
                 cancelId: 0,
                 noLink: true,

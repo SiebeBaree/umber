@@ -19,20 +19,20 @@ export function exactRatio(
 /** Fixed-shape APIs must never silently substitute a crop for the uploaded shape. */
 export function matchImageRatio(width: number, height: number, model: ImageModel): AspectRatio {
     if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
-        throw new Error('Could not read the first image dimensions.')
+        throw new Error('Umber could not read the size of the first picture.')
     }
     const exact = exactRatio(width, height, model)
     if (exact !== undefined) return exact
     throw new Error(
-        `Umber cannot preserve this image's ${width}:${height} shape with ${model.name}. Choose one of its listed aspect ratios.`,
+        `${model.name} cannot make a picture in the exact shape of yours. Pick another shape.`,
     )
 }
 
 /** The picture's own size, as a ratio nobody has rounded yet. */
 export async function imageRatio(file: File | undefined): Promise<AspectRatio> {
-    if (file === undefined) throw new Error('Upload a reference image to use First image.')
+    if (file === undefined) throw new Error('Add a picture to make one in its shape.')
     const bitmap = await createImageBitmap(file).catch(() => {
-        throw new Error('Could not read the first image. Try a PNG, JPEG or WebP file.')
+        throw new Error('Umber could not read the first picture. Try a PNG, JPEG or WebP file.')
     })
     try {
         return `${bitmap.width}:${bitmap.height}`

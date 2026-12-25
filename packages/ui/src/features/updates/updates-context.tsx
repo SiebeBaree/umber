@@ -1,15 +1,9 @@
-import {
-    createContext,
-    useCallback,
-    useContext,
-    useEffect,
-    useMemo,
-    useState,
-    type ReactNode,
-} from 'react'
+import type { ReactNode } from 'react'
 
+import { requiredContext } from '../../lib/required-context'
+import { usePushedStatus } from '../../lib/use-pushed-status'
 import { useNotifications } from '../notifications/notifications-context'
-import { NO_UPDATES, type UpdateChecker, type UpdateStatus } from './checker'
+import { NO_UPDATES, NOTHING_NEW, type UpdateChecker, type UpdateStatus } from './checker'
 
 interface UpdatesApi {
     readonly status: UpdateStatus
@@ -17,64 +11,25 @@ interface UpdatesApi {
     readonly restart: () => void
 }
 
-const NO_NEWS: UpdateStatus = { state: 'idle', latestVersion: null }
-const UpdatesContext = createContext<UpdatesApi | null>(null)
+const [UpdatesContext, useUpdates] = requiredContext<UpdatesApi>('updates')
+
+export { useUpdates }
 
 interface UpdatesProviderProps {
     readonly children: ReactNode
     readonly checker?: UpdateChecker | undefined
 }
 
-/** Subscribe before reading so a download finishing during mount cannot be missed. */
-function useUpdateStatus(checker: UpdateChecker): UpdateStatus {
-    const [status, setStatus] = useState<UpdateStatus>(NO_NEWS)
-
-    useEffect(() => {
-        let live = true
-        let received = false
-        setStatus(NO_NEWS)
-        const unsubscribe = checker.onStatus((next) => {
-            received = true
-            if (live) setStatus(next)
-        })
-        const read = async () => {
-            try {
-                const next = await checker.status()
-                if (live && !received) setStatus(next)
-            } catch {
-                // A later status event can still recover a failed initial read.
-            }
-        }
-        void read()
-        return () => {
-            live = false
-            unsubscribe()
-        }
-    }, [checker])
-
-    return status
-}
-
 export function UpdatesProvider({ checker = NO_UPDATES, children }: UpdatesProviderProps) {
-    const status = useUpdateStatus(checker)
+    const { status } = usePushedStatus(checker)
     const { notify } = useNotifications()
-    const retry = useCallback(() => {
-        void checker.check().catch(() => {
-            notify('Could not check for updates', 'Try again in Settings.')
-        })
-    }, [checker, notify])
-    const restart = useCallback(() => {
-        void checker.install().catch(() => {
-            notify('Could not restart Umber', 'Try again in Settings.')
-        })
-    }, [checker, notify])
-    const value = useMemo<UpdatesApi>(() => ({ status, retry, restart }), [status, retry, restart])
+    const failed = (title: string) => () => notify({ title, body: 'Try again in Settings.' })
 
-    return <UpdatesContext.Provider value={value}>{children}</UpdatesContext.Provider>
-}
+    const api: UpdatesApi = {
+        status: status ?? NOTHING_NEW,
+        retry: () => void checker.check().catch(failed('Could not check for updates')),
+        restart: () => void checker.install().catch(failed('Could not restart Umber')),
+    }
 
-export function useUpdates(): UpdatesApi {
-    const api = useContext(UpdatesContext)
-    if (api === null) throw new Error('useUpdates must be used inside an UpdatesProvider')
-    return api
+    return <UpdatesContext value={api}>{children}</UpdatesContext>
 }

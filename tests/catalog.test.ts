@@ -4,7 +4,6 @@ import {
     assetCapabilitiesOf,
     defaultModel,
     findModel,
-    GENERATION_MODES,
     PICKS,
     runningOn,
     type Model,
@@ -37,18 +36,21 @@ test('a retiring model points at one that stays', () => {
     }
 })
 
-test.each(GENERATION_MODES)('the %s picks exist, say their job and show a price', (mode) => {
-    const { ids } = PICKS[mode]
-    expect(new Set(ids).size).toBe(4)
-    for (const id of ids) {
-        const model = findModel(mode, id)
-        if (model === undefined) throw new Error(`No ${mode} model ${id}`)
-        expect(model.bestFor, id).toBeDefined()
-        const settings = reconcileToModel(defaultModeSettings(mode), model)
-        expect(estimateCost(model, settings), id).toBeGreaterThan(0)
-    }
-    expect(defaultModel(mode).id).toBe(ids[0])
-})
+test.each(['image', 'video'] as const)(
+    'the %s picks exist, say their job and show a price',
+    (mode) => {
+        const { ids } = PICKS[mode]
+        expect(new Set(ids).size).toBe(4)
+        for (const id of ids) {
+            const model = findModel(mode, id)
+            if (model === undefined) throw new Error(`No ${mode} model ${id}`)
+            expect(model.bestFor, id).toBeDefined()
+            const settings = reconcileToModel(defaultModeSettings(mode), model)
+            expect(estimateCost(model, settings), id).toBeGreaterThan(0)
+        }
+        expect(defaultModel(mode).id).toBe(ids[0])
+    },
+)
 
 test('a video model without frame slots takes its stills as references', () => {
     const muse = VIDEO_MODELS.find(({ id }) => id === 'muse-video-2')

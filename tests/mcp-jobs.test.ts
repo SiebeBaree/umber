@@ -82,7 +82,7 @@ test('jobs beyond the first three of a kind wait their turn, and other kinds do 
 })
 
 test.each([
-    { change: { enabled: false }, reason: 'turned MCP off' },
+    { change: { enabled: false }, reason: 'turned agents off' },
     { change: { limits: [{ usd: 0.3, days: 1 as const }] }, reason: 'Your limit of $0.30' },
 ])('a queued job is refused when its turn comes after $change', async ({ change, reason }) => {
     const renderer = fakeRenderer({ blocked: ['image'] })
@@ -187,7 +187,7 @@ test('a request still being priced does not start once the user turns MCP off', 
     const { jobs, settings } = await setup(renderer)
     const submitted = jobs.submit(one('image'))
     settings.enabled = false
-    await expect(submitted).rejects.toThrow('turned MCP off')
+    await expect(submitted).rejects.toThrow('turned agents off')
     expect(renderer.generated()).toBe(0)
 })
 
@@ -198,6 +198,6 @@ test('a file the disk refuses is still reported, with where the user can find it
     const { jobId } = await jobs.submit(one('image'))
     expect(await jobs.wait(jobId)).toMatchObject({
         status: 'succeeded',
-        outputs: [{ id: 'saved', path: null, note: expect.stringContaining('Create page') }],
+        outputs: [{ id: 'saved', path: null, note: expect.stringContaining('before quitting') }],
     })
 })

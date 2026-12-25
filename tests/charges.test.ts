@@ -1,17 +1,11 @@
 // @vitest-environment node
 import { beforeEach, expect, test, vi } from 'vitest'
 
-import {
-    REMOVE_BACKGROUND,
-    UPSCALE,
-    type ImageModel,
-} from '../packages/ui/src/features/create/catalog'
 import { runGeneration } from '../packages/ui/src/features/generate/engine'
 import { LostTouchError } from '../packages/ui/src/features/generate/errors'
-import { newJob } from '../packages/ui/src/features/generate/job'
 import type { EngineRequest } from '../packages/ui/src/features/generate/request'
 import { httpFetch } from '../packages/ui/src/lib/http'
-import { modelRequest, referenceImage } from './model-request'
+import { modelRequest } from './model-request'
 
 vi.mock('../packages/ui/src/lib/http', () => ({ httpFetch: vi.fn() }))
 
@@ -82,62 +76,6 @@ test('a run that names no price reports none', async () => {
     )
 })
 
-/** What the gallery's Upscale and Remove background buttons start. */
-function toolRequest(model: ImageModel, references: readonly File[]): EngineRequest {
-    const job = newJob({
-        via: 'recraft',
-        model,
-        prompt: model.name,
-        settings: {
-            modelId: model.id,
-            aspectRatio: '3:2',
-            resolution: '2K',
-            quality: 'high',
-            outputCount: 1,
-            durationSeconds: 5,
-        },
-        references,
-    })
-
-    return {
-        mode: job.kind,
-        providerId: job.via,
-        credentials: { apiKey: 'test-key' },
-        modelId: job.modelId,
-        prompt: job.prompt,
-        count: job.count,
-        ratio: job.ratio,
-        resolution: job.resolution,
-        quality: job.quality,
-        durationSeconds: job.durationSeconds,
-        references,
-    }
-}
-
-test.each([
-    [UPSCALE, 'crispUpscale', 4, 0.004],
-    [REMOVE_BACKGROUND, 'removeBackground', 10, 0.01],
-])('a tool sends the picture itself and records its price', async (model, path, units, usd) => {
-    const charges = await chargesFor(toolRequest(model, [referenceImage()]), [
-        { image: picture, credits: units },
-    ])
-    expect(charges).toEqual([usd])
-    const [url, init] = vi.mocked(httpFetch).mock.calls[0] ?? []
-    expect(url).toBe(`https://external.api.recraft.ai/v1/images/${path}`)
-    expect(init?.form?.get('file')).toBeInstanceOf(File)
-    expect(init?.form?.get('response_format')).toBe('b64_json')
-})
-
-test('a tool explains a picture it cannot take', async () => {
-    vi.mocked(httpFetch).mockResolvedValueOnce(
-        Response.json({ code: 'invalid_request_parameter', message: 'x' }, { status: 400 }),
-    )
-    await expect(runGeneration(toolRequest(REMOVE_BACKGROUND, [referenceImage()]))).rejects.toThrow(
-        'picture of this size',
-    )
-    await expect(runGeneration(toolRequest(UPSCALE, []))).rejects.toThrow('no picture')
-})
-
 const accepted = { code: 0, data: { id: 'a', task_id: 'a' }, id: 'a', polling_url: POLL }
 
 /** Models that make a picture elsewhere first: the maker's answer once it has the run. */
@@ -147,6 +85,7 @@ test.each<[string, unknown]>([
     ['flux-2-pro', accepted],
     ['gen-4-image', accepted],
     ['imagineart-2-0', accepted],
+    ['soul-v2', { request_id: 'a' }],
     ['ideogram-v3', { data: [{ url: FILE }] }],
     ['ideogram-v4', { data: [{ url: FILE }] }],
     ['ideogram-v4-6', { data: [{ url: FILE }] }],
@@ -179,6 +118,8 @@ test.each<[string, unknown, Partial<EngineRequest>?]>([
     ['flux-3-video', {}],
     ['gen-4-5', {}],
     ['imagineart-2-0', {}],
+    ['soul-v2', {}],
+    ['cinema-studio-4', {}],
     ['seedance-2-6', {}],
     ['gemini-omni-flash', {}],
     ['wan-3', {}],

@@ -21,7 +21,7 @@ export interface SizeRule {
     readonly maxPixels?: number
 }
 
-export interface PixelSize {
+interface PixelSize {
     readonly width: number
     readonly height: number
 }

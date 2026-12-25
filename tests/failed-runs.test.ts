@@ -1,7 +1,7 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 
 import { bestOffer, defaultModel } from '../packages/ui/src/features/create/catalog'
-import { clearCreations, listUsage } from '../packages/ui/src/features/gallery/creations-db'
+import { listUsage } from '../packages/ui/src/features/gallery/creations-db'
 import { runGeneration } from '../packages/ui/src/features/generate/engine'
 import {
     AccessError,
@@ -9,10 +9,7 @@ import {
     LostTouchError,
 } from '../packages/ui/src/features/generate/errors'
 import { newJob } from '../packages/ui/src/features/generate/job'
-import {
-    listPendingRuns,
-    removePendingRun,
-} from '../packages/ui/src/features/generate/pending-runs'
+import { listPendingRuns } from '../packages/ui/src/features/generate/pending-runs'
 import type { EngineRequest } from '../packages/ui/src/features/generate/request'
 import { launchRun, type RunInput } from '../packages/ui/src/features/generate/run'
 
@@ -42,7 +39,7 @@ function newRun(kind: 'image' | 'video'): RunInput {
 interface LaunchOptions {
     /** Null where the key is not there any more. */
     readonly key?: Readonly<Record<string, string>> | null
-    /** False once Erase all data ran. */
+    /** False once Erase everything ran. */
     readonly wanted?: boolean
 }
 
@@ -59,7 +56,7 @@ function launch(
         accepted: vi.fn(),
         settle: vi.fn(),
         fail: vi.fn(),
-        onPersisted: vi.fn(),
+        onStored: vi.fn(),
     })
 }
 
@@ -74,10 +71,8 @@ const FAILED = new GenerationError('The maker could not finish this video.')
 const LOST = new LostTouchError('Umber could not reach the maker.')
 const REFUSED = new AccessError('The maker rejected the key.')
 
-beforeEach(async () => {
+beforeEach(() => {
     vi.restoreAllMocks()
-    await clearCreations()
-    await Promise.all((await listPendingRuns()).map(({ id }) => removePendingRun(id)))
 })
 
 test.each<[string, 'maybe' | 'no', (request: EngineRequest) => Promise<Blob[]>]>([
@@ -111,7 +106,7 @@ test.each<[string, 'maybe' | 'no', (request: EngineRequest) => Promise<Blob[]>]>
 test.each([
     ['fails', FAILED],
     ['loses its connection', LOST],
-])('a clip that %s after Erase all data writes nothing down', async (_, error) => {
+])('a clip that %s after Erase everything writes nothing down', async (_, error) => {
     await launch(newRun('video'), takenThen(error), { wanted: false })
 
     expect(await listPendingRuns()).toEqual([])

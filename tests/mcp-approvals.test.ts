@@ -71,7 +71,7 @@ test('up to a dollar runs, and what goes past it becomes one question for the wh
     expect(approvals.question).toMatchObject({
         jobs: [third.jobId, fourth.jobId],
         title: 'Claude Code wants to spend $0.80',
-        detail: '8 images, Model nano',
+        detail: '8 pictures, Model nano',
     })
     answer('once')
     expect(approvals.question).toBeNull()

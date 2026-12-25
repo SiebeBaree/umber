@@ -1,3 +1,4 @@
+import { decodeBase64Blob, encodeBase64 } from './base64'
 import { GenerationError, moderationError, nothingToFollowError } from './errors'
 import {
     googleHeaders,
@@ -8,14 +9,7 @@ import {
     toGoogleError,
 } from './google-api'
 import type { EngineRequest } from './request'
-import {
-    awaitJob,
-    decodeBase64Blob,
-    encodeBase64,
-    fetchBinary,
-    readJson,
-    submitOrResume,
-} from './shared'
+import { awaitJob, fetchBinary, readJson, submitOrResume } from './shared'
 
 /**
  * Gemini Omni Flash, Google's video model. The clip renders in the background

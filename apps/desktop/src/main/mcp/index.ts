@@ -5,7 +5,7 @@ import { app, BrowserWindow, ipcMain } from 'electron'
 
 import { MCP_CHANNELS } from '../../shared/mcp'
 import { rendererOnly } from '../ipc-guard'
-import { connectAgentApp, listAgentApps } from './agent-apps'
+import { connectAgentApp, disconnectAgentApp, listAgentApps } from './agent-apps'
 import { openController } from './controller'
 import { CreationFiles } from './files'
 import { questionNotice } from './question-notice'
@@ -39,6 +39,7 @@ export async function registerMcpIpc() {
     ipcMain.handle(MCP_CHANNELS.answer, rendererOnly(controller.answer))
     ipcMain.handle(MCP_CHANNELS.apps, rendererOnly(listAgentApps))
     ipcMain.handle(MCP_CHANNELS.connect, rendererOnly(connectAgentApp))
+    ipcMain.handle(MCP_CHANNELS.disconnect, rendererOnly(disconnectAgentApp))
     ipcMain.handle(MCP_CHANNELS.ready, (event, ready: unknown) =>
         rendererOnly(() => {
             if (ready === true) {

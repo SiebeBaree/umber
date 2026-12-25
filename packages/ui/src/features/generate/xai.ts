@@ -1,4 +1,5 @@
 import { httpFetch } from '../../lib/http'
+import { decodeBase64Blob, encodeDataUri } from './base64'
 import {
     AccessError,
     GenerationError,
@@ -8,14 +9,7 @@ import {
 } from './errors'
 import type { KeyVerification } from './openai'
 import type { EngineRequest } from './request'
-import {
-    awaitJob,
-    decodeBase64Blob,
-    encodeDataUri,
-    fetchBinary,
-    readJson,
-    submitOrResume,
-} from './shared'
+import { awaitJob, fetchBinary, readJson, submitOrResume } from './shared'
 
 /**
  * The xAI Imagine API: images synchronously through the generations and edits
@@ -63,12 +57,14 @@ async function toGenerationError(response: Response): Promise<GenerationError> {
 
     if (response.status === 403) {
         return new AccessError(
-            'xAI blocked this run: the key’s team has no usable credits. Check billing in the xAI console.',
+            'The team behind this xAI key has no credits. Check billing in the xAI console.',
         )
     }
 
     if (response.status === 429) {
-        return new GenerationError('xAI is rate limiting this key. Give it a moment and try again.')
+        return new GenerationError(
+            'xAI is getting too many requests from this key. Wait a minute and try again.',
+        )
     }
 
     return unexpectedError('xAI', response.status)
@@ -149,7 +145,7 @@ export async function generateXaiImages(request: EngineRequest): Promise<Blob[]>
         .map((b64) => decodeBase64Blob(b64, 'image/png'))
 
     if (images.length === 0) {
-        throw new GenerationError('xAI returned no images for this prompt.')
+        throw new GenerationError('xAI returned no picture for this prompt.')
     }
 
     return images

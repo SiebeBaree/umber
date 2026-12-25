@@ -1,6 +1,6 @@
 import { FLUX_1_1_SIZE, FLUX_2_SIZE, pixelSize } from '../create/catalog'
+import { encodeBase64 } from './base64'
 import type { EngineRequest } from './request'
-import { encodeBase64 } from './shared'
 
 export function bflImagePayload(request: EngineRequest): Promise<Record<string, unknown>> {
     // Klein takes the same body as FLUX 3 Image on its own endpoint.

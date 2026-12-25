@@ -1,4 +1,5 @@
 import { httpFetch } from '../../lib/http'
+import { encodeDataUri } from './base64'
 import {
     AccessError,
     GenerationError,
@@ -8,14 +9,7 @@ import {
     unexpectedError,
 } from './errors'
 import type { EngineRequest } from './request'
-import {
-    awaitJob,
-    downloadAll,
-    encodeDataUri,
-    fetchBinary,
-    readJson,
-    submitOrResume,
-} from './shared'
+import { awaitJob, downloadAll, fetchBinary, readJson, submitOrResume } from './shared'
 
 /**
  * MiniMax's two APIs. Video is the v2 API, which is Hailuo 3: a multimodal
@@ -84,7 +78,7 @@ function statusError(status: number): GenerationError {
 
     if (status === 429) {
         return new GenerationError(
-            'MiniMax is rate limiting this key. Give it a moment and try again.',
+            'MiniMax is getting too many requests from this key. Wait a minute and try again.',
         )
     }
 
@@ -119,7 +113,7 @@ async function minimaxContent(request: EngineRequest): Promise<Record<string, un
 
     if ((firstFrame !== undefined || lastFrame !== undefined) && references.length > 0) {
         throw new GenerationError(
-            'Hailuo takes either frames or reference images, not both. Remove one or the other.',
+            'Hailuo takes frames or reference pictures, not both. Remove one or the other.',
         )
     }
 
@@ -238,7 +232,7 @@ function imageReferences(request: EngineRequest): Promise<{ image_url: string }[
 
     if (encodedBytes > MAX_IMAGE_BODY_BYTES) {
         throw new GenerationError(
-            'These references are too large for MiniMax, which takes 64 MB per request. Use fewer or smaller images.',
+            'These pictures are too large for MiniMax, which takes 64 MB at once. Use fewer or smaller ones.',
         )
     }
 
@@ -290,7 +284,7 @@ export async function generateMinimaxImages(request: EngineRequest): Promise<Blo
         .filter((url): url is string => typeof url === 'string' && url !== '')
 
     if (urls.length === 0) {
-        throw new GenerationError('MiniMax returned no images for this prompt.')
+        throw new GenerationError('MiniMax returned no picture for this prompt.')
     }
 
     request.onAccepted?.()

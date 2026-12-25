@@ -1,20 +1,26 @@
-import { App, type Host, type KeyVault } from '@umber/ui'
-import { act } from 'react'
-import { createRoot, type Root } from 'react-dom/client'
+import type { Host } from '@umber/ui'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-import { listCreations, saveCreations } from '../packages/ui/src/features/gallery/creations-db'
-import { PROFILE_KEY } from '../packages/ui/src/features/profile/profile-context'
+import { allCreations, saveCreations } from '../packages/ui/src/features/gallery/creations-db'
+import type { McpBridge, McpStatus } from '../packages/ui/src/features/mcp/contract'
+import { PROFILE_KEY } from '../packages/ui/src/features/profile/use-profile'
+import {
+    closeApp,
+    find,
+    notice,
+    openApp,
+    press,
+    record,
+    strike,
+    type,
+    vaultWith,
+    visit,
+} from './app'
 
 /** Erasing everything: what is on screen goes along, and copies on a drive without a trash are not forgotten. */
 
-declare global {
-    var IS_REACT_ACT_ENVIRONMENT: boolean
-}
-
 const drive = { files: new Set<string>(), hasTrash: false }
 const keys = new Set<string>()
-let root: Root | undefined
 
 /** Skips what it does not have and refuses the rest, like the shell. */
 function trash(ids: readonly string[]): Promise<void> {
@@ -30,154 +36,162 @@ const host: Host = {
         folder: () => Promise.resolve('/Volumes/Photos'),
         chooseFolder: () => Promise.resolve('/Volumes/Photos'),
         openFolder: () => Promise.resolve(),
-        save: () => Promise.resolve(),
+        missing: () => Promise.resolve([]),
+        save: () => Promise.resolve(true),
         trash,
         trashAll: () => trash([...drive.files]),
-        reveal: () => Promise.resolve(true),
+        saveAs: () => Promise.resolve(null),
+        choosePlace: () => Promise.resolve(null),
+        saveCopy: () => Promise.resolve(),
+        showCopy: () => Promise.resolve(),
     },
 }
 
-const vault: KeyVault = {
-    list: () =>
-        Promise.resolve([...keys].map((providerId) => ({ providerId, keyTail: '', addedAt: '' }))),
-    save: () => Promise.reject(new Error('the test never connects a key')),
+const vault = vaultWith([], {
+    list: () => Promise.resolve([...keys].map((providerId) => ({ providerId, addedAt: '' }))),
     remove: (providerId) => {
         keys.delete(providerId)
 
         return Promise.resolve()
     },
-    credentials: () => Promise.resolve(null),
+})
+
+const status: McpStatus = {
+    enabled: true,
+    access: 'both',
+    limits: [],
+    question: null,
+    listening: true,
+    url: '',
+    error: null,
 }
 
-/** A turn of the loop, for everything a click or a mount starts here. */
-const settled = () =>
-    new Promise((resolve) => {
-        setTimeout(resolve, 0)
-    })
-
-const dialog = () => document.querySelector('[role="dialog"][data-state="open"]')
-
-function button(label: string): HTMLButtonElement {
-    const all = [...document.querySelectorAll('button')]
-    const found = all.find(({ textContent }) => textContent === label)
-    if (found === undefined) throw new Error(`Nothing on screen says ${label}`)
-
-    return found
+/** The shell while an agent still has something being made. */
+const busy: McpBridge = {
+    status: () => Promise.resolve(status),
+    update: () => Promise.resolve(status),
+    reset: () => Promise.resolve(false),
+    onStatus: () => () => {},
+    answer: () => Promise.resolve(),
+    apps: () => Promise.resolve([]),
+    connect: () => Promise.resolve([]),
+    disconnect: () => Promise.resolve([]),
+    handle: () => () => {},
 }
 
-async function press(label: string) {
-    await act(async () => {
-        button(label).click()
-        await settled()
-    })
-}
-
-function type(field: HTMLInputElement | null | undefined, text: string) {
-    act(() => {
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(field, text)
-        field?.dispatchEvent(new Event('input', { bubbles: true }))
-    })
-}
-
-async function strike(key: string, metaKey = false) {
-    await act(async () => {
-        document.body.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key, metaKey }))
-        await settled()
-    })
-}
-
-async function visit(hash: string) {
-    await act(async () => {
-        window.location.hash = hash
-        await settled()
-    })
+/** Asks for it, and says yes once there was time to read what goes. */
+async function erase() {
+    await press('Erase')
+    const asked = Date.now()
+    vi.spyOn(Date, 'now').mockReturnValue(asked + 1000)
+    await press('Erase')
 }
 
 beforeEach(async () => {
-    globalThis.IS_REACT_ACT_ENVIRONMENT = true
-    URL.createObjectURL = () => 'blob:umber'
-    URL.revokeObjectURL = () => null
-    Element.prototype.scrollIntoView = () => {}
     drive.files = new Set(['fox', 'deleted from the gallery long ago'])
     drive.hasTrash = false
     keys.add('openai')
     localStorage.setItem(PROFILE_KEY, JSON.stringify({ name: 'Ada' }))
-    await saveCreations([
-        {
-            id: 'fox',
-            prompt: 'a white fox',
-            modelId: 'nano-banana-3',
-            modelName: 'Nano Banana 3',
-            providerId: 'google',
-            ratio: '1:1',
-            createdAt: Date.now(),
-            image: new Blob(['fox'], { type: 'image/png' }),
-        },
-    ])
-
-    window.location.hash = '#/settings'
-    const container = document.createElement('div')
-    document.body.append(container)
-    await act(async () => {
-        root = createRoot(container)
-        root.render(<App host={host} vault={vault} />)
-        await settled()
-    })
-    await vi.waitFor(() => button('Erase'))
+    await saveCreations([record('fox')])
+    await openApp('/settings/general', { host, vault })
 })
 
 afterEach(() => {
-    act(() => root?.unmount())
-    document.body.replaceChildren()
+    closeApp()
+    vi.restoreAllMocks()
+})
+
+test('a second click on the same spot erases nothing, and neither does coming back later', async () => {
+    await press('Erase')
+    expect(document.body.textContent).toContain(
+        'Erase 1 picture, your folders and keys for good?Copies on disk go to the trash.',
+    )
+    await press('Erase')
+    expect(await allCreations()).toHaveLength(1)
+
+    await visit('/')
+    await visit('/settings/general')
+    expect(document.body.textContent).not.toContain('for good?')
 })
 
 test('copies that would not go hold nothing else up and are tried again', async () => {
-    await press('Erase')
-    type(dialog()?.querySelector('input'), 'ERASE')
-
-    await press('Erase everything')
-    expect(await listCreations()).toEqual([])
+    await erase()
+    expect(await allCreations()).toEqual([])
     expect(keys.size).toBe(0)
     expect(localStorage.getItem(PROFILE_KEY)).toBeNull()
-    expect(dialog()?.textContent).toContain('copies in your folder could not go to the trash')
-
-    // The copies are still there, so a second try must not say it worked.
-    await press('Erase everything')
-    expect(dialog()?.textContent).toContain('copies in your folder could not go to the trash')
+    expect(find<HTMLInputElement>('[aria-label="Your name"]').value).toBe('')
+    expect(document.body.textContent).toContain('Copies are still in your folder')
+    expect(location.hash).toBe('#/settings/general')
 
     drive.hasTrash = true
-    await press('Erase everything')
+    await erase()
     expect(drive.files.size).toBe(0)
-    expect(dialog()).toBeNull()
-    expect(window.location.hash).toBe('#/')
+    expect(location.hash).toBe('#/')
+})
+
+/** The photos that the templates of earlier versions kept, still open. */
+function oldTemplates(): Promise<IDBDatabase> {
+    return new Promise((resolve) => {
+        const request = indexedDB.open('umber-templates')
+
+        request.addEventListener('upgradeneeded', () => {
+            request.result.createObjectStore('photos').put(new Blob(['me']), 'me')
+        })
+        request.addEventListener('success', () => resolve(request.result))
+    })
+}
+
+test('what the old templates kept goes too, and it is told when it would not', async () => {
+    drive.hasTrash = true
+    localStorage.setItem('umber.templates.v1', '{}')
+    const templates = await oldTemplates()
+    await erase()
+    expect(document.body.textContent).toContain('Some of it could not be erased')
+    expect(location.hash).toBe('#/settings/general')
+
+    templates.close()
+    await erase()
+    expect(localStorage.getItem('umber.templates.v1')).toBeNull()
+    expect((await indexedDB.databases()).map(({ name }) => name)).not.toContain('umber-templates')
+    expect(location.hash).toBe('#/')
+})
+
+test('nothing is erased while an agent is busy, and that is what it says', async () => {
+    closeApp()
+    await openApp('/settings/general', { host, vault, mcp: busy })
+    await erase()
+
+    expect(document.body.textContent).toContain('Nothing is erased yet')
+    expect(document.body.textContent).toContain('An agent is still making something.')
+    expect(await allCreations()).toHaveLength(1)
+    expect(keys.size).toBe(1)
 })
 
 test('a key that would not go is not told as copies that would not', async () => {
-    const remove = vi.spyOn(vault, 'remove').mockRejectedValueOnce(new Error('in use'))
-    await press('Erase')
-    type(dialog()?.querySelector('input'), 'ERASE')
-    await press('Erase everything')
+    drive.hasTrash = true
+    vi.spyOn(vault, 'remove').mockRejectedValueOnce(new Error('in use'))
+    await erase()
 
-    expect(remove).toHaveBeenCalledOnce()
-    expect(dialog()?.textContent).toContain('Some of it could not be erased. Try again.')
+    expect(document.body.textContent).toContain('Some of it could not be erased')
+    expect(document.body.textContent).not.toContain('Copies are still in your folder')
 })
 
 test('the gallery starts over, without the last search or an Undo that does nothing', async () => {
     drive.hasTrash = true
-    await visit('#/gallery')
-    await vi.waitFor(() => expect(document.querySelector('[data-creation-id="fox"]')).toBeTruthy())
-    await strike('a', true)
-    await strike('Backspace', true)
-    await strike('/')
-    type(document.querySelector<HTMLInputElement>('[aria-label="Search the gallery"]'), 'fox')
-    expect(document.body.textContent).toContain('Undo')
+    await visit('/gallery')
+    await strike('a', { metaKey: true })
+    await strike('Backspace')
+    type('[aria-label="Find a picture"]', 'fox')
+    expect(notice()?.textContent).toContain('Undo')
 
-    await visit('#/settings')
-    await press('Erase')
-    type(dialog()?.querySelector('input'), 'ERASE')
-    await press('Erase everything')
-    await vi.waitFor(() => expect(document.body.textContent).not.toContain('Undo'))
+    // Where there is no bar, it comes up to tell it.
+    await visit('/settings/general')
+    expect(notice()?.textContent).toContain('Undo')
+    await erase()
+    expect(notice()).toBeUndefined()
 
-    await visit('#/gallery')
-    expect(document.querySelector('h2')?.textContent).toBe('Nothing here yet')
+    await visit('/gallery')
+    expect(document.body.textContent).toContain('Everything you make lands here.')
+    await strike('z', { metaKey: true })
+    expect(document.body.textContent).not.toContain('could not')
 })

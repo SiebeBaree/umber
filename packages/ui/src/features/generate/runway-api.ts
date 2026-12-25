@@ -1,4 +1,5 @@
 import { httpFetch } from '../../lib/http'
+import { encodeDataUri } from './base64'
 import {
     GenerationError,
     moderationError,
@@ -8,7 +9,7 @@ import {
 } from './errors'
 import type { KeyVerification } from './openai'
 import type { EngineRequest } from './request'
-import { awaitJob, encodeDataUri, fetchBinary, readJson } from './shared'
+import { awaitJob, fetchBinary, readJson } from './shared'
 
 /**
  * The Runway API, whichever model runs on it: POST creates a task, `/tasks/{id}`
@@ -46,7 +47,7 @@ interface RunwayRefusal {
 async function toGenerationError(response: Response): Promise<GenerationError> {
     if (response.status === 429) {
         return new GenerationError(
-            'Runway is rate limiting this key. Give it a moment and try again.',
+            'Runway is getting too many requests from this key. Wait a minute and try again.',
         )
     }
 
@@ -83,7 +84,7 @@ export async function runwayImage(file: File): Promise<string> {
 
     if (uri.length > MAX_IMAGE_CHARACTERS) {
         throw new GenerationError(
-            'Runway takes images up to 3.9 MB. Use a smaller one, or save it as a JPEG.',
+            'Runway takes pictures up to 3.9 MB. Use a smaller one or save it as a JPEG.',
         )
     }
 
@@ -139,7 +140,7 @@ function toFailure({ failureCode = '' }: RunwayTask): GenerationError {
 
     return new GenerationError(
         failureCode === 'ASSET.INVALID'
-            ? 'Runway could not read one of the attached images. Try another one.'
+            ? 'Runway could not read one of your pictures. Try another one.'
             : 'Runway could not finish this one. Try again.',
     )
 }

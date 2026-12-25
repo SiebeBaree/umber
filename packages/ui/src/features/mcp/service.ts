@@ -4,12 +4,14 @@ import {
     durationOptions,
     IMAGE_MODELS,
     offerFor,
+    outputLimit,
     VIDEO_MODELS,
     type ImageModel,
     type Model,
     type VideoModel,
 } from '../create/catalog'
 import { estimateCost } from '../create/pricing'
+import { defaultSettingsFor } from '../create/settings/reconcile'
 import { getCreation } from '../gallery/creations-db'
 import type { CreationRecord } from '../gallery/records'
 import type { GenerationApi } from '../generate/generation-context'
@@ -23,11 +25,11 @@ import {
     type MediaFile,
     type MediaKind,
 } from './contract'
-import { costOf, defaultSettings, parseRequest } from './request'
+import { costOf, parseRequest } from './request'
 
 /** What one image or one second costs with the defaults, for an agent to choose by. */
 function defaultPrice(model: Model) {
-    const usd = estimateCost(model, { ...defaultSettings(model), durationSeconds: 1 })
+    const usd = estimateCost(model, { ...defaultSettingsFor(model), durationSeconds: 1 })
     if (usd === null) return null
     // The catalog's decimals do not survive floating point, and nobody needs 0.30000000000000004.
     return { usd: Number(usd.toFixed(4)), per: model.kind === 'image' ? 'image' : 'second' }
@@ -49,10 +51,10 @@ function describeModel(model: Model, paidThrough: string) {
 }
 
 function imageOptions(model: ImageModel) {
-    const { aspectRatio, quality, resolution } = defaultSettings(model)
+    const { aspectRatio, quality, resolution } = defaultSettingsFor(model)
     return {
         qualities: model.quality?.options ?? [],
-        maxOutputs: Math.min(4, model.maxOutputs),
+        maxOutputs: outputLimit(model),
         references: model.references,
         defaults: {
             aspectRatio,
@@ -64,7 +66,7 @@ function imageOptions(model: ImageModel) {
 }
 
 function videoOptions(model: VideoModel) {
-    const { aspectRatio, durationSeconds, resolution } = defaultSettings(model)
+    const { aspectRatio, durationSeconds, resolution } = defaultSettingsFor(model)
     const { frames, lastFrame, maxReferences, types } = assetCapabilitiesOf(model)
     return {
         durations: durationOptions(model.durations),
@@ -120,16 +122,16 @@ async function generate(
     const input = await parseRequest(request, keys.connectedProviders)
     if (!keys.connectedProviders.has(input.via))
         throw new AgentError("Connect this model's provider in Umber Settings first.")
-    const cost = costOf(input)
+    const estimate = costOf(input)
     const result = await generation.start(input)
     if ('error' in result) throw new AgentError(result.error, result.charged)
-    const { maybeCharged, outcome, records } = result
-    const charges = records.flatMap((record) => record.cost ?? [])
+    const { maybeCharged, outcome } = result
+    const charges = outcome.outputs.flatMap(({ cost }) => cost ?? [])
     const charged = charges.length === 0 ? null : charges.reduce((sum, usd) => sum + usd, 0)
-    const each = cost.estimatedCost
-    const landed = charged ?? (each === null ? null : each * records.length)
+    const each = estimate.estimatedCost
+    const landed = charged ?? (each === null ? null : each * outcome.outputs.length)
     return {
-        ...cost,
+        ...estimate,
         // Next to an image that may still be billed, the price of the others is not the bill.
         chargedCost: maybeCharged === 0 ? charged : null,
         // Fewer outputs than requested may land. The rest counts only where it may be billed.
@@ -143,10 +145,10 @@ async function generate(
             durationSeconds: outcome.durationSeconds,
             generationMs: outcome.generationMs,
             requestedCount: outcome.count,
-            savedToGallery: result.persisted,
+            savedToGallery: outcome.isStored,
             failures: result.failures,
         },
-        outputs: await Promise.all(records.map((record) => mediaFile(record))),
+        outputs: await Promise.all(outcome.outputs.map((output) => mediaFile(output))),
     }
 }
 

@@ -1,160 +1,194 @@
-import { Check } from 'lucide-react'
-import { useCallback, useMemo, type MouseEvent } from 'react'
+import { Check, Download, Play, Trash2, Undo2 } from 'lucide-react'
+import { useState, type MouseEvent } from 'react'
 
 import { cn } from '../../lib/cn'
-import { ratioToCss } from '../create/catalog'
+import { urlOf } from '../../lib/url-of'
+import { useGo } from '../navigation/where'
+import { Frame } from '../pictures/frame'
+import { OpenButton } from '../pictures/open-button'
+import { Photo } from '../pictures/photo'
+import { LikeButton, TileActions, TileButton } from '../pictures/tile-actions'
+import { usePictureActions } from '../pictures/use-picture-actions'
+import { Waiting } from '../pictures/waiting'
+import { DeleteForGood } from './delete-for-good'
+import { useGallery } from './gallery-context'
+import { useGalleryView } from './gallery-view'
+import type { Place } from './justify'
 import type { Creation } from './records'
-import { TileControls, type SelectRequest, type TileActions } from './tile-controls'
-import { DurationBadge, TileImage, TileVideo } from './tile-media'
-import { TileMetadata } from './tile-metadata'
+import type { Slot } from './slots'
+import { useRow } from './use-row'
 
-interface GalleryTileProps {
-    readonly image: Creation
-    readonly actions: TileActions
-    readonly selected: boolean
-    /** True once anything is selected, which turns tile clicks into selection. */
-    readonly selectionActive: boolean
-}
-
-/**
- * The small square in the tile's corner that starts and grows a selection.
- * Hidden until the tile is hovered; once any selection exists it stays on
- * every tile, so the wall reads as a set of checkboxes mid-sweep. Filling
- * with the accent when selected, it is also the tile's loudest "picked" mark.
- */
-function SelectToggle({
-    image,
-    onSelect,
-    selected,
-    selectionActive,
-}: {
-    readonly image: Creation
-    readonly onSelect: SelectRequest
-    readonly selected: boolean
-    readonly selectionActive: boolean
-}) {
-    const toggle = useCallback(
-        (event: MouseEvent<HTMLButtonElement>) => {
-            onSelect(image.id, event.shiftKey ? 'range' : 'toggle')
-        },
-        [image.id, onSelect],
-    )
+/** Selects one, and with Shift everything up to it. */
+function Tick({ creation }: { readonly creation: Creation }) {
+    const { selection } = useGalleryView()
+    const isSelected = selection.has(creation.id)
 
     return (
         <button
-            aria-label={selected ? `Deselect “${image.prompt}”` : `Select “${image.prompt}”`}
-            aria-pressed={selected}
+            aria-label={`Select "${creation.prompt}"`}
+            aria-pressed={isSelected}
             className={cn(
-                'absolute top-2.5 left-2.5 flex size-6 cursor-pointer items-center justify-center rounded-lg outline-none transition-[opacity,background-color,box-shadow,scale] duration-200 ease-out focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:scale-90',
-                selected
-                    ? 'bg-accent text-accent-ink shadow-[0_4px_12px_-4px_var(--umber-glass-shadow)]'
-                    : 'bg-surface/90 inset-ring inset-ring-ink/15 shadow-[0_4px_12px_-4px_var(--umber-glass-shadow)] backdrop-blur-md hover:bg-surface',
-                selected || selectionActive ? 'opacity-100' : 'opacity-0 group-hover:opacity-100',
+                'press absolute top-2 left-2 grid size-6.5 place-items-center rounded-tick group-has-data-flying/tile:hidden focus-visible:opacity-100',
+                isSelected
+                    ? 'bg-accent text-white shadow-low'
+                    : 'bg-white/70 text-transparent shadow-low inset-ring-[1.5px] inset-ring-white',
+                selection.ids.length === 0 &&
+                    'opacity-0 group-hover/tile:opacity-100 in-data-holding:hidden',
             )}
-            data-no-marquee
-            onClick={toggle}
+            onClick={({ shiftKey }) =>
+                shiftKey ? selection.extend(creation.id) : selection.toggle(creation.id)
+            }
             type="button"
         >
-            <Check
-                aria-hidden
-                className={cn(
-                    'size-4 transition-[opacity,scale] duration-150 ease-out',
-                    selected ? 'scale-100 opacity-100' : 'scale-50 opacity-0',
-                )}
-                strokeWidth={3}
-            />
+            <Check aria-hidden className="stroke-3" size={16} />
         </button>
     )
 }
 
-/**
- * The picture itself, as a button: opening the piece is an action, and this
- * way it is reachable by keyboard and announced as one. `select-none` keeps a
- * Shift sweep from painting a text selection across the wall.
- */
-function TileFace({
-    image,
-    onActivate,
-}: {
-    readonly image: Creation
-    readonly onActivate: (event: MouseEvent<HTMLButtonElement>) => void
-}) {
-    const style = useMemo(() => ({ aspectRatio: ratioToCss(image.ratio) }), [image.ratio])
+function Actions({ creation }: { readonly creation: Creation }) {
+    const { putBack, remove } = useGallery()
+    const { save } = usePictureActions()
 
     return (
-        <button
-            className="relative block w-full cursor-pointer rounded-2xl outline-none select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-            onClick={onActivate}
-            type="button"
-        >
-            {image.kind === 'video' ? (
-                <TileVideo label={image.prompt} src={image.url} style={style} />
+        <TileActions>
+            {creation.deletedAt === undefined ? (
+                <>
+                    <LikeButton className="size-8" creation={creation} iconSize={16} />
+                    <TileButton
+                        icon={Download}
+                        label="Save"
+                        onClick={() => void save([creation])}
+                    />
+                    <TileButton
+                        icon={Trash2}
+                        label="Delete"
+                        onClick={() => remove([creation.id])}
+                    />
+                </>
             ) : (
-                <TileImage label={image.prompt} src={image.url} style={style} />
+                <>
+                    <TileButton
+                        icon={Undo2}
+                        label="Put back"
+                        onClick={() => putBack([creation.id])}
+                    />
+                    <DeleteForGood creations={[creation]}>
+                        <TileButton icon={Trash2} label="Delete for good" />
+                    </DeleteForGood>
+                </>
             )}
-
-            {image.kind === 'video' ? <DurationBadge seconds={image.durationSeconds ?? 0} /> : null}
-        </button>
+        </TileActions>
     )
 }
 
-/** The accent frame, hugging the picture's own edge. It rides the same hover
- * lift as the media so the two never shear. */
-function SelectedFrame({ selected }: { readonly selected: boolean }) {
+/** What a clip does while the pointer is on it. */
+function Preview({ clip }: { readonly clip: Blob }) {
+    return (
+        <video
+            autoPlay
+            className="absolute inset-0 size-full animate-appear object-cover"
+            muted
+            playsInline
+            src={urlOf(clip)}
+        />
+    )
+}
+
+/** Around a selected one, outside its edges. */
+function Ring({ isOn }: { readonly isOn: boolean }) {
     return (
         <span
-            aria-hidden
             className={cn(
-                'pointer-events-none absolute inset-0 rounded-2xl inset-ring-2 inset-ring-accent transition-[opacity,translate] duration-200 ease-out group-hover:-translate-y-0.5',
-                selected ? 'opacity-100' : 'opacity-0',
+                'pointer-events-none absolute -inset-1 rounded-sheet inset-ring-[2.5px] inset-ring-accent transition-[opacity,scale] duration-300 ease-pop',
+                !isOn && 'scale-97 opacity-0',
             )}
         />
     )
 }
 
-/** A creation, its selection state and hover controls. */
-export function GalleryTile({ actions, image, selected, selectionActive }: GalleryTileProps) {
-    const inTrash = image.deletedAt !== undefined
+function Made({ creation }: { readonly creation: Creation }) {
+    const { selection } = useGalleryView()
+    const go = useGo()
+    const [isPointedAt, setPointedAt] = useState(false)
+    const { deletedAt, id, image, kind, prompt } = creation
+    const isClip = kind === 'video'
+    // Only in the trash, and while others are selected.
+    const isToSelect = deletedAt !== undefined || selection.ids.length > 0
 
-    // One click, three meanings, checked in the order a photo library taught:
-    // Shift sweeps a range, ⌘ (or a selection already underway) toggles this
-    // tile, and a plain click on a quiet wall opens the piece. Something deleted
-    // has nothing to open, so there a plain click selects.
-    const activate = useCallback(
-        (event: MouseEvent<HTMLButtonElement>) => {
-            if (event.shiftKey) {
-                actions.select(image.id, 'range')
-            } else if (event.metaKey || event.ctrlKey || selectionActive || inTrash) {
-                actions.select(image.id, 'toggle')
-            } else {
-                actions.open(image.id)
-            }
-        },
-        [actions, image.id, inTrash, selectionActive],
-    )
+    const onClick = ({ ctrlKey, metaKey, shiftKey }: MouseEvent) => {
+        if (shiftKey) {
+            selection.extend(id)
+        } else if (metaKey || ctrlKey || isToSelect) {
+            selection.toggle(id)
+        } else {
+            go.to({ page: 'gallery', piece: id })
+        }
+    }
 
     return (
-        <div className="group relative" data-creation-id={image.id}>
-            {/* Selected, the whole tile shrinks as one piece — picture, frame
-                and checkmark together, nothing left floating at the old
-                bounds — revealing a sliver of canvas around it. */}
-            <div
-                className={cn(
-                    'relative transition-[scale] duration-200 ease-out',
-                    selected && 'scale-[0.94]',
-                )}
-            >
-                <TileFace image={image} onActivate={activate} />
-                <TileMetadata image={image} />
-                <SelectedFrame selected={selected} />
-                <SelectToggle
-                    image={image}
-                    onSelect={actions.select}
-                    selected={selected}
-                    selectionActive={selectionActive}
+        <div
+            className="absolute inset-0"
+            onPointerEnter={() => setPointedAt(isClip)}
+            onPointerLeave={() => setPointedAt(false)}
+        >
+            <Frame id={id} level="wall">
+                <Photo creation={creation} />
+                {isPointedAt ? <Preview clip={image} /> : null}
+            </Frame>
+            <Ring isOn={selection.has(id)} />
+            {isClip && !isPointedAt ? (
+                <Play
+                    aria-hidden
+                    className="pointer-events-none absolute bottom-3 left-3 fill-white text-white drop-shadow-icon"
+                    size={16}
                 />
-                <TileControls actions={actions} hidden={selectionActive} image={image} />
-            </div>
+            ) : null}
+            <OpenButton
+                about={prompt}
+                data-hold={id}
+                does={isToSelect ? 'Select' : 'Open'}
+                onClick={onClick}
+            />
+            <Tick creation={creation} />
+            <Actions creation={creation} />
+        </div>
+    )
+}
+
+/** One place on the wall. It slides to another when what is around it changes. */
+export function GalleryTile({ box, slot }: { readonly box: Place; readonly slot: Slot }) {
+    const go = useGo()
+    const tile = useRow(box.row)
+    const { creation, job, key } = slot
+
+    return (
+        <div
+            className={cn(
+                'group/tile @container/tile absolute top-0 left-0 transition-[translate,width,height,opacity] duration-450 ease-settle',
+                'has-data-flying:z-10 has-data-flying:transition-none in-data-away:opacity-0 in-data-away:duration-200 in-data-still:transition-none',
+            )}
+            ref={tile}
+            style={{ translate: `${box.x}px ${box.y}px`, width: box.width, height: box.height }}
+        >
+            {job ? (
+                <>
+                    <Frame id={key} level="wall">
+                        <Waiting job={job} />
+                    </Frame>
+                    <OpenButton
+                        about={job.prompt}
+                        onClick={() =>
+                            go.to(
+                                job.parentId === undefined
+                                    ? { page: 'run', run: job.runId }
+                                    : { page: 'gallery', piece: job.parentId },
+                            )
+                        }
+                    />
+                </>
+            ) : (
+                <Made creation={creation} />
+            )}
         </div>
     )
 }

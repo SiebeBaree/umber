@@ -55,8 +55,7 @@ test('the saved entry and its credentials land on disk owner-only', async () => 
     const connection = (await invoke(VAULT_CHANNELS.save, {
         providerId: 'openai',
         credentials: { apiKey: 'sk-test' },
-        keyTail: 'sk-test',
-    })) as { providerId: string; keyTail: string }
+    })) as { providerId: string }
 
     expect(connection.providerId).toBe('openai')
 
@@ -71,6 +70,45 @@ test('the saved entry and its credentials land on disk owner-only', async () => 
     const [renameOrder] = vi.mocked(fs.rename).mock.invocationCallOrder
     const [chmodOrder] = vi.mocked(fs.chmod).mock.invocationCallOrder
     expect(chmodOrder).toBeGreaterThan(renameOrder ?? 0)
+})
+
+test('what an older Umber wrote still works, and loses the end of the key at the next save', async () => {
+    const google = { addedAt: '2026-12-01', scheme: 'plain', payload: 'e30=' }
+    const old = { version: 1, entries: { google: { ...google, keyTail: 'x7Qd' } } }
+    fs.readFile.mockResolvedValue(JSON.stringify(old))
+
+    expect(await invoke(VAULT_CHANNELS.list)).toEqual([
+        { providerId: 'google', addedAt: '2026-12-01' },
+    ])
+    await invoke(VAULT_CHANNELS.save, { providerId: 'openai', credentials: { apiKey: 'sk-test' } })
+
+    const written: unknown = JSON.parse(vi.mocked(fs.writeFile).mock.calls[0]?.[1] ?? '')
+    expect(written).toMatchObject({ entries: { google } })
+    expect(JSON.stringify(written)).not.toContain('x7Qd')
+})
+
+test('two changes at once are both on disk', async () => {
+    const record = { addedAt: '2026-12-01', scheme: 'plain', payload: 'e30=' }
+    let disk = JSON.stringify({ version: 1, entries: { google: record, openai: record } })
+    let unfinished = ''
+    fs.readFile.mockImplementation(() => Promise.resolve(disk))
+    fs.writeFile.mockImplementation((_, data) => {
+        unfinished = data
+
+        return Promise.resolve()
+    })
+    fs.rename.mockImplementation(() => {
+        disk = unfinished
+
+        return Promise.resolve()
+    })
+
+    await Promise.all([
+        invoke(VAULT_CHANNELS.remove, 'google'),
+        invoke(VAULT_CHANNELS.remove, 'openai'),
+        invoke(VAULT_CHANNELS.save, { providerId: 'xai', credentials: { apiKey: 'test' } }),
+    ])
+    expect(await invoke(VAULT_CHANNELS.list)).toMatchObject([{ providerId: 'xai' }])
 })
 
 test('saving null credentials is rejected and writes nothing', async () => {

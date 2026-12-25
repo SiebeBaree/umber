@@ -3,6 +3,7 @@ import {
     access,
     constants,
     copyFile,
+    lstat,
     mkdir,
     readdir,
     readFile,
@@ -20,11 +21,11 @@ import type { AgentApp } from '@umber/ui/mcp'
 import { MCP_URL } from '../../shared/mcp'
 
 /**
- * The agent apps on this computer, and adding Umber to them.
+ * The agent apps on this computer, and adding Umber to them or taking it out.
  *
  * Claude Code and Codex have a command for this, so that is what runs, exactly
  * as the setup text for other apps gives it. Cursor only has its settings file.
- * Nothing changes until the person presses Connect.
+ * Nothing changes until the person asks for it.
  */
 
 const NAME = 'umber'
@@ -118,29 +119,48 @@ async function codexAddress(): Promise<unknown> {
 const cursorFolder = () => join(homedir(), '.cursor')
 const cursorSettings = () => join(cursorFolder(), 'mcp.json')
 
+type Servers = Readonly<Record<string, unknown>>
+
+function isThere(path: string): Promise<boolean> {
+    return lstat(path).then(
+        () => true,
+        () => false,
+    )
+}
+
 /**
- * Adds Umber to Cursor's settings and leaves everything else as it was. The old
- * file stays next to it as a backup, and the new one only takes its place once
- * it is complete.
+ * The file to replace, or null when there is none yet. Dotfiles are often links,
+ * and replacing the file behind one keeps the link. Rejects for a link to nothing
+ * and for a file that is write protected, which a replacement would get around.
  */
-async function connectCursor(): Promise<void> {
+async function cursorFile() {
+    if (!(await isThere(cursorSettings()))) return null
+    const path = await realpath(cursorSettings())
+    await access(path, constants.W_OK)
+    const { mode } = await stat(path)
+    return { path, mode: mode & 0o777, text: await readFile(path, 'utf8') }
+}
+
+/**
+ * Changes the servers in Cursor's settings and leaves everything else as it was.
+ * The first file it ever replaced stays next to it as a backup, and the new one
+ * only takes its place once it is complete.
+ */
+async function changeCursor(change: (servers: Servers) => Servers): Promise<void> {
     await mkdir(cursorFolder(), { recursive: true })
-    // Dotfiles are often links. Replacing the file behind one keeps the link.
-    const path = await realpath(cursorSettings()).catch(() => cursorSettings())
-    const before = await stat(path).catch(() => null)
-    const text = before === null ? '{}' : await readFile(path, 'utf8')
+    const before = await cursorFile()
+    const { mode, path, text } = before ?? { path: cursorSettings(), mode: 0o600, text: '{}' }
     const settings: unknown = JSON.parse(text)
     // Written by hand in a way this does not understand, so it is left alone.
     if (!isRecord(settings)) throw new Error('Cursor settings are not an object')
     const servers = settings['mcpServers'] ?? {}
     if (!isRecord(servers)) throw new Error('Cursor servers are not an object')
-    if (before !== null) await copyFile(path, `${path}.umber-backup`)
-    const next = { ...settings, mcpServers: { ...servers, [NAME]: { url: MCP_URL } } }
+    const backup = `${path}.umber-backup`
+    if (before !== null && !(await isThere(backup))) await copyFile(path, backup)
+    const next = { ...settings, mcpServers: change(servers) }
     const indent = /^[\t ]+/mu.exec(text)?.[0] ?? '  '
     const temporary = `${path}.umber-tmp`
-    await writeFile(temporary, `${JSON.stringify(next, null, indent)}\n`, {
-        mode: before === null ? 0o600 : before.mode & 0o777,
-    })
+    await writeFile(temporary, `${JSON.stringify(next, null, indent)}\n`, { mode })
     await rename(temporary, path)
 }
 
@@ -149,6 +169,7 @@ interface Connector extends Pick<AgentApp, 'id' | 'name'> {
     /** The address it has for Umber now. Rejects or resolves with undefined when it has none. */
     readonly address: () => Promise<unknown>
     readonly connect: () => Promise<unknown>
+    readonly disconnect: () => Promise<unknown>
 }
 
 const CONNECTORS: readonly Connector[] = [
@@ -168,6 +189,7 @@ const CONNECTORS: readonly Connector[] = [
                 NAME,
                 MCP_URL,
             ]),
+        disconnect: () => runCommand('claude', ['mcp', 'remove', '--scope', 'user', NAME]),
     },
     {
         id: 'codex',
@@ -175,6 +197,7 @@ const CONNECTORS: readonly Connector[] = [
         installed: async () => (await findCommand('codex')) !== undefined,
         address: codexAddress,
         connect: () => runCommand('codex', ['mcp', 'add', NAME, '--url', MCP_URL]),
+        disconnect: () => runCommand('codex', ['mcp', 'remove', NAME]),
     },
     {
         id: 'cursor',
@@ -185,7 +208,8 @@ const CONNECTORS: readonly Connector[] = [
                 () => false,
             ),
         address: async () => addressIn(await readJson(cursorSettings())),
-        connect: connectCursor,
+        connect: () => changeCursor((servers) => ({ ...servers, [NAME]: { url: MCP_URL } })),
+        disconnect: () => changeCursor(({ [NAME]: _, ...others }) => others),
     },
 ]
 
@@ -201,10 +225,20 @@ export async function listAgentApps(): Promise<readonly AgentApp[]> {
     return apps.flat()
 }
 
-/** Adds Umber to one app. Resolves with the list as it is afterwards. */
-export async function connectAgentApp(app: unknown): Promise<readonly AgentApp[]> {
+function connectorOf(app: unknown): Connector {
     const connector = CONNECTORS.find(({ id }) => id === app)
     if (connector === undefined) throw new Error('Unknown agent app')
-    await connector.connect()
+    return connector
+}
+
+/** Adds Umber to one app. Resolves with the list as it is afterwards. */
+export async function connectAgentApp(app: unknown): Promise<readonly AgentApp[]> {
+    await connectorOf(app).connect()
+    return await listAgentApps()
+}
+
+/** Takes Umber out of one app. Resolves with the list as it is afterwards. */
+export async function disconnectAgentApp(app: unknown): Promise<readonly AgentApp[]> {
+    await connectorOf(app).disconnect()
     return await listAgentApps()
 }

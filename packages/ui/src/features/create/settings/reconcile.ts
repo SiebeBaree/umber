@@ -9,7 +9,7 @@ import {
     type GenerationMode,
     type Model,
 } from '../catalog'
-import type { ModeSettings } from './schema'
+import type { ModeSettings, RunSettings, StoredSettings } from './schema'
 
 /** Keeps a remembered choice when the model still offers it, otherwise the model's first option. */
 function keepOrReset<Option extends string>(
@@ -36,7 +36,7 @@ function nearestDuration(remembered: number, options: readonly number[]): number
  * anything it does not falls back to that model's own default rather than
  * silently sending an unsupported request.
  */
-export function reconcileToModel(settings: ModeSettings, model: Model): ModeSettings {
+export function reconcileToModel(settings: StoredSettings, model: Model): ModeSettings {
     const aspectRatio =
         settings.aspectRatio === 'first-image' && isImageModel(model) && model.references.max > 0
             ? 'first-image'
@@ -103,21 +103,31 @@ export function modelFor(
     return [...picks, ...newest].find((model) => runs(model)) ?? chosen
 }
 
+/** What a model starts on while nobody has chosen anything. */
+export function defaultSettingsFor(model: Model): RunSettings {
+    const { aspectRatios, resolutions } = model
+
+    return {
+        ...reconcileToModel(
+            {
+                modelId: model.id,
+                aspectRatio: aspectRatios[0],
+                resolution: resolutions[0],
+                // The balanced tier, not the cheapest: a first render should look
+                // like the model's work, and the price is shown before it runs.
+                quality: 'medium',
+                outputCount: 1,
+                durationSeconds: isImageModel(model)
+                    ? 5
+                    : (durationOptions(model.durations)[0] ?? 5),
+            },
+            model,
+        ),
+        aspectRatio: aspectRatios[0],
+    }
+}
+
 /** A mode's settings from scratch, used on first launch and as the parse fallback. */
 export function defaultModeSettings(mode: GenerationMode): ModeSettings {
-    const model = defaultModel(mode)
-
-    return reconcileToModel(
-        {
-            modelId: model.id,
-            aspectRatio: model.aspectRatios[0],
-            resolution: model.resolutions[0],
-            // The balanced tier, not the cheapest: a first render should look
-            // like the model's work, and the price is shown before it runs.
-            quality: 'medium',
-            outputCount: 1,
-            durationSeconds: isImageModel(model) ? 5 : (durationOptions(model.durations)[0] ?? 5),
-        },
-        model,
-    )
+    return defaultSettingsFor(defaultModel(mode))
 }

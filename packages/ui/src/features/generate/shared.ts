@@ -193,27 +193,6 @@ export function downloadAll(
     )
 }
 
-export function decodeBase64Blob(b64: string, mimeType: string): Blob {
-    const bytes = Uint8Array.from(atob(b64), (character) => character.codePointAt(0) ?? 0)
-
-    return new Blob([bytes], { type: mimeType })
-}
-
-/** A `File` as base64, for APIs that take reference images inline. */
-export async function encodeBase64(file: File): Promise<string> {
-    const bytes = new Uint8Array(await file.arrayBuffer())
-
-    let binary = ''
-    // Chunked: spreading a multi-megabyte image into one call overflows the
-    // argument limit.
-    const CHUNK = 0x8000
-    for (let offset = 0; offset < bytes.length; offset += CHUNK) {
-        binary += String.fromCodePoint(...bytes.subarray(offset, offset + CHUNK))
-    }
-
-    return btoa(binary)
-}
-
 const DOWNLOAD_TRIES = 3
 
 /**
@@ -290,11 +269,4 @@ export function nearestSize(ratio: AspectRatio, sizes: readonly string[], separa
     }
 
     return best
-}
-
-/** A `File` as a `data:` URI, for APIs that take reference images by URL. */
-export async function encodeDataUri(file: File): Promise<string> {
-    const type = file.type === '' ? 'image/png' : file.type
-
-    return `data:${type};base64,${await encodeBase64(file)}`
 }

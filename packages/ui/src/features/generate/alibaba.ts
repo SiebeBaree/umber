@@ -1,5 +1,6 @@
 import { httpFetch } from '../../lib/http'
 import { pixelSize, type AspectRatio } from '../create/catalog'
+import { encodeDataUri } from './base64'
 import {
     AccessError,
     GenerationError,
@@ -8,7 +9,7 @@ import {
     unexpectedError,
 } from './errors'
 import type { EngineRequest } from './request'
-import { downloadAll, encodeDataUri, fanOut, readJson } from './shared'
+import { downloadAll, fanOut, readJson } from './shared'
 
 /**
  * Alibaba Model Studio (DashScope), image side: Qwen, Wan and Z-Image over
@@ -90,7 +91,7 @@ async function toGenerationError(response: Response): Promise<GenerationError> {
 
     if (response.status === 429) {
         return new GenerationError(
-            'Alibaba is rate limiting this key. Give it a moment and try again.',
+            'Alibaba is getting too many requests from this key. Wait a minute and try again.',
         )
     }
 
@@ -117,7 +118,7 @@ async function multimodalBody(request: EngineRequest): Promise<Record<string, un
     const zimage = request.modelId === 'z-image-turbo'
     if (wan && request.resolution === '4K' && request.references.length > 0) {
         throw new GenerationError(
-            'Wan image editing supports up to 2K. Choose 2K or remove the references.',
+            'With pictures attached, Wan makes up to 2K. Choose 2K or remove the pictures.',
         )
     }
     const references = await Promise.all(request.references.map(encodeDataUri))
@@ -187,7 +188,7 @@ async function generateMultimodalImages(request: EngineRequest): Promise<Blob[]>
         .filter((url): url is string => typeof url === 'string' && url !== '')
 
     if (urls.length === 0) {
-        throw new GenerationError('Alibaba returned no image for this prompt.')
+        throw new GenerationError('Alibaba returned no picture for this prompt.')
     }
 
     request.onAccepted?.()
@@ -199,7 +200,7 @@ export function generateAlibabaImages(request: EngineRequest): Promise<Blob[]> {
     if (request.modelId === 'z-image-turbo') {
         return fanOut(request, async (one) => {
             const [image] = await generateMultimodalImages({ ...one, count: 1 })
-            if (image === undefined) throw new GenerationError('Alibaba returned no image.')
+            if (image === undefined) throw new GenerationError('Alibaba returned no picture.')
             return image
         })
     }

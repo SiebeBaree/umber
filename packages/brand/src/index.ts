@@ -10,7 +10,7 @@
  * so a consumer never has to teach its own compiler what an SVG is.
  *
  * Which to use:
- *   • `UMBER_LOCKUP` — mark plus wordmark. The default for app chrome.
+ *   • `UMBER_LOCKUP` — mark plus wordmark, for where Umber has to say its name.
  *   • `UMBER_LOCKUP_DARK` — the same, lettered light, for dark surfaces.
  *   • `UMBER_MARK` — the koi alone, where the name is already nearby.
  *   • `UMBER_MARK_MONO` — single colour, for one-colour contexts.

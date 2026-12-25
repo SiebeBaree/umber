@@ -71,7 +71,7 @@ const FREE_QUOTA =
     'Quota exceeded for metric: generate_content_free_tier_requests, limit: 0, model: gemini-3-pro-image'
 
 test.each([
-    [FREE_QUOTA, 'has no image quota yet. Turn on billing in Google AI Studio.'],
+    [FREE_QUOTA, 'makes no pictures with this key yet. Turn on billing in Google AI Studio.'],
     ['Resource has been exhausted, GenerateRequestsPerMinute-PaidTier3', 'Wait a minute'],
 ])('a full quota on an image: %s', async (message, sentence) => {
     vi.mocked(httpFetch).mockResolvedValueOnce(
@@ -90,6 +90,6 @@ test('a video finds out about its quota only after Google took it', async () => 
             }),
         )
     await expect(runGeneration(modelRequest('gemini-omni-flash'))).rejects.toThrow(
-        'has no video quota yet',
+        'makes no video with this key yet',
     )
 })

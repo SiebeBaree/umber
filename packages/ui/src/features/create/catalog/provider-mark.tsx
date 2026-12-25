@@ -1,9 +1,11 @@
 import { cn } from '../../../lib/cn'
 import { PROVIDER_LOGOS } from './logos'
-import type { CompanyId } from './types'
+
+/** By any id there is, because stored creations can carry one Umber does not know any more. */
+const LOGOS: Readonly<Record<string, { readonly __html: string } | undefined>> = PROVIDER_LOGOS
 
 interface ProviderMarkProps {
-    readonly provider: CompanyId
+    readonly provider: string
     readonly className?: string | undefined
 }
 
@@ -14,14 +16,18 @@ interface ProviderMarkProps {
  * gallery under its id.
  */
 export function ProviderMark({ className, provider }: ProviderMarkProps) {
-    if (!Object.hasOwn(PROVIDER_LOGOS, provider)) return null
+    const logo = LOGOS[provider]
+
+    if (logo === undefined) {
+        return null
+    }
 
     return (
         <span
             aria-hidden
             className={cn('inline-flex shrink-0 [&>svg]:size-full', className)}
             // Build-time constants from the logo files, never user input.
-            dangerouslySetInnerHTML={PROVIDER_LOGOS[provider]}
+            dangerouslySetInnerHTML={logo}
         />
     )
 }

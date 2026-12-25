@@ -52,7 +52,7 @@ interface IdeogramResponse {
 function toGenerationError(response: Response): GenerationError {
     if (response.status === 429) {
         return new GenerationError(
-            'Ideogram is rate limiting this key. Give it a moment and try again.',
+            'Ideogram is getting too many requests from this key. Wait a minute and try again.',
         )
     }
 
@@ -84,7 +84,7 @@ async function urlsOf(response: Response): Promise<readonly string[]> {
         throw new GenerationError(
             filtered
                 ? 'Ideogram declined this prompt as against its usage policies.'
-                : 'Ideogram returned no images for this prompt.',
+                : 'Ideogram returned no picture for this prompt.',
         )
     }
 
@@ -142,7 +142,7 @@ async function generateOneV4(request: EngineRequest): Promise<Blob> {
     const [url] = await urlsOf(response)
 
     if (url === undefined) {
-        throw new GenerationError('Ideogram returned no images for this prompt.')
+        throw new GenerationError('Ideogram returned no picture for this prompt.')
     }
 
     request.onAccepted?.()
@@ -154,7 +154,7 @@ function generateV4(request: EngineRequest): Promise<Blob[]> {
     if (request.references.length > 0) {
         return Promise.reject(
             new GenerationError(
-                'Ideogram 4.0 cannot take reference images. Use Ideogram V3 for those.',
+                'Ideogram 4.0 takes no pictures. Remove them or switch to Ideogram V3.',
             ),
         )
     }

@@ -38,7 +38,8 @@ export default function PricesPage() {
             <PageSection title="Your bill">
                 <p>
                     Whoever sold you the key sends the bill, and a prompt can cost a fraction of a
-                    cent on top. Umber shows the price before every run.
+                    cent on top. Umber shows the price before you send. Higgsfield publishes none,
+                    so its models are not in these lists and you see the price after the run.
                 </p>
                 <p>
                     <TextLink href={PAGES.yourOwnKey.path}>
