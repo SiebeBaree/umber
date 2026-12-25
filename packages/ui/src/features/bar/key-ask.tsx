@@ -124,8 +124,6 @@ function OwnKey({ makers }: { readonly makers: readonly KeyProvider[] }) {
 /** Where a key comes from: a sign-in at OpenRouter, or one someone already has. */
 export function KeyAsk({ lead, sellers }: Ask) {
     const [isPasting, setPasting] = useState(false)
-    const others = sellers.filter(({ id }) => id !== 'openrouter')
-    const makers = others.length === 0 ? sellers : others
 
     return (
         <div
@@ -133,12 +131,12 @@ export function KeyAsk({ lead, sellers }: Ask) {
             data-asking
         >
             <p className="px-2.5 pb-2 text-soft">{lead}</p>
-            {others.length < sellers.length ? <OpenRouterWay /> : null}
+            {sellers.some(({ id }) => id === 'openrouter') ? <OpenRouterWay /> : null}
             {isPasting ? (
-                <OwnKey makers={makers} />
+                <OwnKey makers={sellers} />
             ) : (
                 <Way
-                    aside={named(makers)}
+                    aside={named(sellers)}
                     icon={<KeyRound aria-hidden size={20} />}
                     onClick={() => setPasting(true)}
                 >

@@ -72,6 +72,21 @@ test('the saved entry and its credentials land on disk owner-only', async () => 
     expect(chmodOrder).toBeGreaterThan(renameOrder ?? 0)
 })
 
+test('what an older Umber wrote still works, and loses the end of the key at the next save', async () => {
+    const google = { addedAt: '2026-12-01', scheme: 'plain', payload: 'e30=' }
+    const old = { version: 1, entries: { google: { ...google, keyTail: 'x7Qd' } } }
+    fs.readFile.mockResolvedValue(JSON.stringify(old))
+
+    expect(await invoke(VAULT_CHANNELS.list)).toEqual([
+        { providerId: 'google', addedAt: '2026-12-01' },
+    ])
+    await invoke(VAULT_CHANNELS.save, { providerId: 'openai', credentials: { apiKey: 'sk-test' } })
+
+    const written: unknown = JSON.parse(vi.mocked(fs.writeFile).mock.calls[0]?.[1] ?? '')
+    expect(written).toMatchObject({ entries: { google } })
+    expect(JSON.stringify(written)).not.toContain('x7Qd')
+})
+
 test('saving null credentials is rejected and writes nothing', async () => {
     await expect(
         invoke(VAULT_CHANNELS.save, { providerId: 'openai', credentials: null }),

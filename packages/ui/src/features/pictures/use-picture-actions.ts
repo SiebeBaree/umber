@@ -23,26 +23,51 @@ async function asPng(image: Blob): Promise<Blob> {
 }
 
 /**
- * Asks where they go and writes them there, one at a time, so a large selection
- * is never in memory at once. Null when someone changed their mind.
+ * Writes them there one at a time, so a large selection is never in memory at
+ * once. Says how many went.
  */
+async function saveEach(library: LibraryBridge, place: string, creations: readonly Creation[]) {
+    let count = 0
+
+    for (const creation of creations) {
+        try {
+            // oxlint-disable-next-line no-await-in-loop
+            await library.saveCopy(place, await libraryFile(creation))
+            count += 1
+        } catch {
+            // One that will not go does not stop the others, and the count tells.
+        }
+    }
+
+    if (count === 0) {
+        throw new Error('None of them could be saved')
+    }
+
+    return count
+}
+
+/** Asks where they go and puts them there. The place is null when someone changed their mind. */
 async function saveCopies(library: LibraryBridge, creations: readonly Creation[]) {
     const [only, ...others] = creations
 
     if (only !== undefined && others.length === 0) {
-        return library.saveAs(await libraryFile(only))
+        const place = await library.saveAs(await libraryFile(only))
+
+        return { place, count: place === null ? 0 : 1 }
     }
 
     const place = await library.choosePlace()
 
-    if (place !== null) {
-        for (const creation of creations) {
-            // oxlint-disable-next-line no-await-in-loop
-            await library.saveCopy(place, await libraryFile(creation))
-        }
+    return { place, count: place === null ? 0 : await saveEach(library, place, creations) }
+}
+
+/** "Saved", "Saved 3 pictures" or "Saved 2 of 3 pictures". */
+function savedTitle(count: number, wanted: number): string {
+    if (wanted === 1) {
+        return 'Saved'
     }
 
-    return place
+    return `Saved ${count === wanted ? '' : `${count} of `}${pictureCount(wanted)}`
 }
 
 /** What a website can do instead of writing to a folder. */
@@ -54,7 +79,7 @@ interface PictureActions {
     /** Makes it a favourite, or no longer. */
     readonly like: (creation: Creation) => void
     readonly copy: (creation: Creation) => void
-    /** Puts copies wherever someone likes. Says whether that happened. */
+    /** Puts copies wherever someone likes. Says whether all of them are there. */
     readonly save: (creations: readonly Creation[]) => Promise<boolean>
 }
 
@@ -64,20 +89,19 @@ function useSaveCopies() {
 
     return async (library: LibraryBridge, creations: readonly Creation[]) => {
         const { length } = creations
-        const title = length === 1 ? 'Saved' : `Saved ${pictureCount(length)}`
 
         try {
-            const place = await saveCopies(library, creations)
+            const { count, place } = await saveCopies(library, creations)
 
             if (place !== null) {
                 notify({
-                    title,
+                    title: savedTitle(count, length),
                     lifetime: PASSING_MS,
                     action: { label: 'Show', run: () => void library.showCopy(place) },
                 })
             }
 
-            return place !== null
+            return count === length
         } catch {
             notify({ title: 'Umber could not save there', body: 'Pick another place.' })
 

@@ -59,6 +59,15 @@ test('someone who picks no place keeps the selection', async () => {
     expect([says('Saved'), says('2 pictures')]).toEqual([false, true])
 })
 
+test('one that will not go does not stop the others', async () => {
+    choosePlace.mockResolvedValue('the desktop')
+    saveCopy.mockRejectedValueOnce(new Error('unreadable'))
+    await press('Save', find('[data-bar]'))
+
+    expect(saveCopy).toHaveBeenCalledTimes(2)
+    expect([says('Saved 1 of 2 pictures'), says('Find a picture')]).toEqual([true, false])
+})
+
 test('a place that cannot be written says so', async () => {
     choosePlace.mockResolvedValue('the desktop')
     saveCopy.mockRejectedValue(new Error('disk full'))

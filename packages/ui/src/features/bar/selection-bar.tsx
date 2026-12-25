@@ -47,11 +47,31 @@ function InFolder() {
     )
 }
 
+/** Asks where to. Someone who changes their mind there keeps the selection. */
+function Save() {
+    const { selected, selection } = useGalleryView()
+    const { save } = usePictureActions()
+    const [isSaving, setSaving] = useState(false)
+
+    const saveSelected = async () => {
+        setSaving(true)
+        const isSaved = await save(selected)
+        setSaving(false)
+
+        if (isSaved) {
+            selection.clear()
+        }
+    }
+
+    return (
+        <Act disabled={isSaving} icon={Download} label="Save" onClick={() => void saveSelected()} />
+    )
+}
+
 /** What can be done with every selected picture at once. */
 export function SelectionBar() {
     const { selected, selection, tab } = useGalleryView()
     const { putBack, remove } = useGallery()
-    const { save } = usePictureActions()
     const { take } = useCreate()
     const { clear, ids } = selection
 
@@ -59,13 +79,6 @@ export function SelectionBar() {
     const andClear = (act: () => void) => () => {
         act()
         clear()
-    }
-
-    /** Someone can still change their mind about where. */
-    const saveSelected = async () => {
-        if (await save(selected)) {
-            clear()
-        }
     }
 
     return (
@@ -84,7 +97,7 @@ export function SelectionBar() {
                 <>
                     <Act icon={ImagePlus} label="Use" onClick={andClear(() => take(selected))} />
                     <InFolder />
-                    <Act icon={Download} label="Save" onClick={() => void saveSelected()} />
+                    <Save />
                     <Act icon={Trash2} label="Delete" onClick={andClear(() => remove(ids))} />
                 </>
             )}

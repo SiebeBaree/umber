@@ -4,8 +4,8 @@ import { findModel } from '../catalog'
 import type { Choices, ModeSettings } from './schema'
 
 /**
- * What a creation was made with, as far as it is known. A model that is gone
- * and the tools are left out, which leaves the composer on a model of its own.
+ * What a creation was made with, as far as it is known. A model that is gone is
+ * left out, which leaves the composer on a model of its own.
  */
 function settingsOf({
     durationSeconds,

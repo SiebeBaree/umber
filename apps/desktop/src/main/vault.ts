@@ -11,9 +11,9 @@ import { rendererOnly } from './ipc-guard'
  *
  * Secrets are encrypted with `safeStorage` — the OS keychain's key, so the
  * file on disk is useless off this machine — and kept in one JSON file in
- * `userData`. Only the provider and the date are stored in the clear. Where the OS offers no keystore (some Linux setups) the
- * payload falls back to plain base64, marked as such, which is still no worse
- * than what those setups' browsers do.
+ * `userData`. Only the provider and the date are stored in the clear. Where the OS
+ * offers no keystore (some Linux setups) the payload falls back to plain base64,
+ * marked as such, which is still no worse than what those setups' browsers do.
  */
 
 interface VaultRecord {
@@ -37,12 +37,23 @@ function vaultPath(): string {
     return join(app.getPath('userData'), 'vault.json')
 }
 
+/**
+ * Umber 0.6 and older also wrote the end of each key, in the clear. Only what is
+ * named here is taken along, so that is gone the next time the file is written.
+ */
+function withoutTail({ addedAt, payload, scheme }: VaultRecord): VaultRecord {
+    return { addedAt, payload, scheme }
+}
+
 async function readVault(): Promise<VaultFile> {
     try {
         const raw = await readFile(vaultPath(), 'utf8')
-        const parsed = JSON.parse(raw) as VaultFile
+        const { entries, version } = JSON.parse(raw) as VaultFile
+        const known = Object.entries(entries).map(
+            ([providerId, record]) => [providerId, withoutTail(record)] as const,
+        )
 
-        return parsed.version === 1 && typeof parsed.entries === 'object' ? parsed : EMPTY
+        return version === 1 ? { version, entries: Object.fromEntries(known) } : EMPTY
     } catch {
         // Missing file on first run; anything unreadable starts fresh too.
         return EMPTY

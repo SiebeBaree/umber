@@ -9,7 +9,7 @@ import {
 } from './errors'
 import type { KeyVerification } from './openai'
 import type { EngineRequest } from './request'
-import { awaitJob, fanOut, fetchBinary, readJson, submitOrResume } from './shared'
+import { awaitJob, fanOut, fetchBinary, readJson, submitOrResume, wait } from './shared'
 
 /**
  * The Higgsfield API: hand a run in, ask about it until it is done, download
@@ -20,6 +20,9 @@ import { awaitJob, fanOut, fetchBinary, readJson, submitOrResume } from './share
  */
 
 const API_ROOT = 'https://api.higgsfield.ai'
+
+/** How long a finished file waits for its price. */
+const PRICE_MS = 5000
 
 const ENDPOINTS: Readonly<Record<string, string>> = {
     'soul-v2': 'higgsfield-ai/soul/v2/standard',
@@ -122,21 +125,16 @@ async function readFileUrl(response: Response): Promise<string | null> {
     return url
 }
 
-/**
- * Higgsfield publishes no prices and a finished run does not name its own, so
- * the price is asked for. Without an answer the run just has none.
- */
-async function reportCharge(request: EngineRequest): Promise<void> {
+/** Higgsfield publishes no prices and a finished run does not name its own, so it is asked for. */
+async function askPrice(request: EngineRequest): Promise<number | undefined> {
     const response = await httpFetch(`${API_ROOT}/estimate/${endpointOf(request)}`, {
         headers: headersOf(request.credentials),
         json: bodyOf(request),
     }).catch(() => null)
     const price = response?.ok === true ? await readJson(response) : null
-    const usd = Number((price as { readonly usd?: string } | null)?.usd)
+    const usd = (price as { readonly usd?: string } | null)?.usd
 
-    if (Number.isFinite(usd)) {
-        request.onCharged?.(usd)
-    }
+    return typeof usd === 'string' ? Number(usd) : undefined
 }
 
 /** Waits for a run that was handed in and downloads it. Only a finished one is charged for. */
@@ -149,7 +147,12 @@ async function collect(request: EngineRequest, id: string, fallbackType: string)
         minutes: 20,
         read: readFileUrl,
     })
-    await reportCharge(request)
+    // The file is paid for and has to come in, so without an answer the run just has no price.
+    const usd = await Promise.race([askPrice(request), wait(PRICE_MS)])
+
+    if (usd !== undefined && Number.isFinite(usd)) {
+        request.onCharged?.(usd)
+    }
 
     return fetchBinary('Higgsfield', url, fallbackType)
 }

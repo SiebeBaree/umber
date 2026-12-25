@@ -38,7 +38,7 @@ Umber downloads new versions in the background and asks before it restarts.
 ## What it does
 
 - **Many models, one composer.** Nano Banana 3, GPT Image 2.6, FLUX, Seedream, Ideogram and Recraft for images. Seedance, Kling, Omni Flash, Wan and Gen-4.5 for video. Send one prompt to a few of them and keep the best.
-- **The price first.** The send button says what a run costs before you press it.
+- **The price first.** The send button says what a run costs before you press it, for every maker that publishes its prices.
 - **Agents.** Umber has a local MCP server for Claude Code, Codex, Cursor and other agents on your computer.
 
 ## Use it from Claude Code or Codex

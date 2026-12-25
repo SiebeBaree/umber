@@ -59,7 +59,8 @@ export function KeysTab() {
     const title = connections.length === 0 ? 'Pick a maker to start with' : 'Add another maker'
 
     const onSaved: OnSaved = (id) => {
-        setOpen(undefined)
+        // Someone can be at the next one already, while this one was being checked.
+        setOpen((now) => (now?.id === id ? undefined : now))
         notify({ title: `${findKeyProvider(id).name} is connected`, lifetime: BRIEF_MS })
     }
 

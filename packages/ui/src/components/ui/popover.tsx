@@ -25,6 +25,11 @@ function walk(event: KeyboardEvent<HTMLElement>) {
     const at = rows.findIndex((row) => row === document.activeElement)
     const by = event.key === 'ArrowDown' ? 1 : -1
 
+    // A panel of text scrolls.
+    if (rows.length === 0) {
+        return
+    }
+
     event.preventDefault()
     rows.at(at === -1 && by === -1 ? -1 : (at + by) % rows.length)?.focus()
 }

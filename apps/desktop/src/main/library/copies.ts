@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { rm, writeFile } from 'node:fs/promises'
-import { dirname } from 'node:path'
+import { rename, rm, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 
 import type { LibraryFile } from '@umber/ui/library'
 import { BrowserWindow, dialog, shell } from 'electron'
@@ -41,6 +41,21 @@ function readyToWrite({ bytes, details }: LibraryFile) {
     return { ...media, stem: fileStem(details.prompt, details.createdAt) }
 }
 
+/**
+ * Gives the file its name once all of it is on the disk, so a full disk never
+ * leaves half a picture, or costs someone the file they were replacing.
+ */
+async function writeWhole(path: string, file: Uint8Array): Promise<void> {
+    const unfinished = join(dirname(path), `.${randomUUID()}.tmp`)
+    try {
+        await writeFile(unfinished, file, { flush: true })
+        await rename(unfinished, path)
+    } catch (error: unknown) {
+        await rm(unfinished, { force: true })
+        throw error
+    }
+}
+
 /** What a dialog hangs on, so nothing else can be pressed while it is open. */
 function umberWindow(): BrowserWindow {
     const [window] = BrowserWindow.getAllWindows()
@@ -57,7 +72,7 @@ export async function saveAs(source: LibraryFile): Promise<string | null> {
         filters: [{ name: extension.toUpperCase(), extensions: [extension] }],
     })
     if (canceled) return null
-    await writeFile(filePath, file)
+    await writeWhole(filePath, file)
     return remember({ folder: dirname(filePath), shown: filePath })
 }
 
@@ -77,7 +92,7 @@ export async function saveCopy(id: string, source: LibraryFile): Promise<void> {
     const { extension, file, stem } = readyToWrite(source)
     const path = await claimName(folder, stem, extension)
     try {
-        await writeFile(path, file)
+        await writeWhole(path, file)
     } catch (error: unknown) {
         await rm(path, { force: true })
         throw error

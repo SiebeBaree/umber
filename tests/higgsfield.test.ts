@@ -82,6 +82,21 @@ test('a video goes on from its ticket, without being handed in again', async () 
     })
 })
 
+test('a picture that is paid for does not wait for a price that never comes', async () => {
+    const onCharged = vi.fn<(usd: number) => void>()
+    answers(taken, { status: 'completed', images: [{ url: FILE }] })
+    vi.mocked(httpFetch)
+        .mockReturnValueOnce(new Promise(() => {}))
+        .mockResolvedValueOnce(new Response('picture'))
+
+    vi.useFakeTimers()
+    const run = runGeneration(modelRequest('soul-v2', { credentials, onCharged }))
+    await vi.runAllTimersAsync()
+
+    expect(await (await run)[0]?.text()).toBe('picture')
+    expect(onCharged).not.toHaveBeenCalled()
+})
+
 test.each([
     ['nsfw', 'content rules'],
     ['failed', 'could not make this one'],

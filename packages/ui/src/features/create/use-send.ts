@@ -179,10 +179,10 @@ function useSayWhyNot() {
                     run: () => go.to({ page: 'settings', tab: 'keys' }),
                 },
             }),
-        isOther: ({ model }: Told) =>
+        isOther: ({ model, total }: Told) =>
             say({
                 title: `Your key runs ${model}`,
-                body: 'The price is in the bar. Press Enter to go on.',
+                body: `${total === null ? '' : 'The price is in the bar. '}Press Enter to go on.`,
             }),
     }
 }
