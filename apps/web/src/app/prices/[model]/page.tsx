@@ -71,7 +71,7 @@ const samePrices = (a: Seller, b: Seller) => JSON.stringify(a.rows) === JSON.str
 
 function SellerSection({ first, seller }: { first: Seller; seller: Seller }) {
     const { model, name, rows, via } = seller
-    const consolePage = KEY_PROVIDERS.find((provider) => provider.id === via)?.console
+    const consoleUrl = KEY_PROVIDERS.find((provider) => provider.id === via)?.consoleUrl
     const extra =
         model.kind === 'video' && model.inputImagePrice?.each ? model.inputImagePrice : null
 
@@ -92,9 +92,9 @@ function SellerSection({ first, seller }: { first: Seller; seller: Seller }) {
                 </p>
             )}
             {SELLER_NOTES[via] && <p>{SELLER_NOTES[via]}</p>}
-            {consolePage && (
+            {consoleUrl && (
                 <p>
-                    <TextLink href={consolePage.url}>Get the key</TextLink>
+                    <TextLink href={consoleUrl}>Get the key</TextLink>
                 </p>
             )}
         </PageSection>

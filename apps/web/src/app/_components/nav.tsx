@@ -6,14 +6,13 @@ import { Logo } from './logo'
 
 const LINKS = [
     { href: PAGES.claudeCode.path, label: 'Claude Code' },
-    { href: '/#templates', label: 'Templates' },
     { href: '/#pricing', label: 'Pricing' },
     { href: '/#models', label: 'Models' },
     { href: '/#faq', label: 'FAQ' },
 ]
 
 /*
- * The app's header, as a site nav: the lockup on the left, a centred glass
+ * The site's nav: the lockup on the left, a centred glass
  * pill of links and round glass buttons on the right. The glass reads the
  * same on every theme, so the bar needs no background of its own.
  */

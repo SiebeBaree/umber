@@ -31,7 +31,7 @@ const KEY_ROWS = KEYS.map(({ id, imageFrom, name, secondFrom }) => {
 
     return {
         id,
-        name: provider ? <TextLink href={provider.console.url}>{name}</TextLink> : name,
+        name: provider ? <TextLink href={provider.consoleUrl}>{name}</TextLink> : name,
         facts: [provider?.unlocks ?? null, priceOrNone(imageFrom), priceOrNone(secondFrom)],
     }
 })

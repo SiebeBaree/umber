@@ -10,6 +10,9 @@ const { description, path } = PAGES.privacy
 
 export const metadata = pageMetadata(path, 'Privacy and terms', description)
 
+/** The day the text of this page last changed. */
+const CHANGED = '2026-12-25'
+
 /** The day this page and the makers' terms it quotes were last read side by side. */
 const CHECKED = '2026-12-22'
 
@@ -78,7 +81,7 @@ export default function PrivacyPage() {
                         keys never touch our server. The maker of a model gets the prompts and
                         pictures you send it, and keeps them by its own rules.
                     </p>
-                    <p className="mt-4 text-sm text-dim">Last changed on {longDate(CHECKED)}.</p>
+                    <p className="mt-4 text-sm text-dim">Last changed on {longDate(CHANGED)}.</p>
                 </>
             }
             title="Privacy and terms"
@@ -92,8 +95,8 @@ export default function PrivacyPage() {
                     </li>
                     <li>Your keys are encrypted with your operating system&apos;s keychain.</li>
                     <li>
-                        Your gallery, settings and the photos you add to a template are in the
-                        app&apos;s own data.
+                        Your gallery and settings are in the app&apos;s own data. So are photos you
+                        added to a template in an older version.
                     </li>
                 </List>
                 <p>

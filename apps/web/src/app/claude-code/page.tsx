@@ -51,7 +51,10 @@ export default function ClaudeCodePage() {
                         <TextLink href="/download">Download Umber</TextLink>, open it and connect
                         one key. <TextLink href={PAGES.yourOwnKey.path}>Which key to get</TextLink>
                     </li>
-                    <li>Go to Settings and turn on MCP.</li>
+                    <li>
+                        Open Settings, then Agents. Turn on{' '}
+                        <strong>Let agents on this computer use Umber</strong>.
+                    </li>
                     <li>Press Connect next to Claude Code or Codex, then start a new session.</li>
                 </ol>
                 <p>You can also add it yourself. For Claude Code:</p>

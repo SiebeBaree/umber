@@ -10,7 +10,6 @@ import { ModelsIndex } from './_components/models-index'
 import { Pricing } from './_components/pricing'
 import { Reel } from './_components/reel'
 import { ReleaseLine } from './_components/release-line'
-import { Templates } from './_components/templates'
 import { Terminal } from './_components/terminal'
 import { ThemeShift } from './_components/theme-shift'
 
@@ -43,7 +42,7 @@ const FAQ_ITEMS = [
     },
     {
         q: 'How do Claude Code and Codex use it?',
-        a: 'Press Connect in Settings, then ask your agent for a picture. A new install lets agents spend $5 a day until you change that, and Umber asks you first when a job costs more than $1.',
+        a: 'Open Settings, then Agents. Turn on "Let agents on this computer use Umber" and press Connect next to your agent. Then ask it for a picture. A new install lets agents spend $5 a day until you change that, and Umber asks you first when a job costs more than $1.',
     },
     {
         q: 'Which keys can I use?',
@@ -52,10 +51,6 @@ const FAQ_ITEMS = [
     {
         q: 'Can you see my keys, prompts or images?',
         a: "No. Your own keys never touch our server. Umber encrypts them with your operating system's keychain. Your prompts go straight to the maker with your own key, and through OpenRouter when you connect that. What you make is saved in a folder you choose.",
-    },
-    {
-        q: 'How do templates work?',
-        a: 'Pick your profile, app, website or product and add your photos. Umber writes the prompts and makes a set in the right sizes. The app template uses your real screenshots and costs nothing.',
     },
     {
         q: 'What does it run on?',
@@ -73,7 +68,6 @@ const FEATURES = [
     `AI video generation with ${video.models} models from ${video.labs} labs`,
     'Your own API keys, with no subscription or markup',
     'The price of every generation shown before it runs',
-    'Templates for profile photos, app store pictures, websites and products',
     'Everything saved in a folder you choose, with its prompt and settings',
 ]
 
@@ -153,7 +147,6 @@ export default async function Home() {
                 <Reel
                     intro={`Kling, Seedance, Wan and Omni, in the same composer as your images. A 5 second ${clip.name} clip costs ${formatPrice(5 * clip.usd)}.`}
                 />
-                <Templates />
                 <Pricing />
                 <ModelsIndex />
 
