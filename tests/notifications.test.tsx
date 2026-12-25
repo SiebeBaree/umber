@@ -168,6 +168,29 @@ test('a confirmation leaves by itself, but not from under the pointer', () => {
     expect(api().notifications).toEqual([])
 })
 
+test('it stays under the pointer when the focus leaves it', () => {
+    vi.useFakeTimers()
+    mount()
+    act(() => {
+        api().notify({ title: 'Deleted', lifetime: 8000, action: undoWith(() => {}) })
+    })
+
+    const undo = document.querySelector('button')
+    act(() => {
+        undo?.dispatchEvent(new MouseEvent('pointerover', { bubbles: true }))
+        undo?.focus()
+    })
+    act(() => undo?.blur())
+    wait(20_000)
+    expect(api().notifications).toHaveLength(1)
+
+    act(() => {
+        undo?.dispatchEvent(new MouseEvent('pointerout', { bubbles: true }))
+    })
+    wait(8000)
+    expect(api().notifications).toEqual([])
+})
+
 test('the action of a notice runs once and takes the notice down', () => {
     const undo = vi.fn<() => void>()
     mount()

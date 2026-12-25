@@ -87,6 +87,30 @@ test('what an older Umber wrote still works, and loses the end of the key at the
     expect(JSON.stringify(written)).not.toContain('x7Qd')
 })
 
+test('two changes at once are both on disk', async () => {
+    const record = { addedAt: '2026-12-01', scheme: 'plain', payload: 'e30=' }
+    let disk = JSON.stringify({ version: 1, entries: { google: record, openai: record } })
+    let unfinished = ''
+    fs.readFile.mockImplementation(() => Promise.resolve(disk))
+    fs.writeFile.mockImplementation((_, data) => {
+        unfinished = data
+
+        return Promise.resolve()
+    })
+    fs.rename.mockImplementation(() => {
+        disk = unfinished
+
+        return Promise.resolve()
+    })
+
+    await Promise.all([
+        invoke(VAULT_CHANNELS.remove, 'google'),
+        invoke(VAULT_CHANNELS.remove, 'openai'),
+        invoke(VAULT_CHANNELS.save, { providerId: 'xai', credentials: { apiKey: 'test' } }),
+    ])
+    expect(await invoke(VAULT_CHANNELS.list)).toMatchObject([{ providerId: 'xai' }])
+})
+
 test('saving null credentials is rejected and writes nothing', async () => {
     await expect(
         invoke(VAULT_CHANNELS.save, { providerId: 'openai', credentials: null }),

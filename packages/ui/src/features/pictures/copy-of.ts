@@ -9,6 +9,10 @@ export function copyOf(picture: HTMLElement, layer: 'z-15' | 'z-30') {
     copy.className = `fixed ${layer}`
     copy.dataset.copy = ''
     copy.append(picture.cloneNode(true))
+    // React mutes a clip in a way that is not copied, and then a copy that plays by itself is heard.
+    for (const clip of copy.querySelectorAll('video')) {
+        clip.muted = true
+    }
     Object.assign(copy.style, {
         left: `${place.x}px`,
         top: `${place.y}px`,

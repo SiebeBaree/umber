@@ -8,6 +8,7 @@ import { closeApp, find, openApp, press, record, strike } from './app'
 /** Saving asks where to, and only says so when something was saved. */
 
 const choosePlace = vi.fn<LibraryBridge['choosePlace']>()
+const saveAs = vi.fn<LibraryBridge['saveAs']>()
 const saveCopy = vi.fn<LibraryBridge['saveCopy']>()
 const showCopy = vi.fn<LibraryBridge['showCopy']>()
 const host: Host = {
@@ -19,7 +20,7 @@ const host: Host = {
         save: () => Promise.resolve(true),
         trash: () => Promise.resolve(),
         trashAll: () => Promise.resolve(),
-        saveAs: () => Promise.resolve(null),
+        saveAs,
         choosePlace,
         saveCopy,
         showCopy,
@@ -59,13 +60,22 @@ test('someone who picks no place keeps the selection', async () => {
     expect([says('Saved'), says('2 pictures')]).toEqual([false, true])
 })
 
-test('one that will not go does not stop the others', async () => {
+test('one that will not go does not stop the others, and is all there is to try again', async () => {
     choosePlace.mockResolvedValue('the desktop')
     saveCopy.mockRejectedValueOnce(new Error('unreadable'))
     await press('Save', find('[data-bar]'))
 
     expect(saveCopy).toHaveBeenCalledTimes(2)
-    expect([says('Saved 1 of 2 pictures'), says('Find a picture')]).toEqual([true, false])
+    expect([says('Saved 1 of 2 pictures'), says('Umber could not save the rest.')]).toEqual([
+        true,
+        true,
+    ])
+    // It waits until someone has read it.
+    await press('Dismiss "Saved 1 of 2 pictures"')
+
+    const [[, refused] = []] = saveCopy.mock.calls
+    await press('Save', find('[data-bar]'))
+    expect(saveAs.mock.calls.map(([{ id }]) => id)).toEqual([refused?.id])
 })
 
 test('a place that cannot be written says so', async () => {

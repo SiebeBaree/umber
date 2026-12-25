@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 import { Button } from '../../components/ui/button'
-import { pictureCount } from '../../lib/picture-count'
+import { countOf } from '../../lib/picture-count'
 import { useReadGuard } from '../../lib/use-read-guard'
 import { onEscape } from '../../lib/use-shortcut'
 import { useWhen } from '../../lib/use-when'
@@ -24,7 +24,7 @@ interface QuestionProps {
 function Question({ isErasing, onErase, onKeep }: QuestionProps) {
     const { deleted, kept } = useGallery()
     const { library } = useHost()
-    const question = `Erase ${pictureCount(kept.length + deleted.length)}, your folders and keys for good?`
+    const question = `Erase ${countOf([...kept, ...deleted])}, your folders and keys for good?`
     const wasRead = useReadGuard(question)
 
     return (

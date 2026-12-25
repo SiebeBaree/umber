@@ -93,3 +93,19 @@ test('a new folder takes what is selected along', async () => {
     expect([tab(), pictures()]).toEqual(['Drafts', 1])
     expect((await allCreations()).map(({ folder }) => folder)).toEqual(['Drafts', 'Launch'])
 })
+
+test('in Deleted a click selects, Enter leads nowhere, and a video is called a video', async () => {
+    await saveCreations([record('elk', { deletedAt: Date.now(), kind: 'video' })])
+    await openApp('/gallery')
+    await press('Deleted')
+    type('[aria-label="Find a picture"]', 'nothing like it')
+    find('[aria-label="Find a picture"]').focus()
+    await strike('Enter')
+    expect([location.hash, tab()]).toEqual(['#/gallery', 'Deleted'])
+
+    type('[aria-label="Find a picture"]', '')
+    await run(() => find('[data-hold="elk"][aria-label^="Select"]').click())
+    expect(find('[data-bar]').textContent).toContain('1 video')
+    await press('Delete for good', find('[data-bar]'))
+    expect(document.body.textContent).toContain('Delete this video for good?')
+})

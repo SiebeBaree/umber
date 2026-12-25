@@ -1,7 +1,7 @@
 import { useEffectEvent, useLayoutEffect } from 'react'
 
 import { PASSING_MS, useNotifications } from '../notifications/notifications-context'
-import { fitAssets, intakeSlot, placed, type AssetSlot } from './asset-fit'
+import { fitAssets, intakeSlot, placed, toAsset, type AssetSlot } from './asset-fit'
 import type { Model } from './catalog'
 import { PICTURE_TYPES } from './readable-by'
 import { roomFor, type AssetRoom } from './source'
@@ -65,18 +65,19 @@ export function useComposerAssets(
 
     const add = (files: readonly File[], slot = intakeSlot(room) ?? 'reference') => {
         const readable = files.filter(({ type }) => PICTURE_TYPES.includes(type))
-        const { next, notice } = placed(pictures, readable, slot, room)
+        const added = readable.map((file) => toAsset(file, slot))
 
-        if (next !== null) {
-            change({ pictures: next })
-        }
-
-        say(skippedNotice(files.length - readable.length), notice)
+        change((now) => ({ pictures: placed(now.pictures, added, slot, room).next }))
+        say(
+            skippedNotice(files.length - readable.length),
+            placed(pictures, added, slot, room).notice,
+        )
     }
 
     return {
         room,
         add,
-        remove: (id) => change({ pictures: pictures.filter((picture) => picture.id !== id) }),
+        remove: (id) =>
+            change((now) => ({ pictures: now.pictures.filter((picture) => picture.id !== id) })),
     }
 }

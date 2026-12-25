@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import type { McpSettings, McpStatus } from '@umber/ui/mcp'
 
 import { MCP_PORT, MCP_URL } from '../../shared/mcp'
+import { oneAtATime } from '../one-at-a-time'
 import {
     DEFAULT_SETTINGS,
     parseAnswer,
@@ -22,7 +23,7 @@ export class McpController {
     private readonly server: McpListener
     private listening = false
     private error: string | null = null
-    private queue: Promise<unknown> = Promise.resolve()
+    private readonly serialize = oneAtATime()
 
     constructor(
         private readonly path: string,
@@ -90,12 +91,6 @@ export class McpController {
     }
 
     stop = () => this.server.stop()
-
-    private serialize<T>(operation: () => Promise<T>): Promise<T> {
-        const result = this.queue.then(operation)
-        this.queue = result.catch(() => null)
-        return result
-    }
 
     private async synchronize(): Promise<McpStatus> {
         this.error = null

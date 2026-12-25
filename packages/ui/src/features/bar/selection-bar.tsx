@@ -3,7 +3,7 @@ import { useState, type ComponentProps } from 'react'
 
 import { Button, IconButton } from '../../components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '../../components/ui/popover'
-import { pictureCount } from '../../lib/picture-count'
+import { countOf } from '../../lib/picture-count'
 import { useCreate } from '../create/create-context'
 import { DeleteForGood } from '../gallery/delete-for-good'
 import { FolderList } from '../gallery/folder-list'
@@ -47,7 +47,7 @@ function InFolder() {
     )
 }
 
-/** Asks where to. Someone who changes their mind there keeps the selection. */
+/** Asks where to. What is not saved stays selected, also when someone changes their mind there. */
 function Save() {
     const { selected, selection } = useGalleryView()
     const { save } = usePictureActions()
@@ -55,12 +55,9 @@ function Save() {
 
     const saveSelected = async () => {
         setSaving(true)
-        const isSaved = await save(selected)
+        const left = await save(selected)
         setSaving(false)
-
-        if (isSaved) {
-            selection.clear()
-        }
+        selection.replace(left.map(({ id }) => id))
     }
 
     return (
@@ -84,12 +81,12 @@ export function SelectionBar() {
     return (
         <div className="flex h-13.5 translate-x-(--dx) items-center px-2">
             <span className="px-2.5 font-semibold whitespace-nowrap tabular-nums">
-                {pictureCount(ids.length)}
+                {countOf(selected)}
             </span>
             {tab === 'deleted' ? (
                 <>
                     <Act icon={Undo2} label="Put back" onClick={andClear(() => putBack(ids))} />
-                    <DeleteForGood ids={ids} onDeleted={clear}>
+                    <DeleteForGood creations={selected} onDeleted={clear}>
                         <Act icon={Trash2} label="Delete for good" />
                     </DeleteForGood>
                 </>

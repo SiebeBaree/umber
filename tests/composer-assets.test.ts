@@ -159,10 +159,10 @@ test('beside a picture that is the first frame already, files go to the last fra
 })
 
 test('of several files for one frame it says how many were kept', () => {
-    const files = [asset('end').file, asset('end').file]
+    const added = [asset('end'), asset('end')]
     const there = asset('end')
-    const { next, notice } = placed([there], files, 'end', room('video', 'kling-2-6'))
+    const { next, notice } = placed([there], added, 'end', room('video', 'kling-2-6'))
 
-    expect(next?.map(({ file }) => file)).toEqual([files[0]])
+    expect(next).toEqual([added[0]])
     expect(notice).toContain('Kept 1 of 2 pictures')
 })

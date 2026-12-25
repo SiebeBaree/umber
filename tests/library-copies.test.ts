@@ -63,6 +63,22 @@ test('one picture is written where someone said, under the name they gave it', a
     expect(shell.showItemInFolder).toHaveBeenCalledWith(filePath)
 })
 
+test('a name without its extension gets one, and takes the place of nothing', async () => {
+    await writeFile(join(folder, 'fox.png'), 'mine')
+    dialog.showSaveDialog.mockResolvedValue({ canceled: false, filePath: join(folder, 'fox') })
+    const place = await saveAs(creation('a white fox'))
+
+    expect(await readFile(join(folder, 'fox.png'), 'utf8')).toBe('mine')
+    expect(await readFile(join(folder, 'fox 2.png'))).toEqual(PNG)
+    showCopy(place ?? '')
+    expect(shell.showItemInFolder).toHaveBeenCalledWith(join(folder, 'fox 2.png'))
+
+    // The name says what is in it, whatever someone typed.
+    dialog.showSaveDialog.mockResolvedValue({ canceled: false, filePath: join(folder, 'owl.jpg') })
+    await saveAs(creation('an owl'))
+    expect(await readFile(join(folder, 'owl.jpg.png'))).toEqual(PNG)
+})
+
 test('several go to one folder, and whatever is there stays as it is', async () => {
     await writeFile(join(folder, '2026-12-22 a white fox.png'), 'mine')
     dialog.showOpenDialog.mockResolvedValue({ filePaths: [folder] })

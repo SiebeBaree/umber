@@ -4,7 +4,18 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { allCreations, saveCreations } from '../packages/ui/src/features/gallery/creations-db'
 import type { McpBridge, McpStatus } from '../packages/ui/src/features/mcp/contract'
 import { PROFILE_KEY } from '../packages/ui/src/features/profile/use-profile'
-import { closeApp, notice, openApp, press, record, strike, type, vaultWith, visit } from './app'
+import {
+    closeApp,
+    find,
+    notice,
+    openApp,
+    press,
+    record,
+    strike,
+    type,
+    vaultWith,
+    visit,
+} from './app'
 
 /** Erasing everything: what is on screen goes along, and copies on a drive without a trash are not forgotten. */
 
@@ -108,6 +119,7 @@ test('copies that would not go hold nothing else up and are tried again', async 
     expect(await allCreations()).toEqual([])
     expect(keys.size).toBe(0)
     expect(localStorage.getItem(PROFILE_KEY)).toBeNull()
+    expect(find<HTMLInputElement>('[aria-label="Your name"]').value).toBe('')
     expect(document.body.textContent).toContain('Copies are still in your folder')
     expect(location.hash).toBe('#/settings/general')
 

@@ -15,27 +15,32 @@ import { Still } from '../pictures/still'
 export function useNotice() {
     const { dismiss, notifications } = useNotifications()
     const notice = notifications.at(-1)
-    const [held, setHeld] = useState<string>()
+    const [pointedAt, setPointedAt] = useState<string>()
+    const [focused, setFocused] = useState<string>()
     const { id, lifetime } = notice ?? {}
+    // One that went from under the pointer was never left, and does not hold the next.
+    const isHeld = pointedAt === id || focused === id
     const end = useEffectEvent(dismiss)
 
     useEffect(() => {
-        if (id === undefined || lifetime === undefined || held === id) {
+        if (id === undefined || lifetime === undefined || isHeld) {
             return
         }
 
         const timer = setTimeout(() => end(id), lifetime)
 
         return () => clearTimeout(timer)
-    }, [held, id, lifetime])
-
-    const hold = () => setHeld(id)
-    const release = () => setHeld(undefined)
+    }, [id, isHeld, lifetime])
 
     return {
         notice,
         /** For the element that shows it. */
-        holding: { onBlur: release, onFocus: hold, onPointerEnter: hold, onPointerLeave: release },
+        holding: {
+            onBlur: () => setFocused(undefined),
+            onFocus: () => setFocused(id),
+            onPointerEnter: () => setPointedAt(id),
+            onPointerLeave: () => setPointedAt(undefined),
+        },
     }
 }
 

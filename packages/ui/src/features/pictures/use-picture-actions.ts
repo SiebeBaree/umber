@@ -1,13 +1,18 @@
 import { canvasOf } from '../../lib/canvas-of'
 import { mediaExtension } from '../../lib/media'
-import { pictureCount } from '../../lib/picture-count'
+import { countOf } from '../../lib/picture-count'
 import { saveFile } from '../../lib/save-file'
 import type { Creation } from '../gallery/records'
 import { useGalleryWrites } from '../gallery/use-gallery-writes'
 import { useHost } from '../host/host-context'
 import type { LibraryBridge } from '../library/contract'
 import { libraryFile } from '../library/save-to-library'
-import { BRIEF_MS, PASSING_MS, useNotifications } from '../notifications/notifications-context'
+import {
+    BRIEF_MS,
+    PASSING_MS,
+    useNotifications,
+    type Notice,
+} from '../notifications/notifications-context'
 
 /** The clipboard only takes PNG. */
 async function asPng(image: Blob): Promise<Blob> {
@@ -24,26 +29,25 @@ async function asPng(image: Blob): Promise<Blob> {
 
 /**
  * Writes them there one at a time, so a large selection is never in memory at
- * once. Says how many went.
+ * once. Resolves with the ones that would not go.
  */
 async function saveEach(library: LibraryBridge, place: string, creations: readonly Creation[]) {
-    let count = 0
+    const left: Creation[] = []
 
     for (const creation of creations) {
         try {
             // oxlint-disable-next-line no-await-in-loop
             await library.saveCopy(place, await libraryFile(creation))
-            count += 1
         } catch {
-            // One that will not go does not stop the others, and the count tells.
+            left.push(creation)
         }
     }
 
-    if (count === 0) {
+    if (left.length === creations.length) {
         throw new Error('None of them could be saved')
     }
 
-    return count
+    return left
 }
 
 /** Asks where they go and puts them there. The place is null when someone changed their mind. */
@@ -51,23 +55,27 @@ async function saveCopies(library: LibraryBridge, creations: readonly Creation[]
     const [only, ...others] = creations
 
     if (only !== undefined && others.length === 0) {
-        const place = await library.saveAs(await libraryFile(only))
-
-        return { place, count: place === null ? 0 : 1 }
+        return { place: await library.saveAs(await libraryFile(only)), left: [] }
     }
 
     const place = await library.choosePlace()
 
-    return { place, count: place === null ? 0 : await saveEach(library, place, creations) }
+    return { place, left: place === null ? [] : await saveEach(library, place, creations) }
 }
 
-/** "Saved", "Saved 3 pictures" or "Saved 2 of 3 pictures". */
-function savedTitle(count: number, wanted: number): string {
-    if (wanted === 1) {
-        return 'Saved'
+/** Says what was saved. When some would not go, it stays until someone has read it. */
+function savedNotice(wanted: readonly Creation[], left: readonly Creation[]): Notice {
+    if (left.length > 0) {
+        return {
+            title: `Saved ${wanted.length - left.length} of ${countOf(wanted)}`,
+            body: 'Umber could not save the rest. Try again.',
+        }
     }
 
-    return `Saved ${count === wanted ? '' : `${count} of `}${pictureCount(wanted)}`
+    return {
+        title: wanted.length === 1 ? 'Saved' : `Saved ${countOf(wanted)}`,
+        lifetime: PASSING_MS,
+    }
 }
 
 /** What a website can do instead of writing to a folder. */
@@ -79,8 +87,8 @@ interface PictureActions {
     /** Makes it a favourite, or no longer. */
     readonly like: (creation: Creation) => void
     readonly copy: (creation: Creation) => void
-    /** Puts copies wherever someone likes. Says whether all of them are there. */
-    readonly save: (creations: readonly Creation[]) => Promise<boolean>
+    /** Puts copies wherever someone likes. Resolves with the ones that are not there. */
+    readonly save: (creations: readonly Creation[]) => Promise<readonly Creation[]>
 }
 
 /** Saving in the app, which tells where the copies went. */
@@ -88,24 +96,23 @@ function useSaveCopies() {
     const { notify } = useNotifications()
 
     return async (library: LibraryBridge, creations: readonly Creation[]) => {
-        const { length } = creations
-
         try {
-            const { count, place } = await saveCopies(library, creations)
+            const { left, place } = await saveCopies(library, creations)
 
-            if (place !== null) {
-                notify({
-                    title: savedTitle(count, length),
-                    lifetime: PASSING_MS,
-                    action: { label: 'Show', run: () => void library.showCopy(place) },
-                })
+            if (place === null) {
+                return creations
             }
 
-            return count === length
+            notify({
+                ...savedNotice(creations, left),
+                action: { label: 'Show', run: () => void library.showCopy(place) },
+            })
+
+            return left
         } catch {
             notify({ title: 'Umber could not save there', body: 'Pick another place.' })
 
-            return false
+            return creations
         }
     }
 }
@@ -138,7 +145,7 @@ export function usePictureActions(): PictureActions {
                 download(creation)
             }
 
-            return Promise.resolve(true)
+            return Promise.resolve([])
         },
     }
 }

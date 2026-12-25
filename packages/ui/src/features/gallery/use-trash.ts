@@ -1,9 +1,10 @@
 import { useRef } from 'react'
 
-import { pictureCount } from '../../lib/picture-count'
+import { pictureCount, wordFor } from '../../lib/picture-count'
 import { useHost } from '../host/host-context'
 import { copyToLibrary, NOT_IN_FOLDER, STILL_IN_FOLDER } from '../library/save-to-library'
 import { PASSING_MS, undoWith, useNotifications } from '../notifications/notifications-context'
+import type { Creations } from './use-creations'
 import { useGalleryWrites } from './use-gallery-writes'
 
 interface Deletion {
@@ -109,7 +110,7 @@ function useDeletions(putBack: (ids: readonly string[]) => Promise<void>) {
  * Deleting without a question in front of it, because every deletion can be
  * taken back: from its notice at first, and from the trash for thirty days.
  */
-export function useTrash(): Trash {
+export function useTrash({ kept }: Creations): Trash {
     const { library } = useHost()
     const { notify } = useNotifications()
     const { deleteForGood } = useGalleryWrites()
@@ -118,8 +119,12 @@ export function useTrash(): Trash {
     const { add, forget, forgetAll, undo } = useDeletions(putBack)
 
     const remove = (ids: readonly string[], onUndone?: () => void) => {
+        const going = kept.filter(({ id }) => ids.includes(id))
         const notice = notify({
-            title: ids.length === 1 ? 'Deleted' : `${pictureCount(ids.length)} deleted`,
+            title:
+                ids.length === 1
+                    ? 'Deleted'
+                    : `${pictureCount(ids.length, wordFor(going))} deleted`,
             action: undoWith(() => void undo()),
             lifetime: PASSING_MS,
         })

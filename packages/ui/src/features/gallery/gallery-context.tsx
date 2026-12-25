@@ -40,11 +40,11 @@ function useEmptyOldTrash() {
 
 export function GalleryProvider({ children }: { readonly children: ReactNode }) {
     const stored = useCreations()
-    const trash = useTrash()
     const { jobs } = useGeneration()
-    const api = { ...withOutputs(stored, jobs), ...trash }
+    const creations = withOutputs(stored, jobs)
+    const trash = useTrash(creations)
 
     useEmptyOldTrash()
 
-    return <GalleryContext value={api}>{children}</GalleryContext>
+    return <GalleryContext value={{ ...creations, ...trash }}>{children}</GalleryContext>
 }

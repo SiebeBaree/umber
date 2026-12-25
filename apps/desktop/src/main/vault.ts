@@ -5,6 +5,7 @@ import { app, ipcMain, safeStorage } from 'electron'
 
 import { VAULT_CHANNELS, type VaultConnectionDto, type VaultSaveDto } from '../shared/bridge'
 import { rendererOnly } from './ipc-guard'
+import { oneAtATime } from './one-at-a-time'
 
 /**
  * Credential storage for the desktop shell.
@@ -168,20 +169,23 @@ async function handleCredentials(rawId: unknown): Promise<Record<string, string>
 }
 
 export function registerVaultIpc(): void {
+    // Every change reads and writes the whole file.
+    const inTurn = oneAtATime()
+
     ipcMain.handle(
         VAULT_CHANNELS.list,
-        rendererOnly(() => handleList()),
+        rendererOnly(() => inTurn(handleList)),
     )
     ipcMain.handle(
         VAULT_CHANNELS.save,
-        rendererOnly((entry: VaultSaveDto) => handleSave(entry)),
+        rendererOnly((entry: VaultSaveDto) => inTurn(() => handleSave(entry))),
     )
     ipcMain.handle(
         VAULT_CHANNELS.remove,
-        rendererOnly((rawId: unknown) => handleRemove(rawId)),
+        rendererOnly((rawId: unknown) => inTurn(() => handleRemove(rawId))),
     )
     ipcMain.handle(
         VAULT_CHANNELS.credentials,
-        rendererOnly((rawId: unknown) => handleCredentials(rawId)),
+        rendererOnly((rawId: unknown) => inTurn(() => handleCredentials(rawId))),
     )
 }

@@ -6,7 +6,7 @@ import { useCreate } from '../create/create-context'
 import { useGalleryView } from '../gallery/gallery-view'
 import { useGo } from '../navigation/where'
 
-/** Finds a picture. Enter opens the first one, or makes it when there is none. */
+/** Finds a picture. Enter opens the first one, or makes it when there is none. What was deleted can only be found. */
 export function SearchBar() {
     const { search, setSearch, shown, tab } = useGalleryView()
     const { startWith } = useCreate()
@@ -15,7 +15,7 @@ export function SearchBar() {
     const onKeyDown = (event: KeyboardEvent) => {
         const [first] = shown
 
-        if (!isMeantEnter(event) || search.trim() === '') {
+        if (!isMeantEnter(event) || search.trim() === '' || tab === 'deleted') {
             return
         }
 
@@ -24,7 +24,7 @@ export function SearchBar() {
 
         if (first === undefined) {
             startWith(search)
-        } else if (tab !== 'deleted') {
+        } else {
             go.to({ page: 'gallery', piece: first.id })
         }
     }

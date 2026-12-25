@@ -45,13 +45,17 @@ export function useComparison(
             ? []
             : compared.flatMap((id) => (id === selected ? [] : (findModel('image', id) ?? [])))
     const others = added.filter((model) => canJoin(model))
+    const leftOut = added.filter((model) => !canJoin(model))
 
     const toggle = (modelId: string) => {
         const next = toggled([selected, ...others.map(({ id }) => id)], modelId)
         const runs = (id: string) => modelFor(mode, id, connectedProviders, canJoin).id === id
         const first = next.includes(selected) ? selected : (next.find((id) => runs(id)) ?? selected)
 
-        change({ compared: next.filter((id) => id !== first) })
+        // Whoever sits this one out keeps its place, unless someone gave it away.
+        const beside = [...next.filter((id) => id !== first), ...leftOut.map(({ id }) => id)]
+
+        change({ compared: beside.slice(0, MOST_COMPARED - 1) })
 
         if (first !== selected) {
             update({ modelId: first })
@@ -60,7 +64,7 @@ export function useComparison(
 
     return {
         others,
-        leftOut: added.filter((model) => !canJoin(model)),
+        leftOut,
         canJoin,
         toggle,
         clear: () => change({ compared: [] }),

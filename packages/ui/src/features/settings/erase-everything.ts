@@ -46,18 +46,6 @@ export class EraseError extends Error {
 }
 
 /**
- * One at a time: the vault rewrites its whole file per removal, so two in flight
- * together would each write back a copy without the other's change, and a key
- * would survive the erase.
- */
-async function removeKeys({ connections, remove }: ReturnType<typeof useKeys>) {
-    for (const { providerId } of connections) {
-        // oxlint-disable-next-line no-await-in-loop
-        await remove(providerId)
-    }
-}
-
-/**
  * Everything Umber keeps on this device, erased in one go: the gallery and its
  * folders, the keys, the composer's remembered choices and the name. Nothing is
  * sent anywhere and nothing is kept elsewhere, so this really is the whole of it.
@@ -73,7 +61,7 @@ async function removeKeys({ connections, remove }: ReturnType<typeof useKeys>) {
 export function useEraseEverything(): () => Promise<void> {
     const mcp = useMcp()
     const { library } = useHost()
-    const keys = useKeys()
+    const { connections, remove } = useKeys()
     const generation = useGeneration()
     const profile = useProfile()
     const { openTab, setSearch } = useGalleryView()
@@ -105,7 +93,7 @@ export function useEraseEverything(): () => Promise<void> {
         forget()
         await clearCreations()
         await deleteTemplates()
-        await removeKeys(keys)
+        await Promise.all(connections.map(({ providerId }) => remove(providerId)))
 
         // After what Umber keeps itself: not every drive has a trash, and one
         // that refuses must not keep the rest from being erased.

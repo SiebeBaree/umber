@@ -146,28 +146,28 @@ export function toAsset(file: File, slot: AssetSlot): ComposerAsset {
 }
 
 interface Placement {
-    readonly next: readonly ComposerAsset[] | null
+    readonly next: readonly ComposerAsset[]
     readonly notice: string | null
 }
 
-/** Where newly picked files land: a frame slot replaces, references append. */
+/** Where newly picked pictures land: a frame slot replaces, references append. */
 export function placed(
     current: readonly ComposerAsset[],
-    files: readonly File[],
+    added: readonly ComposerAsset[],
     slot: AssetSlot,
     room: AssetRoom,
 ): Placement {
     const isFrame = slot !== 'reference'
     const there = current.filter((asset) => asset.slot === slot)
     const staying = isFrame ? current.filter((asset) => !there.includes(asset)) : current
-    const taken = files.slice(0, isFrame ? 1 : Math.max(0, room.maxReferences - there.length))
+    const taken = added.slice(0, isFrame ? 1 : Math.max(0, room.maxReferences - there.length))
     const reason = isFrame ? 'A frame is one picture' : limitOf(room.model)
 
     return {
-        next: taken.length === 0 ? null : [...staying, ...taken.map((file) => toAsset(file, slot))],
+        next: taken.length === 0 ? current : [...staying, ...taken],
         notice:
-            taken.length < files.length
-                ? `Kept ${taken.length} of ${pictureCount(files.length)}. ${reason}.`
+            taken.length < added.length
+                ? `Kept ${taken.length} of ${pictureCount(added.length)}. ${reason}.`
                 : null,
     }
 }

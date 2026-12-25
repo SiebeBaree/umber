@@ -244,7 +244,21 @@ test('a compared model sits out as long as it cannot take every picture', async 
     act(() => create.now().assets.add([referenceImage()]))
     expect(compared()).toEqual(['nano-banana-3'])
 
+    // It is not forgotten when someone adds another one in the meantime.
+    act(() => create.now().comparison.toggle('nano-banana-pro'))
     const [first] = create.now().draft.pictures
     act(() => create.now().assets.remove(first?.id ?? ''))
-    expect(compared()).toEqual(['nano-banana-3', 'flux-pro-1-1'])
+    expect(compared()).toEqual(['nano-banana-3', 'nano-banana-pro', 'flux-pro-1-1'])
+})
+
+test('two pictures that are added at once both go along', async () => {
+    const create = composer()
+    await show(vaultWith(['google']), <create.Probe />)
+    act(() => {
+        const { assets } = create.now()
+
+        assets.add([referenceImage()])
+        assets.add([referenceImage()])
+    })
+    expect(create.now().draft.pictures).toHaveLength(2)
 })

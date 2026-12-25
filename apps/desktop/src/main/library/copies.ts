@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { rename, rm, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { basename, dirname, extname, join } from 'node:path'
 
 import type { LibraryFile } from '@umber/ui/library'
 import { BrowserWindow, dialog, shell } from 'electron'
@@ -35,10 +35,12 @@ function placeOf(id: string): Place {
     return place
 }
 
+type Media = NonNullable<ReturnType<typeof mediaFile>>
+
 function readyToWrite({ bytes, details }: LibraryFile) {
     const media = mediaFile(bytes)
     if (media === null) throw new Error('This is not a picture or a video')
-    return { ...media, stem: fileStem(details.prompt, details.createdAt) }
+    return { media, stem: fileStem(details.prompt, details.createdAt) }
 }
 
 /**
@@ -56,6 +58,40 @@ async function writeWhole(path: string, file: Uint8Array): Promise<void> {
     }
 }
 
+/** Writes it under the first name that is still free. Resolves with the path. */
+async function writeBeside(
+    folder: string,
+    stem: string,
+    { extension, file }: Media,
+): Promise<string> {
+    const path = await claimName(folder, stem, extension)
+    try {
+        await writeWhole(path, file)
+        return path
+    } catch (error: unknown) {
+        await rm(path, { force: true })
+        throw error
+    }
+}
+
+/** What the name of such a file can end in. */
+function endingsOf(extension: string): string[] {
+    return extension === 'jpg' ? ['jpg', 'jpeg'] : [extension]
+}
+
+/**
+ * Writes it under the name someone gave it. The dialog on Linux leaves out the
+ * extension when they do. Then it asked about another file than the one this
+ * becomes, so whatever has that name stays as it is.
+ */
+async function writeNamed(path: string, media: Media): Promise<string> {
+    if (!endingsOf(media.extension).includes(extname(path).slice(1).toLowerCase())) {
+        return writeBeside(dirname(path), basename(path), media)
+    }
+    await writeWhole(path, media.file)
+    return path
+}
+
 /** What a dialog hangs on, so nothing else can be pressed while it is open. */
 function umberWindow(): BrowserWindow {
     const [window] = BrowserWindow.getAllWindows()
@@ -65,15 +101,16 @@ function umberWindow(): BrowserWindow {
 
 /** Asks for a name and a folder and writes the copy. Null when someone changed their mind. */
 export async function saveAs(source: LibraryFile): Promise<string | null> {
-    const { extension, file, stem } = readyToWrite(source)
+    const { media, stem } = readyToWrite(source)
+    const { extension } = media
     const { canceled, filePath } = await dialog.showSaveDialog(umberWindow(), {
         // Only a name, so the system opens the folder that was used last.
         defaultPath: `${stem}.${extension}`,
-        filters: [{ name: extension.toUpperCase(), extensions: [extension] }],
+        filters: [{ name: extension.toUpperCase(), extensions: endingsOf(extension) }],
     })
     if (canceled) return null
-    await writeWhole(filePath, file)
-    return remember({ folder: dirname(filePath), shown: filePath })
+    const shown = await writeNamed(filePath, media)
+    return remember({ folder: dirname(shown), shown })
 }
 
 /** Asks for a folder to put several copies in. Null when someone changed their mind. */
@@ -89,15 +126,8 @@ export async function choosePlace(): Promise<string | null> {
 /** Writes a copy there under a name that is still free. */
 export async function saveCopy(id: string, source: LibraryFile): Promise<void> {
     const { folder } = placeOf(id)
-    const { extension, file, stem } = readyToWrite(source)
-    const path = await claimName(folder, stem, extension)
-    try {
-        await writeWhole(path, file)
-    } catch (error: unknown) {
-        await rm(path, { force: true })
-        throw error
-    }
-    places.set(id, { folder, shown: path })
+    const { media, stem } = readyToWrite(source)
+    places.set(id, { folder, shown: await writeBeside(folder, stem, media) })
 }
 
 export function showCopy(id: string): void {

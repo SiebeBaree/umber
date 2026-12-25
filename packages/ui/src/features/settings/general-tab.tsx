@@ -1,4 +1,5 @@
 import { UMBER_MARK } from '@umber/brand'
+import { useState } from 'react'
 
 import { Button, LinkButton } from '../../components/ui/button'
 import { cn } from '../../lib/cn'
@@ -15,6 +16,8 @@ const SOURCE = 'https://github.com/SiebeBaree/umber'
 /** The name New greets someone by. An empty one is forgotten. */
 function NameRow() {
     const { clear, name, setName } = useProfile()
+    const [typed, setTyped] = useState('')
+    const stored = name ?? ''
 
     return (
         <Row title="Your name">
@@ -22,15 +25,14 @@ function NameRow() {
                 aria-label="Your name"
                 autoComplete="off"
                 className="-me-3 h-9 w-65 rounded-control px-3 text-end hover:bg-fill focus:bg-fill"
-                defaultValue={name ?? ''}
                 maxLength={30}
-                onChange={({ target }) => {
-                    const typed = target.value.trim()
+                onChange={({ target: { value } }) => {
+                    setTyped(value)
 
-                    if (typed === '') {
+                    if (value.trim() === '') {
                         clear()
                     } else {
-                        setName(typed)
+                        setName(value.trim())
                     }
                 }}
                 onKeyDown={({ currentTarget, key }) => {
@@ -40,6 +42,8 @@ function NameRow() {
                 }}
                 placeholder="Type your name"
                 spellCheck={false}
+                // The space before a second name is not stored, but it has to show.
+                value={typed.trim() === stored ? typed : stored}
             />
         </Row>
     )

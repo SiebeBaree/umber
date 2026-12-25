@@ -37,9 +37,9 @@ function playOrPause(clip: HTMLVideoElement | null) {
     }
 }
 
-/** Goes to a part of it, from 0 to 1. */
+/** Goes to a part of it, from 0 to 1, once it is known how long it is. */
 function seekTo(clip: HTMLVideoElement | null, at: number) {
-    if (clip !== null) {
+    if (clip !== null && Number.isFinite(clip.duration)) {
         clip.currentTime = at * clip.duration
     }
 }

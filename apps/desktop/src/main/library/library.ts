@@ -5,6 +5,7 @@ import type { LibraryFile } from '@umber/ui/library'
 import { z } from 'zod'
 
 import { writeJson } from '../mcp/preferences'
+import { oneAtATime } from '../one-at-a-time'
 import { fileStem } from './file-name'
 import { mediaFile } from './media-file'
 
@@ -15,11 +16,34 @@ function detailsPath(path: string): string {
     return join(dirname(path), DETAILS_FOLDER, `${basename(path)}.json`)
 }
 
-function exists(path: string): Promise<boolean> {
-    return access(path).then(
-        () => true,
-        () => false,
-    )
+function codeOf(error: unknown): unknown {
+    return error instanceof Error && 'code' in error ? error.code : undefined
+}
+
+/** Rejects when it cannot tell, like in a folder Umber may not look into. */
+async function exists(path: string): Promise<boolean> {
+    try {
+        await access(path)
+        return true
+    } catch (error: unknown) {
+        const code = codeOf(error)
+        if (code === 'ENOENT' || code === 'ENOTDIR') return false
+        throw error
+    }
+}
+
+/** Where macOS and Linux put the drives that are plugged in. */
+const DRIVES = /^\/(?:Volumes|mnt|run|(?:run\/)?media(?:\/[^/]+)?)?$/u
+
+/**
+ * Whether a folder that is not there comes back with its drive. Any other was
+ * moved or deleted by its owner.
+ */
+async function isUnplugged(folder: string): Promise<boolean> {
+    const around = dirname(folder)
+    // On Windows a drive that is away takes its letter along.
+    if (around === folder) return true
+    return (await exists(around)) ? DRIVES.test(around) : isUnplugged(around)
 }
 
 /** Two paths that macOS and Windows take for the same file become equal. */
@@ -50,8 +74,7 @@ export async function claimName(
             await file.close()
             return path
         } catch (error: unknown) {
-            const taken = error instanceof Error && 'code' in error && error.code === 'EEXIST'
-            if (!taken) throw error
+            if (codeOf(error) !== 'EEXIST') throw error
         }
     }
 }
@@ -111,7 +134,7 @@ interface LibraryOptions {
  * disk is always the last one written.
  */
 export class Library {
-    private queue: Promise<unknown> = Promise.resolve()
+    private readonly serialize = oneAtATime()
 
     private constructor(
         private readonly options: LibraryOptions,
@@ -219,10 +242,10 @@ export class Library {
     }
 
     private async trashOne(path: string): Promise<boolean> {
+        const folder = dirname(path)
         try {
             if (await exists(path)) await this.options.moveToTrash(path)
-            // On a drive that is not plugged in, or in a folder that was renamed, it is still there.
-            else if (!(await exists(dirname(path)))) return false
+            else if (!(await exists(folder)) && (await isUnplugged(folder))) return false
             const details = detailsPath(path)
             // Out of sight, so where there is no trash nobody else would ever delete them.
             if (await exists(details)) {
@@ -240,11 +263,5 @@ export class Library {
             folder,
             files: Object.fromEntries(this.files),
         })
-    }
-
-    private serialize<T>(operation: () => Promise<T>): Promise<T> {
-        const result = this.queue.then(operation)
-        this.queue = result.catch(() => null)
-        return result
     }
 }

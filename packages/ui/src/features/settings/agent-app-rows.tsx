@@ -8,7 +8,7 @@ import { RemoveButton, Row } from './rows'
 
 /** Enough for an agent to register Umber in whichever app it runs in. */
 function setupFor(url: string): string {
-    return `Add Umber, the image and video app on this computer, as an MCP server named "umber". It is a Streamable HTTP server at ${url} and needs no authentication.
+    return `Add Umber, the picture and video app on this computer, as an MCP server named "umber". It is a Streamable HTTP server at ${url} and needs no authentication.
 
 T3 Code: use your t3_mcp_server_update tool, or add the URL in Settings > Tools.
 Claude Code: claude mcp add --transport http --scope user umber ${url}

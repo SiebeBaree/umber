@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 
 import { AgentError, type LimitPeriod, type LimitUsage, type SpendingLimit } from '@umber/ui/mcp'
 
+import { oneAtATime } from '../one-at-a-time'
 import { writeJson } from './preferences'
 
 const DAY = 86_400_000
@@ -81,7 +82,7 @@ function periodText(days: LimitPeriod): string {
  */
 export class SpendLedger {
     private readonly holds = new Set<Hold>()
-    private writes: Promise<unknown> = Promise.resolve()
+    private readonly inTurn = oneAtATime()
 
     private constructor(
         private readonly path: string,
@@ -192,8 +193,6 @@ export class SpendLedger {
 
     private persist(): Promise<void> {
         const snapshot = this.ledger
-        const write = this.writes.then(() => writeJson(this.path, snapshot))
-        this.writes = write.catch(() => null)
-        return write
+        return this.inTurn(() => writeJson(this.path, snapshot))
     }
 }

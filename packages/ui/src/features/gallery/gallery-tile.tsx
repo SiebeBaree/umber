@@ -72,7 +72,7 @@ function Actions({ creation }: { readonly creation: Creation }) {
                         label="Put back"
                         onClick={() => putBack([creation.id])}
                     />
-                    <DeleteForGood ids={[creation.id]}>
+                    <DeleteForGood creations={[creation]}>
                         <TileButton icon={Trash2} label="Delete for good" />
                     </DeleteForGood>
                 </>
@@ -112,11 +112,13 @@ function Made({ creation }: { readonly creation: Creation }) {
     const [isPointedAt, setPointedAt] = useState(false)
     const { deletedAt, id, image, kind, prompt } = creation
     const isClip = kind === 'video'
+    // Only in the trash, and while others are selected.
+    const isToSelect = deletedAt !== undefined || selection.ids.length > 0
 
     const onClick = ({ ctrlKey, metaKey, shiftKey }: MouseEvent) => {
         if (shiftKey) {
             selection.extend(id)
-        } else if (metaKey || ctrlKey || selection.ids.length > 0 || deletedAt !== undefined) {
+        } else if (metaKey || ctrlKey || isToSelect) {
             selection.toggle(id)
         } else {
             go.to({ page: 'gallery', piece: id })
@@ -141,7 +143,12 @@ function Made({ creation }: { readonly creation: Creation }) {
                     size={16}
                 />
             ) : null}
-            <OpenButton about={prompt} data-hold={id} onClick={onClick} />
+            <OpenButton
+                about={prompt}
+                data-hold={id}
+                does={isToSelect ? 'Select' : 'Open'}
+                onClick={onClick}
+            />
             <Tick creation={creation} />
             <Actions creation={creation} />
         </div>

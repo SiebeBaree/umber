@@ -18,7 +18,8 @@ import {
  * is well. Run it with `node scripts/price-check.ts`.
  *
  * It only points at differences. A list can be wrong or show a launch discount,
- * so the maker's own page decides.
+ * so the maker's own page decides. A model that is only sold by the token, like
+ * those of OpenAI, has no price per picture on any list and is not compared.
  */
 
 const TOLERANCE = 0.02
@@ -53,24 +54,43 @@ async function quotesOf({ listingId = '', model, via }: Catalog.Offer, rows: Row
     return (resolution: string) => imageQuotes(imagePrices, resolution)
 }
 
+/** Every price we have for a model. One with qualities has a price for each. */
+function pricesOf(model: Catalog.Model) {
+    if (model.kind === 'video') {
+        return [{ quality: '', price: model.pricePerSecond }]
+    }
+
+    const { pricePerImage, quality: rule } = model
+
+    return rule === undefined
+        ? [{ quality: '', price: pricePerImage }]
+        : rule.options.map((quality) => ({
+              quality,
+              price: rule.pricePerImage[quality] ?? pricePerImage,
+          }))
+}
+
 async function comparePrices(offer: Catalog.Offer, rows: Rows) {
     const { model, via } = offer
-    const price = model.kind === 'image' ? model.pricePerImage : model.pricePerSecond
-    if (price === null) return
-
     const quotes = await quotesOf(offer, rows)
+    const sold = pricesOf(model).flatMap((each) =>
+        model.resolutions.map((resolution) => ({ ...each, resolution })),
+    )
 
-    for (const resolution of model.resolutions) {
-        const context = { resolution, ratio: '1:1', quality: '', references: 0 } as const
-        const ours = catalog.priceAt(price, context, model.resolutions[0])
+    for (const { price, quality, resolution } of sold) {
         const theirs = figuresFor(resolution, quotes(resolution))
-        const agrees = theirs.some((usd) => Math.abs(usd - ours) <= ours * TOLERANCE)
 
-        if (theirs.length > 0 && !agrees) {
-            const figures = theirs.map((usd) => `$${usd}`).join(' or ')
-            moved.push(
-                `- ${model.name} at ${resolution} through ${via}: $${ours} here, ${figures} there`,
-            )
+        if (price !== null && theirs.length > 0) {
+            const context = { resolution, ratio: '1:1', quality, references: 0 } as const
+            const ours = catalog.priceAt(price, context, model.resolutions[0])
+
+            if (!theirs.some((usd) => Math.abs(usd - ours) <= ours * TOLERANCE)) {
+                const name = quality === '' ? model.name : `${model.name} ${quality}`
+                const figures = theirs.map((usd) => `$${usd}`).join(' or ')
+                moved.push(
+                    `- ${name} at ${resolution} through ${via}: $${ours} here, ${figures} there`,
+                )
+            }
         }
     }
 }
