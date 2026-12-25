@@ -1,26 +1,12 @@
 import { FLUX_2_SIZE, GPT_IMAGE_2_SIZE, pixelSize } from './output-size'
-import type { AspectRatio, ImageQuality, PriceContext } from './types'
+import type { ImageQuality, PriceContext } from './types'
 
-/**
- * Published output-cost formulas for GPT Image models and FLUX.2.
- */
-
-type LegacyImageQuality = 'low' | 'medium' | 'high'
-
-/** USD per million output tokens, per GPT Image model. */
-const GPT_IMAGE_TOKEN_RATES: Readonly<Record<string, number>> = {
-    'gpt-image-2': 30,
-    'gpt-image-1-5': 32,
-    'gpt-image-1': 40,
-    'gpt-image-1-mini': 8,
-}
+/** Output-cost formulas for the models that publish a calculation instead of a rate. */
 
 /** The grid OpenAI lays over the image, per quality tier. */
-const GPT_IMAGE_2_BASE: Readonly<Record<LegacyImageQuality, number>> = {
-    low: 16,
-    medium: 48,
-    high: 96,
-}
+const GPT_IMAGE_2_BASE = { low: 16, medium: 48, high: 96 } as const
+
+type GptImage2Quality = keyof typeof GPT_IMAGE_2_BASE
 
 /**
  * OpenAI's own published calculation for GPT Image 2: a quality-sized grid
@@ -28,7 +14,7 @@ const GPT_IMAGE_2_BASE: Readonly<Record<LegacyImageQuality, number>> = {
  * figure in OpenAI's per-image table exactly, including the fact that a wide
  * 4K frame costs less than a 2K square.
  */
-function gptImage2Tokens(quality: LegacyImageQuality, width: number, height: number): number {
+function gptImage2Tokens(quality: GptImage2Quality, width: number, height: number): number {
     const base = GPT_IMAGE_2_BASE[quality]
     const longest = Math.max(width, height)
     const shortest = Math.min(width, height)
@@ -38,36 +24,12 @@ function gptImage2Tokens(quality: LegacyImageQuality, width: number, height: num
     return Math.ceil((gridArea * (2e6 + width * height)) / 4e6)
 }
 
-/**
- * The models before GPT Image 2 render three fixed sizes, and OpenAI publishes
- * the output tokens for each. Keyed by the composer's ratios.
- */
-const LEGACY_TOKENS: Readonly<
-    Record<LegacyImageQuality, Readonly<Partial<Record<AspectRatio, number>>>>
-> = {
-    low: { '1:1': 272, '2:3': 408, '3:2': 400 },
-    medium: { '1:1': 1056, '2:3': 1584, '3:2': 1568 },
-    high: { '1:1': 4160, '2:3': 6240, '3:2': 6208 },
-}
-
-/**
- * What one GPT Image render costs at a quality tier. `gpt-image-1-mini` comes
- * out under OpenAI's own quoted figures, which appear to fold in a fixed
- * prompt cost; billing follows the tokens, so the tokens are what is used.
- */
-export function gptImagePrice(modelId: string, quality: LegacyImageQuality) {
-    const rate = GPT_IMAGE_TOKEN_RATES[modelId] ?? 30
-
+/** What one GPT Image 2 render costs at a quality tier, at $30 per million output tokens. */
+export function gptImagePrice(quality: GptImage2Quality) {
     return (context: PriceContext): number => {
-        if (modelId === 'gpt-image-2') {
-            const { height, width } = pixelSize(context.ratio, context.resolution, GPT_IMAGE_2_SIZE)
+        const { height, width } = pixelSize(context.ratio, context.resolution, GPT_IMAGE_2_SIZE)
 
-            return (gptImage2Tokens(quality, width, height) * rate) / 1e6
-        }
-
-        const tokens = LEGACY_TOKENS[quality][context.ratio] ?? LEGACY_TOKENS[quality]['1:1'] ?? 0
-
-        return (tokens * rate) / 1e6
+        return (gptImage2Tokens(quality, width, height) * 30) / 1e6
     }
 }
 
@@ -125,23 +87,27 @@ export function fluxTwoMaxPrice(context: PriceContext): number {
     return 0.07 + 0.03 * (output - 1) + 0.03 * context.references
 }
 
-/** FLUX.2 [flex]: a flat $0.05 per megapixel, output and references alike. */
-export function fluxTwoFlexPrice(context: PriceContext): number {
-    const { height, width } = pixelSize(context.ratio, context.resolution, FLUX_2_SIZE)
-    const output = billedMegapixels(width * height)
+/** FLUX.2 [flex]: one flat rate per megapixel, output and references alike. */
+export function fluxTwoFlexPrice(perMegapixel: number) {
+    return (context: PriceContext): number => {
+        const { height, width } = pixelSize(context.ratio, context.resolution, FLUX_2_SIZE)
+        const output = billedMegapixels(width * height)
 
-    return 0.05 * (output + context.references)
+        return perMegapixel * (output + context.references)
+    }
 }
 
 /**
- * Seedream 5.0 Pro: $0.045 per image at 1.5K and below, $0.09 above, with the
- * first reference image free and each further one $0.003 — ModelArk's own
- * price list, which draws its line at 2.61 megapixels rather than at a tier.
+ * Seedream 5.0 Pro: $0.045 per image at 1.5K and below, $0.09 above, plus
+ * $0.003 per reference image past the free ones. ModelArk draws the line at
+ * 2.61 megapixels rather than at a tier.
  */
-export function seedreamFiveProPrice(context: PriceContext): number {
-    const base = context.resolution === '2K' ? 0.09 : 0.045
+export function seedreamFiveProPrice(freeReferences: number) {
+    return (context: PriceContext): number => {
+        const base = context.resolution === '2K' ? 0.09 : 0.045
 
-    return base + 0.003 * Math.max(0, context.references - 1)
+        return base + 0.003 * Math.max(0, context.references - freeReferences)
+    }
 }
 
 /**
@@ -159,11 +125,11 @@ export function qwenImageThreePrice(context: PriceContext): number {
     return 0.03 + 0.003 * context.references
 }
 
-/** Klein bills the first output megapixel, then each additional megapixel. */
+/** Klein bills the first output megapixel, then one rate for each further one and each reference. */
 export function fluxKleinPrice(variant: '4b' | '9b') {
     return (context: PriceContext): number => {
         const { width, height } = pixelSize(context.ratio, context.resolution, FLUX_2_SIZE)
-        const additional = billedMegapixels(width * height) - 1
+        const additional = billedMegapixels(width * height) - 1 + context.references
         return variant === '4b' ? 0.014 + 0.001 * additional : 0.015 + 0.002 * additional
     }
 }
@@ -246,4 +212,33 @@ export function ideogramFourSixPrice(quality: IdeogramQuality) {
 
         return table[quality][tier]
     }
+}
+
+/** Ideogram 4.5 at high quality, the one tier where source images cost more. */
+export function ideogramFourFiveHighPrice(context: PriceContext): number {
+    return context.references > 0 ? 0.22 : 0.1
+}
+
+/**
+ * Grok Imagine Image 2.0. Left to choose, as Umber leaves it, xAI draws at low
+ * quality and edits at medium, which costs $0.02 more. Source images are $0.01
+ * each, billed once per request.
+ */
+export function grokImageTwoPrice(context: PriceContext): number {
+    const output = context.resolution === '2K' ? 0.06 : 0.04
+
+    if (context.references === 0) {
+        return output
+    }
+
+    return output + 0.02 + (0.01 * context.references) / Math.max(1, context.outputs ?? 1)
+}
+
+/**
+ * MAI-Image-2.7 in USD per million output and input tokens. A 1K image is
+ * 1,024 tokens, whether the model draws it or reads it as a reference.
+ */
+export function maiImagePrice(outputRate: number, inputRate: number) {
+    return (context: PriceContext): number =>
+        (1024 * (outputRate + inputRate * context.references)) / 1e6
 }

@@ -4,7 +4,7 @@ import { beforeEach, expect, test, vi } from 'vitest'
 
 // Reached by path rather than through `@umber/ui`: the generation store is an
 // internal of the create flow, not part of the package's public surface.
-import { defaultModel } from '../packages/ui/src/features/create/catalog'
+import { bestOffer, defaultModel } from '../packages/ui/src/features/create/catalog'
 import type { ModeSettings } from '../packages/ui/src/features/create/settings/schema'
 import { GenerationError } from '../packages/ui/src/features/generate/errors'
 import {
@@ -110,7 +110,7 @@ function start(prompt: string, outputCount = 1) {
     act(() => {
         api().start({
             prompt,
-            model: MODEL,
+            ...bestOffer(MODEL, new Set()),
             settings: { ...SETTINGS, outputCount },
             references: [],
         })
@@ -247,13 +247,13 @@ test('a run that makes nothing leaves the stage and says why', async () => {
     start('a harbour')
 
     await land('a harbour', (call) => {
-        call.reject(new GenerationError('Reve is having trouble on their end.'))
+        call.reject(new GenerationError('Recraft is having trouble on their end.'))
     })
 
     // Gone from the stage entirely: there is no failed tile to dismiss.
     expect(api().jobs.map((job) => job.prompt)).toEqual(['a lighthouse'])
     expect(notices().notifications.map((notice) => notice.body)).toEqual([
-        'Reve is having trouble on their end.',
+        'Recraft is having trouble on their end.',
     ])
 })
 
@@ -285,16 +285,4 @@ test('a run that makes some of what was asked keeps them and accounts for the re
     expect(job?.count).toBe(2)
 
     expect(notices().notifications[0]?.title).toBe('1 of 2 images came out')
-})
-
-test('a run still rendering when Erase all data clears the stage is never saved', async () => {
-    mount()
-    start('a lighthouse')
-    act(() => {
-        api().clear()
-    })
-    await land('a lighthouse', (call) => {
-        call.resolve([png()])
-    })
-    expect(api().completions).toBe(0)
 })

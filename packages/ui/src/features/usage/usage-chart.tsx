@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react'
 
 import { SegmentedControl } from '../../components/ui/segmented-control'
-import { formatCost } from '../create/pricing'
-import type { UsageBucket, UsagePeriod } from './usage-summary'
+import { totalCostLabel, type UsageBucket, type UsagePeriod } from './usage-summary'
 
 const METRICS = [
     { value: 'cost', label: 'Cost' },
@@ -25,7 +24,7 @@ function UsageBar({
     const cost =
         bucket.count > 0 && bucket.unknown === bucket.count
             ? 'cost not recorded'
-            : `${formatCost(bucket.cost)} estimated${bucket.unknown > 0 ? `, ${bucket.unknown} without recorded cost` : ''}`
+            : `${totalCostLabel(bucket)}${bucket.unknown > 0 ? `, ${bucket.unknown} without recorded cost` : ''}`
     const label = `${date}: ${bucket.count} creations, ${cost}`
     return (
         <button
@@ -63,7 +62,7 @@ export function UsageChart({
                 />
             </div>
             <fieldset
-                aria-label={metric === 'cost' ? 'Estimated cost over time' : 'Creations over time'}
+                aria-label={metric === 'cost' ? 'Cost over time' : 'Creations over time'}
                 className="mt-6 flex h-48 min-w-0 items-end gap-1 border-b border-ink/10"
             >
                 {buckets.map((bucket) => (

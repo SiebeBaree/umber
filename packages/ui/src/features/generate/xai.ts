@@ -1,8 +1,21 @@
 import { httpFetch } from '../../lib/http'
-import { GenerationError, offlineError, unexpectedError } from './errors'
+import {
+    AccessError,
+    GenerationError,
+    nothingToFollowError,
+    offlineError,
+    unexpectedError,
+} from './errors'
 import type { KeyVerification } from './openai'
 import type { EngineRequest } from './request'
-import { decodeBase64Blob, encodeDataUri, fetchBinary, poll, readJson } from './shared'
+import {
+    awaitJob,
+    decodeBase64Blob,
+    encodeDataUri,
+    fetchBinary,
+    readJson,
+    submitOrResume,
+} from './shared'
 
 /**
  * The xAI Imagine API: images synchronously through the generations and edits
@@ -41,13 +54,15 @@ async function xaiDetailOf(response: Response): Promise<string | undefined> {
  * `invalid-argument`, 401 means no key reached them at all, and 403 is the
  * key's *team* being out of usable credits — never the key itself.
  */
-function toGenerationError(response: Response): GenerationError {
-    if (response.status === 401) {
-        return new GenerationError('xAI rejected the API key. Check it in Settings.')
+async function toGenerationError(response: Response): Promise<GenerationError> {
+    const detail = await xaiDetailOf(response)
+
+    if (response.status === 400 && /API.?key/iu.test(detail ?? '')) {
+        return new AccessError('xAI rejected the API key. Check it in Settings.')
     }
 
     if (response.status === 403) {
-        return new GenerationError(
+        return new AccessError(
             'xAI blocked this run: the key’s team has no usable credits. Check billing in the xAI console.',
         )
     }
@@ -59,7 +74,22 @@ function toGenerationError(response: Response): GenerationError {
     return unexpectedError('xAI', response.status)
 }
 
-interface XaiImagesResponse {
+/** What xAI says a finished run cost, in ticks. */
+interface XaiUsage {
+    readonly usage?: { readonly cost_in_usd_ticks?: number }
+}
+
+const TICKS_PER_USD = 10_000_000_000
+
+function reportCharge(request: EngineRequest, body: XaiUsage | null): void {
+    const ticks = body?.usage?.cost_in_usd_ticks
+
+    if (typeof ticks === 'number') {
+        request.onCharged?.(ticks / TICKS_PER_USD)
+    }
+}
+
+interface XaiImagesResponse extends XaiUsage {
     readonly data?: readonly { readonly b64_json?: string; readonly url?: string }[]
 }
 
@@ -102,15 +132,17 @@ export async function generateXaiImages(request: EngineRequest): Promise<Blob[]>
             headers: headersOf(request),
             json: await imagesBody(request),
         })
-    } catch {
-        throw offlineError('xAI')
+    } catch (error: unknown) {
+        throw offlineError('xAI', error)
     }
 
     if (!response.ok) {
-        throw toGenerationError(response)
+        throw await toGenerationError(response)
     }
 
     const parsed = (await readJson(response)) as XaiImagesResponse | null
+    reportCharge(request, parsed)
+
     const images = (parsed?.data ?? [])
         .map((entry) => entry.b64_json)
         .filter((b64): b64 is string => typeof b64 === 'string' && b64 !== '')
@@ -123,7 +155,7 @@ export async function generateXaiImages(request: EngineRequest): Promise<Blob[]>
     return images
 }
 
-interface XaiVideoState {
+interface XaiVideoState extends XaiUsage {
     readonly request_id?: string
     readonly status?: string
     readonly video?: { readonly url?: string }
@@ -153,55 +185,49 @@ async function createVideoRequest(request: EngineRequest): Promise<string> {
                 ...(references.length === 0 ? {} : { reference_images: references }),
             },
         })
-    } catch {
-        throw offlineError('xAI')
+    } catch (error: unknown) {
+        throw offlineError('xAI', error)
     }
 
     if (!created.ok) {
-        throw toGenerationError(created)
+        throw await toGenerationError(created)
     }
 
     const body = (await readJson(created)) as XaiVideoState | null
 
     if (typeof body?.request_id !== 'string' || body.request_id === '') {
-        throw new GenerationError('xAI accepted the run but returned no job to follow.')
+        throw nothingToFollowError('xAI')
     }
 
     return body.request_id
 }
 
+/** One answer about a video: the finished state, or null while it renders. */
+async function readVideo(response: Response): Promise<XaiVideoState | null> {
+    if (!response.ok) {
+        throw await toGenerationError(response)
+    }
+
+    const state = (await readJson(response)) as XaiVideoState | null
+
+    if (state?.status === 'failed' || state?.status === 'expired') {
+        throw new GenerationError(state.error?.message ?? 'xAI could not finish this video.')
+    }
+
+    return state?.status === 'done' ? state : null
+}
+
 export async function generateXaiVideo(request: EngineRequest): Promise<Blob[]> {
-    const requestId = await createVideoRequest(request)
-
-    const finished = await poll({
+    const requestId = await submitOrResume(request, () => createVideoRequest(request))
+    const finished = await awaitJob({
+        provider: 'xAI',
+        url: `${API_ROOT}/videos/${requestId}`,
+        headers: headersOf(request),
         intervalMs: 10_000,
-        timeoutMs: 15 * 60_000,
-        timeoutMessage: 'xAI is still rendering after 15 minutes. Try again.',
-        check: async () => {
-            const response = await httpFetch(`${API_ROOT}/videos/${requestId}`, {
-                headers: headersOf(request),
-            })
-
-            if (!response.ok) {
-                throw toGenerationError(response)
-            }
-
-            const state = (await readJson(response)) as XaiVideoState | null
-
-            if (state?.status === 'done') {
-                return state
-            }
-
-            if (state?.status === 'failed' || state?.status === 'expired') {
-                throw new GenerationError(
-                    state.error?.message ?? 'xAI could not finish this video.',
-                )
-            }
-
-            return null
-        },
+        minutes: 15,
+        read: readVideo,
     })
-
+    reportCharge(request, finished)
     const url = finished.video?.url
 
     if (typeof url !== 'string' || url === '') {
@@ -263,7 +289,7 @@ export async function verifyXaiKey(apiKey: string): Promise<KeyVerification> {
         return {
             ok: true,
             warning:
-                'The key works, but its team is blocked — usually credits that ran out or sit on a different team. Check billing in the xAI console.',
+                'The key works, but its team is blocked. Usually the credits ran out or sit on a different team. Check billing in the xAI console.',
         }
     }
 

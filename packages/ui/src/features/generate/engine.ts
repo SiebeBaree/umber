@@ -1,5 +1,6 @@
 import { generateAlibabaImages } from './alibaba'
-import { generateBflImages, generateBflVideo } from './bfl'
+import { generateBflImages } from './bfl'
+import { generateBflVideo } from './bfl-video'
 import { generateBytedanceImages, generateBytedanceVideo } from './bytedance'
 import { GenerationError } from './errors'
 import { generateGoogleImages } from './google'
@@ -7,19 +8,19 @@ import { generateIdeogramImages } from './ideogram'
 import { generateImagineArtImages } from './imagineart'
 import { generateKlingImages, generateKlingVideo } from './kling-three'
 import { generateMinimaxImages, generateMinimaxVideo } from './minimax'
+import { generateOmniVideo } from './omni'
 import { generateOpenAiImages } from './openai'
+import { generateOpenRouterImages, generateOpenRouterVideo } from './openrouter'
 import { generateRecraftImages } from './recraft'
 import type { EngineRequest } from './request'
-import { generateReveImages } from './reve'
 import { generateRunwayImages, generateRunwayVideo } from './runway'
-import { generateGoogleVideo } from './veo'
 import { generateAlibabaVideo } from './wan'
 import { generateXaiImages, generateXaiVideo } from './xai'
 
 export type { EngineRequest } from './request'
 
 /**
- * Fans a generation request out to the provider that owns the model: one
+ * Fans a generation request out to the provider whose key pays for it: one
  * table per mode, one entry per integration — and a model whose provider has
  * no entry yet fails with a sentence, not a stack trace. Image runs resolve
  * to one blob per image; video runs to a single clip.
@@ -28,6 +29,7 @@ export type { EngineRequest } from './request'
 type Generator = (request: EngineRequest) => Promise<Blob[]>
 
 const IMAGE_GENERATORS: Readonly<Record<string, Generator>> = {
+    openrouter: generateOpenRouterImages,
     openai: generateOpenAiImages,
     google: generateGoogleImages,
     blackForestLabs: generateBflImages,
@@ -39,12 +41,12 @@ const IMAGE_GENERATORS: Readonly<Record<string, Generator>> = {
     alibaba: generateAlibabaImages,
     minimax: generateMinimaxImages,
     xai: generateXaiImages,
-    reve: generateReveImages,
     imagineart: generateImagineArtImages,
 }
 
 const VIDEO_GENERATORS: Readonly<Record<string, Generator>> = {
-    google: generateGoogleVideo,
+    openrouter: generateOpenRouterVideo,
+    google: generateOmniVideo,
     runway: generateRunwayVideo,
     kuaishou: generateKlingVideo,
     bytedance: generateBytedanceVideo,

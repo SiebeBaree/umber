@@ -1,26 +1,40 @@
-import type { GalleryImage } from '../gallery/gallery-tile'
-import { pickScenes } from './pick-scenes'
-import type { Platform } from './platforms'
-import type { SceneCard } from './scenes'
+import type { AspectRatio, PixelSize } from '../create/catalog'
+import type { Creation } from '../gallery/records'
 
 /**
- * A set of planned photos and the pure changes made to one. The hook in
- * `use-template-set` owns the state and the renders; everything here just
- * returns the next set.
+ * A set of planned pictures and the pure changes any template makes to one.
+ * What goes into a set is up to the template: `profile/`, `website/` and
+ * `product/` each bring their own shots and wrap their own rules around the
+ * text. The hooks here own the state and the renders.
  */
 
+/** One picture a template can make. */
+export interface ShotCard {
+    readonly id: string
+    /** Shown under the picture. */
+    readonly title: string
+    /** What the user reads and edits. The template adds its rules around it. */
+    readonly prompt: string
+    /** The shape asked of the model. */
+    readonly ratio: AspectRatio
+    /** The exact size this picture is exported at, cropped from the middle. The tile shows that crop. */
+    readonly exportSize?: PixelSize
+}
+
 export interface ShotPhoto {
-    /** The landed photo, with an object URL owned by the set's hook. */
-    readonly image: GalleryImage
-    /** The scene it was rendered from, which cancelling an edit goes back to. */
-    readonly card: SceneCard
+    /** The landed picture, with an object URL owned by the set's hook. */
+    readonly image: Creation
+    /** The file itself, for an export or as the reference of another shot. */
+    readonly file: Blob
+    /** The text it was rendered from, which cancelling an edit goes back to. */
+    readonly card: ShotCard
     readonly scene: string
 }
 
 export interface Shot {
     readonly id: string
-    readonly card: SceneCard
-    /** The scene text as it stands, edits included. */
+    readonly card: ShotCard
+    /** The card's text as it stands, edits included. */
     readonly scene: string
     readonly status: 'idle' | 'queued' | 'rendering'
     readonly photo: ShotPhoto | null
@@ -28,17 +42,11 @@ export interface Shot {
     readonly editing: boolean
 }
 
-export interface TemplateSet {
-    readonly platform: Platform
+export interface ShotSet {
     readonly shots: readonly Shot[]
 }
 
-/** A seed for each new pick, so shuffling twice gives two different sets. */
-export function randomSeed(): number {
-    return Math.floor(Math.random() * 2 ** 32)
-}
-
-export function freshShot(card: SceneCard): Shot {
+export function freshShot(card: ShotCard): Shot {
     return {
         id: crypto.randomUUID(),
         card,
@@ -54,124 +62,58 @@ export function showsPrompt(shot: Shot): boolean {
     return shot.status === 'idle' && (shot.photo === null || shot.editing)
 }
 
-/** A planned card nobody has touched: the only kind Shuffle and shrinking replace. */
-export function untouched(shot: Shot): boolean {
-    return shot.status === 'idle' && shot.photo === null && shot.scene === shot.card.prompt
+/** True while anything in the set is queued or rendering. */
+export function isBusy(set: ShotSet | null): boolean {
+    return set?.shots.some((shot) => shot.status !== 'idle') ?? false
 }
 
-/** What the remove button may take: any card that isn't a photo or on its way to one. */
-export function removable(shot: Shot): boolean {
-    return shot.status === 'idle' && shot.photo === null
+/** The shape a tile takes: the crop that gets exported, or what the model was asked for. */
+export function shownRatio({ exportSize, ratio }: ShotCard): AspectRatio {
+    return exportSize === undefined ? ratio : `${exportSize.width}:${exportSize.height}`
 }
 
-export function planned(platform: Platform, count: number, recent: readonly string[]): TemplateSet {
-    const cards = pickScenes({ platform, count, recent, seed: randomSeed() })
-
-    return { platform, shots: cards.map((card) => freshShot(card)) }
-}
-
-/**
- * Grows the set with new picks at the end, or drops untouched cards from the
- * end. Edits, photos and renders in progress are never given up to a stepper.
- */
-export function resized(set: TemplateSet, count: number, recent: readonly string[]): TemplateSet {
-    const { shots } = set
-
-    if (count > shots.length) {
-        const cards = pickScenes({
-            platform: set.platform,
-            count: count - shots.length,
-            kept: shots.map((shot) => shot.card),
-            recent,
-            seed: randomSeed(),
-        })
-
-        return { ...set, shots: [...shots, ...cards.map((card) => freshShot(card))] }
-    }
-
-    let surplus = shots.length - count
-    const kept = shots
-        .toReversed()
-        .filter((shot) => {
-            if (surplus > 0 && untouched(shot)) {
-                surplus -= 1
-
-                return false
-            }
-
-            return true
-        })
-        .toReversed()
-
-    return { ...set, shots: kept }
-}
-
-/** Puts a different scene in one shot's place. Its edits go with the old scene. */
-export function swapped(set: TemplateSet, id: string, recent: readonly string[]): TemplateSet {
-    const position = set.shots.findIndex((shot) => shot.id === id)
-    const [card] = pickScenes({
-        platform: set.platform,
-        count: 1,
-        kept: set.shots.map((shot) => shot.card),
-        position,
-        recent,
-        seed: randomSeed(),
-    })
-
-    if (card === undefined) {
-        return set
-    }
-
-    return {
-        ...set,
-        shots: set.shots.map((shot) =>
-            shot.id === id ? { ...shot, card, scene: card.prompt } : shot,
-        ),
-    }
-}
-
-/**
- * New scenes for every untouched card. Edited, rendered and rendering ones keep
- * theirs, and the cards on screen count as recent so the shuffle shows
- * something new.
- */
-export function shuffled(set: TemplateSet, recent: readonly string[]): TemplateSet {
-    const avoid = [...recent, ...set.shots.map((shot) => shot.card.id)]
-    const kept = set.shots.filter((shot) => !untouched(shot)).map((shot) => shot.card)
-
-    return {
-        ...set,
-        shots: set.shots.map((shot, position) => {
-            if (!untouched(shot)) {
-                return shot
-            }
-
-            const [card] = pickScenes({
-                platform: set.platform,
-                count: 1,
-                kept,
-                position,
-                recent: avoid,
-                seed: randomSeed(),
-            })
-
-            if (card === undefined) {
-                return shot
-            }
-
-            kept.push(card)
-
-            return { ...shot, card, scene: card.prompt }
-        }),
-    }
-}
-
-export function withShot(set: TemplateSet, id: string, change: (shot: Shot) => Shot): TemplateSet {
+export function withShot<Set extends ShotSet>(
+    set: Set,
+    id: string,
+    change: (shot: Shot) => Shot,
+): Set {
     return { ...set, shots: set.shots.map((shot) => (shot.id === id ? change(shot) : shot)) }
 }
 
+/**
+ * The set as it is on screen, without the pictures deleted from the gallery
+ * since they landed. One that is being made again keeps its place.
+ */
+export function withoutDeleted<Set extends ShotSet>(
+    set: Set,
+    gone: ReadonlySet<string>,
+): Set | null {
+    const shots = set.shots.filter(
+        (shot) =>
+            shot.photo === null ||
+            shot.editing ||
+            shot.status !== 'idle' ||
+            !gone.has(shot.photo.image.id),
+    )
+
+    if (shots.length === set.shots.length) {
+        return set
+    }
+
+    return shots.length === 0 ? null : { ...set, shots }
+}
+
+/** Drops a shot that never became a picture. The last one takes the set with it. */
+export function withoutShot<Set extends ShotSet>(set: Set, id: string): Set | null {
+    const shots = set.shots.filter(
+        (shot) => shot.id !== id || shot.status !== 'idle' || shot.photo !== null,
+    )
+
+    return shots.length === 0 ? null : { ...set, shots }
+}
+
 /** The object URLs a set's photos are shown through. */
-export function photoUrls(set: TemplateSet | null): ReadonlySet<string> {
+export function photoUrls(set: ShotSet | null): ReadonlySet<string> {
     return new Set(
         set?.shots.flatMap((shot) => (shot.photo === null ? [] : [shot.photo.image.url])),
     )

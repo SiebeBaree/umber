@@ -10,14 +10,14 @@ import type { GenerationJob } from '../generate/generation-context'
 import { ratioToCss } from './catalog'
 
 /**
- * One finished output on the stage: a still that opens into the detail view,
+ * One finished output on the stage: a still that opens in the viewer,
  * or a clip that plays in place. Both carry the same download control.
  */
 
 const IMAGE_ENTER = { opacity: 0, scale: 0.985, filter: 'blur(10px)' }
 const IMAGE_SETTLED = { opacity: 1, scale: 1, filter: 'blur(0px)' }
 
-export interface ResultTileProps {
+interface ResultTileProps {
     readonly job: GenerationJob
     readonly url: string
     /** The blob's own media type, which names the download. */
@@ -55,12 +55,16 @@ const VIDEO_ENTER = { opacity: 0, scale: 0.985 }
 const VIDEO_SETTLED = { opacity: 1, scale: 1 }
 const VIDEO_TRANSITION = { duration: 0.55, ease: [0.22, 1, 0.36, 1] as const }
 
+interface VideoResultTileProps extends Omit<ResultTileProps, 'onOpen'> {
+    readonly autoPlay: boolean
+}
+
 /**
  * A finished clip, playing in place. The player owns the surface, its controls
- * are the interaction, so unlike an image there is no button to a detail view.
+ * are the interaction, so unlike an image there is no button to the viewer.
  * Only the download control floats above it.
  */
-export function VideoResultTile({ index, job, mediaType, url }: Omit<ResultTileProps, 'onOpen'>) {
+export function VideoResultTile({ autoPlay, index, job, mediaType, url }: VideoResultTileProps) {
     const style = useMemo(() => ({ aspectRatio: ratioToCss(job.ratio) }), [job.ratio])
 
     return (
@@ -71,7 +75,7 @@ export function VideoResultTile({ index, job, mediaType, url }: Omit<ResultTileP
             transition={VIDEO_TRANSITION}
         >
             <VideoPlayer
-                autoPlay
+                autoPlay={autoPlay}
                 className="w-full shadow-[0_16px_40px_-18px_var(--umber-glass-shadow)] inset-ring inset-ring-ink/10"
                 label={job.prompt}
                 src={url}
@@ -105,7 +109,7 @@ export function ResultTile({ index, job, mediaType, onOpen, url }: ResultTilePro
                 type="button"
             >
                 <motion.img
-                    alt={`${job.prompt} — image ${index + 1}`}
+                    alt={`${job.prompt}, picture ${index + 1}`}
                     animate={IMAGE_SETTLED}
                     className="block w-full rounded-2xl object-cover shadow-[0_16px_40px_-18px_var(--umber-glass-shadow)] inset-ring inset-ring-ink/10"
                     draggable={false}

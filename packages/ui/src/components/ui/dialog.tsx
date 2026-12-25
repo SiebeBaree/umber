@@ -1,8 +1,9 @@
 import { X } from 'lucide-react'
 import { Dialog as DialogPrimitive } from 'radix-ui'
-import type { ComponentProps } from 'react'
+import { useCallback, useRef, type ComponentProps } from 'react'
 
 import { cn } from '../../lib/cn'
+import { keepFromShortcuts } from '../../lib/use-shortcut'
 
 /**
  * A modal glass panel over a dimmed canvas. Like the dropdown menu, Radix keeps
@@ -40,13 +41,61 @@ const CLOSE_CLASSES = cn(
     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
 )
 
-export interface DialogContentProps extends ComponentProps<typeof DialogPrimitive.Content> {
+interface DialogContentProps extends ComponentProps<typeof DialogPrimitive.Content> {
     /**
      * Set false when the panel's own top-right corner is not glass — over a
      * picture the ✕ has nothing to sit on. Such a dialog owes the user a close
      * control of its own; Escape and click-outside are not enough on their own.
      */
     readonly showClose?: boolean | undefined
+}
+
+/** What has the keyboard now. For an item of a menu that is the button of the menu, which outlives it. */
+function whoHasFocus(): Element | null {
+    let focused = document.activeElement
+    let menu = focused?.closest('[role="menu"]')
+
+    while (menu) {
+        focused = document.querySelector(`[id="${menu.getAttribute('aria-labelledby') ?? ''}"]`)
+        menu = focused?.closest('[role="menu"]')
+    }
+
+    return focused
+}
+
+/**
+ * Gives the keyboard back to whatever had it. Radix does so for a dialog with a
+ * trigger of its own, and most dialogs here are opened by state instead.
+ */
+export function useReturnFocus({
+    onCloseAutoFocus,
+    onOpenAutoFocus,
+}: Pick<DialogContentProps, 'onCloseAutoFocus' | 'onOpenAutoFocus'>) {
+    const before = useRef<Element | null>(null)
+
+    const remember = useCallback(
+        (event: Event) => {
+            before.current = whoHasFocus()
+            onOpenAutoFocus?.(event)
+        },
+        [onOpenAutoFocus],
+    )
+
+    const giveBack = useCallback(
+        (event: Event) => {
+            onCloseAutoFocus?.(event)
+
+            const { current } = before
+
+            if (!event.defaultPrevented && current instanceof HTMLElement && current.isConnected) {
+                event.preventDefault()
+                current.focus()
+            }
+        },
+        [onCloseAutoFocus],
+    )
+
+    return { onOpenAutoFocus: remember, onCloseAutoFocus: giveBack }
 }
 
 /**
@@ -60,10 +109,17 @@ export function DialogContent({
     showClose = true,
     ...rest
 }: DialogContentProps) {
+    const focus = useReturnFocus(rest)
+
     return (
         <DialogPrimitive.Portal>
             <DialogPrimitive.Overlay className={OVERLAY_CLASSES} />
-            <DialogPrimitive.Content className={cn(CONTENT_CLASSES, className)} {...rest}>
+            <DialogPrimitive.Content
+                className={cn(CONTENT_CLASSES, className)}
+                onEscapeKeyDown={keepFromShortcuts}
+                {...rest}
+                {...focus}
+            >
                 {children}
                 {showClose ? (
                     <DialogPrimitive.Close asChild>

@@ -2,7 +2,7 @@ import { httpFetch } from '../../lib/http'
 import { pixelSize } from '../create/catalog'
 import { GenerationError, offlineError, unexpectedError } from './errors'
 import type { EngineRequest } from './request'
-import { fanOut, fetchBinary, readJson } from './shared'
+import { downloadAll, fanOut, fetchBinary, readJson } from './shared'
 
 /**
  * The Ideogram API: synchronous generation returning short-lived signed URLs.
@@ -50,10 +50,6 @@ interface IdeogramResponse {
 }
 
 function toGenerationError(response: Response): GenerationError {
-    if (response.status === 401 || response.status === 403) {
-        return new GenerationError('Ideogram rejected the API key. Check it in Settings.')
-    }
-
     if (response.status === 429) {
         return new GenerationError(
             'Ideogram is rate limiting this key. Give it a moment and try again.',
@@ -115,8 +111,8 @@ async function generateV3(request: EngineRequest): Promise<readonly string[]> {
             headers: headersOf(request),
             form,
         })
-    } catch {
-        throw offlineError('Ideogram')
+    } catch (error: unknown) {
+        throw offlineError('Ideogram', error)
     }
 
     return urlsOf(response)
@@ -139,8 +135,8 @@ async function generateOneV4(request: EngineRequest): Promise<Blob> {
                 rendering_speed: speedOf(request),
             },
         })
-    } catch {
-        throw offlineError('Ideogram')
+    } catch (error: unknown) {
+        throw offlineError('Ideogram', error)
     }
 
     const [url] = await urlsOf(response)
@@ -148,6 +144,8 @@ async function generateOneV4(request: EngineRequest): Promise<Blob> {
     if (url === undefined) {
         throw new GenerationError('Ideogram returned no images for this prompt.')
     }
+
+    request.onAccepted?.()
 
     return fetchBinary('Ideogram', url, 'image/png')
 }
@@ -161,7 +159,7 @@ function generateV4(request: EngineRequest): Promise<Blob[]> {
         )
     }
 
-    return fanOut(request, () => generateOneV4(request))
+    return fanOut(request, generateOneV4)
 }
 
 /**
@@ -204,8 +202,8 @@ async function generateV2(request: EngineRequest): Promise<readonly string[]> {
             headers: headersOf(request),
             form,
         })
-    } catch {
-        throw offlineError('Ideogram')
+    } catch (error: unknown) {
+        throw offlineError('Ideogram', error)
     }
     return urlsOf(response)
 }
@@ -217,6 +215,7 @@ export async function generateIdeogramImages(request: EngineRequest): Promise<Bl
 
     const v2 = request.modelId === 'ideogram-v4-5' || request.modelId === 'ideogram-v4-6'
     const urls = v2 ? await generateV2(request) : await generateV3(request)
+    request.onAccepted?.()
 
-    return Promise.all(urls.map((url) => fetchBinary('Ideogram', url, 'image/png')))
+    return downloadAll(request, 'Ideogram', urls, 'image/png')
 }

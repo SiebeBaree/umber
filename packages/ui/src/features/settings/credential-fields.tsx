@@ -6,7 +6,7 @@ import { TextInput } from '../../components/ui/text-input'
 import type { CredentialField } from './key-providers'
 
 /**
- * One credential field of the add-provider form: label, the control a field of
+ * One credential field of a company's key form: label, the control a field of
  * that kind calls for, and its hint. The form itself just maps provider fields
  * through this.
  */
@@ -77,7 +77,7 @@ function TextControl({ field, onChange, value }: EnteredFieldProps) {
     )
 }
 
-export interface CredentialFieldControlProps {
+interface CredentialFieldControlProps {
     readonly field: CredentialField
     readonly value: string
     readonly onValueChange: (id: string, value: string) => void

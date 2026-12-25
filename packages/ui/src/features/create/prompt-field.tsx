@@ -1,6 +1,14 @@
-import { type ChangeEvent, type KeyboardEvent, useCallback, useLayoutEffect, useRef } from 'react'
+import {
+    type ChangeEvent,
+    type KeyboardEvent,
+    type RefObject,
+    useCallback,
+    useId,
+    useLayoutEffect,
+} from 'react'
 
 import { useAppActive } from '../../lib/app-activity'
+import { isInFront } from '../../lib/in-front'
 import { useShortcut, type Shortcut } from '../../lib/use-shortcut'
 import type { PromptSuggestions } from './prompt-suggestions'
 import { useTypedPlaceholder } from './use-typed-placeholder'
@@ -11,18 +19,18 @@ import { useTypedPlaceholder } from './use-typed-placeholder'
  */
 const FOCUS_PROMPT: Shortcut = { key: '/' }
 
-export interface PromptFieldProps {
+const NOTHING_TYPED: PromptSuggestions = { prefix: '', endings: [''] }
+
+interface PromptFieldProps {
     readonly value: string
     readonly onChange: (value: string) => void
     readonly onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void
-    readonly suggestions: PromptSuggestions
+    /** The composer's own handle on the field, for handing the keyboard to it. */
+    readonly fieldRef: RefObject<HTMLTextAreaElement | null>
+    /** Sentences that type themselves while the field is empty, or one that just stands there. */
+    readonly suggestions: PromptSuggestions | string
 }
 
-/**
- * The prompt input. Starts one line tall and grows only when the text actually
- * needs a second line, up to a cap, after which it scrolls — so an empty
- * composer carries no dead space above the toolbar.
- */
 /**
  * Grows the field to fit its content.
  *
@@ -33,9 +41,7 @@ export interface PromptFieldProps {
  * typed — and on first paint, before flex has resolved the element's width,
  * that wrap is enormous.
  */
-function useAutoGrow(value: string) {
-    const fieldRef = useRef<HTMLTextAreaElement>(null)
-
+function useAutoGrow(fieldRef: RefObject<HTMLTextAreaElement | null>, value: string) {
     useLayoutEffect(() => {
         const field = fieldRef.current
 
@@ -45,27 +51,37 @@ function useAutoGrow(value: string) {
 
         field.style.height = 'auto'
         field.style.height = value === '' ? '' : `${field.scrollHeight}px`
-    }, [value])
-
-    return fieldRef
+    }, [fieldRef, value])
 }
 
-export function PromptField({ onChange, onKeyDown, suggestions, value }: PromptFieldProps) {
-    const fieldRef = useAutoGrow(value)
+/**
+ * The prompt input. Starts one line tall and grows only when the text actually
+ * needs a second line, up to a cap, after which it scrolls — so an empty
+ * composer carries no dead space above the toolbar.
+ */
+export function PromptField({
+    fieldRef,
+    onChange,
+    onKeyDown,
+    suggestions,
+    value,
+}: PromptFieldProps) {
+    const id = useId()
     const watched = useAppActive()
+    useAutoGrow(fieldRef, value)
 
-    // The field owns its own shortcut: it is the thing being focused, and the
-    // ref is already here.
     useShortcut(FOCUS_PROMPT, () => {
-        fieldRef.current?.focus()
+        if (isInFront(fieldRef.current)) {
+            fieldRef.current?.focus()
+        }
     })
 
-    const placeholder = useTypedPlaceholder({
-        prefix: suggestions.prefix,
-        endings: suggestions.endings,
+    const still = typeof suggestions === 'string'
+    const typed = useTypedPlaceholder({
+        ...(still ? NOTHING_TYPED : suggestions),
         // A character every 55ms is a render every 55ms; there is no reason to
         // spend them while the window is behind something else.
-        enabled: value === '' && watched,
+        enabled: !still && value === '' && watched,
     })
 
     const handleChange = useCallback(
@@ -77,15 +93,15 @@ export function PromptField({ onChange, onKeyDown, suggestions, value }: PromptF
 
     return (
         <>
-            <label className="sr-only" htmlFor="composer-prompt">
+            <label className="sr-only" htmlFor={id}>
                 Prompt
             </label>
             <textarea
                 className="max-h-40 min-h-9 flex-1 resize-none overflow-y-auto bg-transparent py-[0.4375rem] pe-2 text-[15px] leading-relaxed outline-none placeholder:text-muted"
-                id="composer-prompt"
+                id={id}
                 onChange={handleChange}
                 onKeyDown={onKeyDown}
-                placeholder={placeholder}
+                placeholder={still ? suggestions : typed}
                 ref={fieldRef}
                 rows={1}
                 value={value}

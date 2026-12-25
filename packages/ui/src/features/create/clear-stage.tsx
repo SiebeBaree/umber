@@ -1,11 +1,14 @@
 import { useRouterState } from '@tanstack/react-router'
 import { Eraser } from 'lucide-react'
 import { motion } from 'motion/react'
+import { useRef } from 'react'
 
 import { Tooltip } from '../../components/ui/tooltip'
 import { cn } from '../../lib/cn'
+import { isInFront } from '../../lib/in-front'
 import { useShortcut, type Shortcut } from '../../lib/use-shortcut'
 import { useGeneration } from '../generate/generation-context'
+import { useStageJobs } from './use-stage-jobs'
 
 /**
  * Clearing the stage: a key, and one round control in the header beside
@@ -34,15 +37,23 @@ const APPEAR = { opacity: 0, scale: 0.9 }
 const SETTLED = { opacity: 1, scale: 1 }
 
 export function ClearStageButton() {
-    const { clearFinished, jobs } = useGeneration()
+    const { clearFinished } = useGeneration()
+    const jobs = useStageJobs()
+    const buttonRef = useRef<HTMLButtonElement>(null)
     const onCreatePage = useRouterState({ select: (state) => state.location.pathname === '/' })
 
     // The gallery has its own delete, and a run still rendering is not clutter.
-    // Templates runs are never finished here: they leave the store as they land.
-    const available =
-        onCreatePage && jobs.some((job) => job.origin === 'create' && job.status === 'done')
+    const available = onCreatePage && jobs.some((job) => job.status === 'done')
 
-    useShortcut(CLEAR_STAGE, clearFinished, available)
+    useShortcut(
+        CLEAR_STAGE,
+        () => {
+            if (isInFront(buttonRef.current)) {
+                clearFinished()
+            }
+        },
+        available,
+    )
 
     if (!available) {
         return null
@@ -56,6 +67,7 @@ export function ClearStageButton() {
                 className={BUTTON_CLASSES}
                 initial={APPEAR}
                 onClick={clearFinished}
+                ref={buttonRef}
                 type="button"
             >
                 <Eraser aria-hidden className="size-[18px]" />

@@ -50,14 +50,15 @@ test('every image model declares its reference rule coherently', () => {
         expect(entry.references.max).toBeGreaterThanOrEqual(0)
 
         if (entry.references.max > 0) {
-            expect(entry.references.types.length).toBeGreaterThan(0)
+            // What a model cannot read is sent to it as a PNG.
+            expect(entry.references.types).toContain('image/png')
         }
     }
 })
 
 test('every video model declares types for its asset slots', () => {
     for (const entry of VIDEO_MODELS) {
-        expect(entry.assets.types.length).toBeGreaterThan(0)
+        expect(entry.assets.types).toContain('image/png')
         expect(entry.assets.referenceImages).toBeGreaterThanOrEqual(0)
     }
 })
@@ -127,10 +128,10 @@ test('the end frame survives a switch between models that both take one', () => 
 })
 
 test('a reference becomes the start frame rather than being dropped', () => {
-    // Wan takes a first frame and no reference images: image-mode references
+    // Kling 2.6 takes frames and no reference images: image-mode references
     // arriving here should keep their meaning of "ground the run on this".
     const assets = [asset('reference'), asset('reference')]
-    const fit = fitAssets(assets, capabilities('video', 'wan-2-6'), 'Wan 2.6')
+    const fit = fitAssets(assets, capabilities('video', 'kling-2-6'), 'Kling 2.6')
 
     expect(fit.kept).toHaveLength(1)
     expect(fit.kept[0]?.slot).toBe('start')
@@ -139,12 +140,12 @@ test('a reference becomes the start frame rather than being dropped', () => {
 
 test('pasted and dropped files land as references when the model takes them', () => {
     expect(intakeSlot(capabilities('image', 'nano-banana'))).toBe('reference')
-    // Veo 3.1 has frame slots too; references still win as the default.
-    expect(intakeSlot(capabilities('video', 'veo-3-1'))).toBe('reference')
+    // Kling 4.0 has frame slots too; references still win as the default.
+    expect(intakeSlot(capabilities('video', 'kling-4-0'))).toBe('reference')
 })
 
 test('pasted and dropped files land in the start frame on a frames-only model', () => {
-    expect(intakeSlot(capabilities('video', 'wan-2-6'))).toBe('start')
+    expect(intakeSlot(capabilities('video', 'kling-2-6'))).toBe('start')
 })
 
 test('a model that takes no files gets no intake slot', () => {
@@ -152,10 +153,21 @@ test('a model that takes no files gets no intake slot', () => {
 })
 
 test('video reference images are kept where the model takes them', () => {
-    // Veo 3.1 takes three reference images beside the frames.
+    // Kling 4.0 takes reference images beside the frames.
     const assets = [asset('start'), asset('reference'), asset('reference')]
-    const fit = fitAssets(assets, capabilities('video', 'veo-3-1'), 'Veo 3.1')
+    const fit = fitAssets(assets, capabilities('video', 'kling-4-0'), 'Kling 4.0')
 
     expect(fit.kept).toBe(assets)
     expect(fit.notice).toBeNull()
+})
+
+test('beside a picture that is the first frame already, files go to the last frame', () => {
+    const room = { ...capabilities('video', 'kling-2-6'), startTaken: true }
+
+    expect(intakeSlot({ ...room, maxReferences: 0 })).toBe('end')
+    expect(intakeSlot({ ...room, maxReferences: 0, lastFrame: false })).toBeNull()
+
+    // Nothing is promoted into a slot the picture holds.
+    const fit = fitAssets([asset('reference')], { ...room, maxReferences: 0 }, 'Kling 2.6')
+    expect(fit.kept).toHaveLength(0)
 })

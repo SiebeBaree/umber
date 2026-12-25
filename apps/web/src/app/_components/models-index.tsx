@@ -1,4 +1,7 @@
 import { LAB_IDS, LABS, MODELS } from '../../lib/catalog'
+import { PAGES } from '../../lib/site'
+import { TextLink } from './page-frame'
+import { PoweredBy } from './powered-by'
 import { ProviderMark } from './provider-mark'
 
 /*
@@ -11,7 +14,8 @@ export function ModelsIndex() {
             <div className="mx-auto max-w-[1400px] px-5 sm:px-8">
                 <h2 className="display text-[clamp(3.6rem,7.6vw,8.25rem)]">Models</h2>
                 <p className="mt-8 max-w-md text-pretty text-dim sm:text-lg">
-                    Paste an API key from any of these labs and its models show up in the picker.
+                    One OpenRouter key runs most of these. A key from the maker works too.{' '}
+                    <TextLink href={PAGES.prices.path}>See what each one costs</TextLink>
                 </p>
             </div>
 
@@ -33,6 +37,9 @@ export function ModelsIndex() {
                                 </span>
                                 <span className="col-start-2 text-[13px] leading-relaxed text-dim lg:col-start-auto">
                                     {models.map((m) => m.name).join(', ')}
+                                    <span className="mt-1 block empty:hidden">
+                                        <PoweredBy lab={lab} />
+                                    </span>
                                 </span>
                                 <span className="text-[13px] whitespace-nowrap text-dim tabular-nums max-lg:hidden lg:text-right">
                                     {kinds.join(' · ')}

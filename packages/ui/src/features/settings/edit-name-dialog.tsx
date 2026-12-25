@@ -6,13 +6,13 @@ import { TextInput } from '../../components/ui/text-input'
 import { useProfile } from '../profile/profile-context'
 
 /**
- * The name from onboarding, changed. Saving is a deliberate step rather than
- * every keystroke, so the create page's greeting never cycles through
- * half-typed names, and a blank field simply cannot be saved.
+ * The name the create page greets, given, changed or taken back. Saving is a
+ * deliberate step rather than every keystroke, so the greeting never cycles
+ * through half-typed names. Saving a blank field forgets the name.
  */
 
 /** The typed name, reset to what is stored each time the dialog opens. */
-function useNameDraft(open: boolean) {
+function useNameDraft(open: boolean, onSaved: () => void) {
     const profile = useProfile()
     const [draft, setDraft] = useState(profile.name ?? '')
 
@@ -26,7 +26,24 @@ function useNameDraft(open: boolean) {
         setDraft(event.target.value)
     }, [])
 
-    return { draft, onDraftChange, trimmed: draft.trim(), save: profile.setName }
+    const submit = useCallback(
+        (event: FormEvent) => {
+            event.preventDefault()
+
+            const name = draft.trim()
+
+            if (name === '') {
+                profile.clear()
+            } else {
+                profile.setName(name)
+            }
+
+            onSaved()
+        },
+        [draft, onSaved, profile],
+    )
+
+    return { draft, onDraftChange, submit }
 }
 
 /**
@@ -53,50 +70,18 @@ function useCaretAtEnd() {
     return { ref, onOpenAutoFocus }
 }
 
-/** Cancel first in the DOM, so a blank name is the easier way out of here. */
-function EditActions({
-    onCancel,
-    saveable,
-}: {
-    readonly saveable: boolean
-    readonly onCancel: () => void
-}) {
-    return (
-        <div className="mt-5 flex justify-end gap-2">
-            <Button onClick={onCancel} size="sm" variant="ghost">
-                Cancel
-            </Button>
-            <Button disabled={!saveable} size="sm" type="submit" variant="glass">
-                Save
-            </Button>
-        </div>
-    )
-}
-
-export interface EditNameDialogProps {
+interface EditNameDialogProps {
     readonly open: boolean
     readonly onOpenChange: (open: boolean) => void
 }
 
 export function EditNameDialog({ onOpenChange, open }: EditNameDialogProps) {
-    const { draft, onDraftChange, save, trimmed } = useNameDraft(open)
-    const { ref: field, onOpenAutoFocus } = useCaretAtEnd()
-
     const close = useCallback(() => {
         onOpenChange(false)
     }, [onOpenChange])
 
-    const submit = useCallback(
-        (event: FormEvent) => {
-            event.preventDefault()
-
-            if (trimmed !== '') {
-                save(trimmed)
-                onOpenChange(false)
-            }
-        },
-        [trimmed, save, onOpenChange],
-    )
+    const { draft, onDraftChange, submit } = useNameDraft(open, close)
+    const { ref: field, onOpenAutoFocus } = useCaretAtEnd()
 
     return (
         <Dialog onOpenChange={onOpenChange} open={open}>
@@ -105,7 +90,7 @@ export function EditNameDialog({ onOpenChange, open }: EditNameDialogProps) {
                 <form onSubmit={submit}>
                     <DialogTitle className="pe-0">Your name</DialogTitle>
                     <DialogDescription>
-                        What the create page greets you by. It stays on this device.
+                        Umber greets you by it. It stays on this computer.
                     </DialogDescription>
 
                     <TextInput
@@ -119,7 +104,14 @@ export function EditNameDialog({ onOpenChange, open }: EditNameDialogProps) {
                         value={draft}
                     />
 
-                    <EditActions onCancel={close} saveable={trimmed !== ''} />
+                    <div className="mt-5 flex justify-end gap-2">
+                        <Button onClick={close} size="sm" variant="ghost">
+                            Cancel
+                        </Button>
+                        <Button size="sm" type="submit" variant="glass">
+                            Save
+                        </Button>
+                    </div>
                 </form>
             </DialogContent>
         </Dialog>

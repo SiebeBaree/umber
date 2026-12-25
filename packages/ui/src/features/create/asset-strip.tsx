@@ -1,8 +1,8 @@
 import { MoveRight, Plus, X } from 'lucide-react'
-import { useCallback, type ReactNode } from 'react'
+import { useCallback } from 'react'
 
 import { Button } from '../../components/ui/button'
-import type { AssetCapabilities } from './catalog'
+import type { AssetRoom } from './source'
 import type { AssetSlot, ComposerAsset } from './use-composer-assets'
 
 /**
@@ -100,51 +100,55 @@ function EmptyFrame({ onOpen, slot }: EmptyFrameProps) {
     )
 }
 
-export interface AssetStripProps {
+interface AssetStripProps {
     readonly assets: readonly ComposerAsset[]
-    readonly capabilities: AssetCapabilities
+    readonly capabilities: AssetRoom
     readonly onRemove: (id: string) => void
     readonly onOpen: (slot: AssetSlot) => void
 }
 
-export function AssetStrip({ assets, capabilities, onOpen, onRemove }: AssetStripProps) {
-    const start = assets.find((asset) => asset.slot === 'start')
-    const end = assets.find((asset) => asset.slot === 'end')
-    const references = assets.filter((asset) => asset.slot === 'reference')
+/** The start and end of a clip, as a pair, or the end alone when the start is given. */
+function FrameSlots({ assets, capabilities, onOpen, onRemove }: AssetStripProps) {
+    const tileFor = (slot: AssetSlot) => {
+        const asset = assets.find((candidate) => candidate.slot === slot)
 
-    const frames: ReactNode[] = []
-
-    if (capabilities.frames) {
-        frames.push(
-            start === undefined ? (
-                <EmptyFrame key="start" onOpen={onOpen} slot="start" />
-            ) : (
-                <FrameTile asset={start} key="start" onRemove={onRemove} />
-            ),
+        return asset === undefined ? (
+            <EmptyFrame onOpen={onOpen} slot={slot} />
+        ) : (
+            <FrameTile asset={asset} onRemove={onRemove} />
         )
-
-        if (capabilities.lastFrame) {
-            frames.push(
-                <li aria-hidden className="flex items-center" key="arrow">
-                    <MoveRight className="size-4 text-muted/60" />
-                </li>,
-                end === undefined ? (
-                    <EmptyFrame key="end" onOpen={onOpen} slot="end" />
-                ) : (
-                    <FrameTile asset={end} key="end" onRemove={onRemove} />
-                ),
-            )
-        }
     }
+
+    const start = capabilities.startTaken === true ? null : tileFor('start')
+
+    return (
+        <>
+            {start}
+
+            {start !== null && capabilities.lastFrame ? (
+                <li aria-hidden className="flex items-center">
+                    <MoveRight className="size-4 text-muted/60" />
+                </li>
+            ) : null}
+
+            {capabilities.lastFrame ? tileFor('end') : null}
+        </>
+    )
+}
+
+export function AssetStrip(props: AssetStripProps) {
+    const { assets, capabilities, onRemove } = props
+    const references = assets.filter((asset) => asset.slot === 'reference')
+    const framed = capabilities.startTaken === true ? capabilities.lastFrame : capabilities.frames
 
     return (
         <ul
             aria-label="Attached files"
             className="flex flex-wrap items-center gap-2 px-3 pt-1 pb-3"
         >
-            {frames}
+            {framed ? <FrameSlots {...props} /> : null}
 
-            {frames.length > 0 && references.length > 0 ? (
+            {framed && references.length > 0 ? (
                 <li aria-hidden className="mx-1 h-10 w-px bg-ink/10" />
             ) : null}
 

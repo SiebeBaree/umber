@@ -523,6 +523,6 @@
  * half-gone: those unmount on `animationend`, which a paused animation never
  * reaches.
  */
-html[data-resting] :is(.drift-a, .drift-b, .drift-c, .drift-pool, .sheen, .breathe, .animate-ping) {
+html[data-resting] :is(.drift-a, .drift-b, .drift-c, .drift-pool, .sheen, .breathe) {
     animation-play-state: paused;
 }

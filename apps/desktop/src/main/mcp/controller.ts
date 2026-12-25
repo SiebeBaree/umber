@@ -1,14 +1,19 @@
+import { join } from 'node:path'
+
 import type { McpSettings, McpStatus } from '@umber/ui/mcp'
 
-import { DEFAULT_SETTINGS, parseSettingsPatch, writeJson } from './preferences'
+import { MCP_PORT, MCP_URL } from '../../shared/mcp'
+import {
+    DEFAULT_SETTINGS,
+    parseAnswer,
+    parseSettingsPatch,
+    readSettings,
+    writeJson,
+} from './preferences'
 import { McpListener, type McpListenerOptions } from './server'
+import { SpendLedger } from './spend'
 
-const PORT = 19432
-
-export interface McpControllerOptions extends Omit<
-    McpListenerOptions,
-    'port' | 'settings' | 'settled'
-> {
+interface McpControllerOptions extends Omit<McpListenerOptions, 'port' | 'settings' | 'updated'> {
     readonly changed: (status: McpStatus) => void
 }
 
@@ -26,22 +31,27 @@ export class McpController {
     ) {
         this.server = new McpListener({
             ...options,
-            port: PORT,
+            port: MCP_PORT,
             settings: () => this.settings,
-            // Spend moved, so the settings page's limits should too.
-            settled: () => options.changed(this.status()),
+            // The settings page shows what was spent, and any page shows the question.
+            updated: () => options.changed(this.status()),
         })
     }
 
     status = (): McpStatus => ({
         ...this.settings,
         limits: this.options.ledger.usage(this.settings.limits),
+        question: this.server.question,
         listening: this.listening,
-        url: `http://127.0.0.1:${PORT}/mcp`,
+        url: MCP_URL,
         error: this.error,
     })
 
     ready = () => this.serialize(() => this.synchronize())
+
+    answer = (question: unknown, answer: unknown): void => {
+        this.server.answer(...parseAnswer(question, answer))
+    }
 
     update = (patch: unknown) =>
         this.serialize(async () => {
@@ -94,7 +104,7 @@ export class McpController {
                 this.listening = true
             } catch {
                 this.listening = false
-                this.error = `Could not listen on port ${PORT}. Close the app using it, then turn MCP off and on.`
+                this.error = `Could not listen on port ${MCP_PORT}. Close the app using it, then turn MCP off and on.`
             }
         } else {
             await this.server.stop()
@@ -103,4 +113,18 @@ export class McpController {
         this.options.changed(this.status())
         return this.status()
     }
+}
+
+/**
+ * The controller for one Umber profile. Both files keep the names they had when
+ * agents used an HTTP API, so the access, limits and recorded spend a user
+ * already has carry over.
+ */
+export async function openController(
+    profile: string,
+    options: Omit<McpControllerOptions, 'ledger'>,
+): Promise<McpController> {
+    const path = join(profile, 'local-api.json')
+    const ledger = await SpendLedger.open(join(profile, 'local-api-spend.json'))
+    return new McpController(path, await readSettings(path), { ...options, ledger })
 }

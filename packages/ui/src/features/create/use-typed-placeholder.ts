@@ -47,7 +47,7 @@ function advance(state: TypingState, endingLength: number, endingCount: number):
         : { ...state, visibleCount: state.visibleCount + 1 }
 }
 
-export interface TypedPlaceholderOptions {
+interface TypedPlaceholderOptions {
     /** Kept on screen throughout; only what follows it is typed and erased. */
     readonly prefix: string
     readonly endings: readonly string[]

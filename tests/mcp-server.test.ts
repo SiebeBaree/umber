@@ -1,12 +1,12 @@
 /* eslint-disable import/max-dependencies -- Drives the listener, tools and files through a real client. */
 // @vitest-environment node
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { request as httpRequest } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 
 import { CreationFiles } from '../apps/desktop/src/main/mcp/files'
 import { McpListener } from '../apps/desktop/src/main/mcp/server'
@@ -31,7 +31,7 @@ async function start(renderer = fakeRenderer(), overrides: Partial<McpSettings> 
         ledger: await SpendLedger.open(join(directory, 'spend.json')),
         files: new CreationFiles(join(directory, 'files')),
         settings: () => ({ enabled: true, access: 'both', limits: [], ...overrides }),
-        settled: () => {},
+        updated: () => {},
     })
     const port = await listener.start()
     cleanups.push(
@@ -42,10 +42,21 @@ async function start(renderer = fakeRenderer(), overrides: Partial<McpSettings> 
     return { listener, renderer, directory, url: `http://127.0.0.1:${port}/mcp` }
 }
 
+interface AgentOptions {
+    /** What it calls itself. */
+    readonly app?: string
+    readonly mode?: 'auto' | 'legacy'
+    readonly userAgent?: string
+}
+
 /** Calls tools the way an agent does, and reads back the JSON or the error text. */
-async function connect(url: string, mode: 'auto' | 'legacy' = 'auto') {
-    const client = new Client({ name: 'test', version: '1.0.0' }, { versionNegotiation: { mode } })
-    await client.connect(new StreamableHTTPClientTransport(new URL(url)))
+async function connect(
+    url: string,
+    { app = 'test', mode = 'auto', userAgent = 'test/1.0' }: AgentOptions = {},
+) {
+    const client = new Client({ name: app, version: '1.0.0' }, { versionNegotiation: { mode } })
+    const requestInit = { headers: { 'User-Agent': userAgent } }
+    await client.connect(new StreamableHTTPClientTransport(new URL(url), { requestInit }))
     cleanups.push(() => client.close())
     return {
         client,
@@ -73,7 +84,7 @@ test.each(['auto', 'legacy'] as const)(
     'a %s client generates an image and gets a file it can open',
     async (mode) => {
         const { url } = await start()
-        const { call, client } = await connect(url, mode)
+        const { call, client } = await connect(url, { mode })
         expect(client.getServerVersion()).toMatchObject({ name: 'umber', version: '1.2.3' })
         expect(client.getInstructions()?.slice(0, 512)).toContain('wait_for_generation')
         expect(await call('list_models', { kind: 'image' })).toMatchObject({
@@ -87,6 +98,71 @@ test.each(['auto', 'legacy'] as const)(
         expect(creation).toMatchObject({ prompt: 'A vase', path: outputs[0].path })
     },
 )
+
+test('saveTo puts the result in the project, and a bad one is refused before it is paid for', async () => {
+    const { directory, renderer, url } = await start()
+    const home = await realpath(directory)
+    vi.stubEnv('HOME', home)
+    vi.stubEnv('USERPROFILE', home)
+    cleanups.push(() => vi.unstubAllEnvs())
+    await mkdir(join(home, 'site'))
+    const { call } = await connect(url)
+    const refused = await call('generate_image', { ...vase, saveTo: join(home, '.zshrc.png') })
+    expect(refused.error).toContain('not a file name')
+    expect(renderer.requests).toEqual([])
+    const { jobId } = await call('generate_image', {
+        ...vase,
+        saveTo: join(home, 'site', 'hero.png'),
+    })
+    expect(await call('wait_for_generation', { jobId })).toMatchObject({
+        outputs: [{ path: join(home, 'site', 'hero.png') }],
+    })
+    // Asked for on an estimate, it would look like something gets saved.
+    expect((await call('estimate_image', { ...vase, saveTo: home })).error).toContain('saveTo')
+})
+
+test('compare sends one prompt to every model under one id', async () => {
+    const { renderer, url } = await start()
+    const { call } = await connect(url)
+    const { error } = await call('compare', { prompt: 'A vase', models: ['a', 'a'] })
+    expect(error).toContain('Name each model once')
+    const { estimatedTotalCost, jobId } = await call('compare', {
+        prompt: 'A vase',
+        models: ['a', 'b'],
+        aspectRatio: '1:1',
+    })
+    expect(estimatedTotalCost).toBe(0.2)
+    const { results } = await call('wait_for_generation', { jobId })
+    expect(results).toMatchObject([
+        { modelId: 'a', status: 'succeeded' },
+        { modelId: 'b', status: 'succeeded' },
+    ])
+    const sent = renderer.requests.flatMap(({ action, input }) =>
+        action === 'generate' ? [input] : [],
+    )
+    const compareId = expect.stringMatching(/^[\w-]{36}$/u)
+    expect(sent).toMatchObject([
+        { model: 'a', prompt: 'A vase', aspectRatio: '1:1', count: 1, compareId },
+        { model: 'b', prompt: 'A vase', aspectRatio: '1:1', count: 1, compareId },
+    ])
+    const [first, second] = sent.map((input) => JSON.stringify(input))
+    expect(first).toBe(second?.replace('"model":"b"', '"model":"a"'))
+})
+
+test.each<[AgentOptions, string]>([
+    [{ app: 'claude-code' }, 'Claude Code'],
+    [{ mode: 'legacy', userAgent: 'codex-mcp-client/0.179.0' }, 'Codex'],
+    [{ app: 'Fancy <b>Bot</b>' }, 'Fancy bBotb'],
+])('the question names the agent that asks: %j', async (agent, name) => {
+    const { listener, url } = await start(fakeRenderer({ cost: 3.3 }))
+    const { call } = await connect(url, agent)
+    const { jobId, note, status } = await call('generate_image', vase)
+    expect({ note, status }).toEqual({ status: 'queued', note: expect.stringContaining('Umber') })
+    const { question } = listener
+    expect(question?.title).toBe(`${name} wants to spend $3.30`)
+    if (question !== null) listener.answer(question, 'no')
+    expect((await call('wait_for_generation', { jobId })).error).toContain('The user said no')
+})
 
 test('browser pages, foreign hosts and the old API paths never reach the tools', async () => {
     const { renderer, url } = await start()

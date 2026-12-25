@@ -1,5 +1,5 @@
 import { httpFetch } from '../../lib/http'
-import { GenerationError, offlineError } from './errors'
+import { AccessError, GenerationError, nothingToFollowError, offlineError } from './errors'
 import {
     generateKlingLegacyImages,
     generateKlingLegacyVideo,
@@ -8,7 +8,7 @@ import {
     unwrapKling,
 } from './kling'
 import type { EngineRequest } from './request'
-import { encodeBase64, fetchBinary, poll } from './shared'
+import { awaitJob, downloadAll, encodeBase64, fetchBinary, submitOrResume } from './shared'
 
 /**
  * Kling 3.0, 4.0 and 4.5 Preview on the API 2.0 surface, split from the legacy module
@@ -119,53 +119,50 @@ async function createKlingThreeTask(request: EngineRequest): Promise<string> {
             headers: await klingHeadersOf(request),
             json: grounded || omni ? { contents, settings } : { prompt: request.prompt, settings },
         })
-    } catch {
-        throw offlineError('Kling')
+    } catch (error: unknown) {
+        throw offlineError('Kling', error)
     }
 
     const job = await unwrapKling<KlingV2Task>(created, 'start the run')
 
     if (typeof job.id !== 'string' || job.id === '') {
-        throw new GenerationError('Kling accepted the run but returned no task to follow.')
+        throw nothingToFollowError('Kling')
     }
 
     return job.id
 }
 
-/** Polls the shared `/tasks` endpoint until the run settles. */
-function awaitKlingThreeTask(request: EngineRequest, taskId: string): Promise<KlingV2Task> {
-    return poll({
+/** One answer about a task: the finished one, or null while it renders. */
+async function readTask(response: Response): Promise<KlingV2Task | null> {
+    const [task] = await unwrapKling<readonly KlingV2Task[]>(response, 'report the run')
+
+    if (task?.status === 'failed') {
+        throw new GenerationError(
+            task.message === undefined || task.message === ''
+                ? 'Kling could not finish this run.'
+                : `Kling: ${task.message}`,
+        )
+    }
+
+    return task?.status === 'succeeded' ? task : null
+}
+
+/** Waits on the shared `/tasks` endpoint until the run settles. */
+async function awaitKlingThreeTask(request: EngineRequest, taskId: string): Promise<KlingV2Task> {
+    return awaitJob({
+        provider: 'Kling',
+        url: `${KLING_DOMAIN}/tasks?task_ids=${taskId}`,
+        headers: await klingHeadersOf(request),
         intervalMs: 10_000,
-        timeoutMs: 20 * 60_000,
-        timeoutMessage: 'Kling is still rendering after 20 minutes. Try again.',
-        check: async () => {
-            const response = await httpFetch(`${KLING_DOMAIN}/tasks?task_ids=${taskId}`, {
-                headers: await klingHeadersOf(request),
-            })
-            const tasks = await unwrapKling<readonly KlingV2Task[]>(response, 'report the run')
-            const task = tasks[0]
-
-            if (task?.status === 'succeeded') {
-                return task
-            }
-
-            if (task?.status === 'failed') {
-                throw new GenerationError(
-                    task.message === undefined || task.message === ''
-                        ? 'Kling could not finish this run.'
-                        : `Kling: ${task.message}`,
-                )
-            }
-
-            return null
-        },
+        minutes: 20,
+        read: readTask,
     })
 }
 
 /** API 2.0 refuses the legacy key pair, so fail before encoding anything. */
 function requireApiKey(request: EngineRequest): void {
     if ((request.credentials['apiKey'] ?? '') === '') {
-        throw new GenerationError(
+        throw new AccessError(
             'Kling 3.0 and newer need an API key, not the older key pair. Reconnect Kling in Settings with a key from the developer console.',
         )
     }
@@ -228,16 +225,17 @@ async function generateKlingFourImages(request: EngineRequest): Promise<Blob[]> 
                 },
             },
         })
-    } catch {
-        throw offlineError('Kling')
+    } catch (error: unknown) {
+        throw offlineError('Kling', error)
     }
 
     const job = await unwrapKling<KlingV2Task>(created, 'start the run')
 
     if (typeof job.id !== 'string' || job.id === '') {
-        throw new GenerationError('Kling accepted the run but returned no task to follow.')
+        throw nothingToFollowError('Kling')
     }
 
+    request.onAccepted?.()
     const finished = await awaitKlingThreeTask(request, job.id)
     const urls = (finished.outputs ?? [])
         .filter((output) => output.type === 'image')
@@ -248,13 +246,13 @@ async function generateKlingFourImages(request: EngineRequest): Promise<Blob[]> 
         throw new GenerationError('Kling finished the run but returned no images.')
     }
 
-    return Promise.all(urls.map((url) => fetchBinary('Kling', url, 'image/png')))
+    return downloadAll(request, 'Kling', urls, 'image/png')
 }
 
 async function generateKlingThreeVideo(request: EngineRequest): Promise<Blob[]> {
     requireApiKey(request)
 
-    const taskId = await createKlingThreeTask(request)
+    const taskId = await submitOrResume(request, () => createKlingThreeTask(request))
     const finished = await awaitKlingThreeTask(request, taskId)
     const url = finished.outputs?.find((output) => output.type === 'video')?.url
 

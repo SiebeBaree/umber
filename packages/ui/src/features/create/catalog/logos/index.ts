@@ -1,15 +1,19 @@
-import type { ProviderId } from '../types'
+import type { CompanyId } from '../types'
 import alibaba from './alibaba.svg?raw'
 import blackForestLabs from './black-forest-labs.svg?raw'
 import bytedance from './bytedance.svg?raw'
 import google from './google.svg?raw'
+import heygen from './heygen.svg?raw'
 import ideogram from './ideogram.svg?raw'
 import imagineart from './imagineart.svg?raw'
 import kling from './kling.svg?raw'
+import meta from './meta.svg?raw'
+import microsoft from './microsoft.svg?raw'
 import minimax from './minimax.svg?raw'
 import openai from './openai.svg?raw'
+import openrouter from './openrouter.svg?raw'
+import pixverse from './pixverse.svg?raw'
 import recraft from './recraft.svg?raw'
-import reve from './reve.svg?raw'
 import runway from './runway.svg?raw'
 import xai from './xai.svg?raw'
 
@@ -27,7 +31,7 @@ import xai from './xai.svg?raw'
  * the text colour. It is wrapped for `dangerouslySetInnerHTML` once, at module
  * load, so rendering a mark allocates nothing.
  */
-export const PROVIDER_LOGOS: Readonly<Record<ProviderId, { readonly __html: string }>> = {
+export const PROVIDER_LOGOS: Readonly<Record<CompanyId, { readonly __html: string }>> = {
     google: { __html: google },
     openai: { __html: openai },
     blackForestLabs: { __html: blackForestLabs },
@@ -40,6 +44,10 @@ export const PROVIDER_LOGOS: Readonly<Record<ProviderId, { readonly __html: stri
     recraft: { __html: recraft },
     minimax: { __html: minimax },
     xai: { __html: xai },
-    reve: { __html: reve },
     imagineart: { __html: imagineart },
+    openrouter: { __html: openrouter },
+    meta: { __html: meta },
+    microsoft: { __html: microsoft },
+    pixverse: { __html: pixverse },
+    heygen: { __html: heygen },
 }

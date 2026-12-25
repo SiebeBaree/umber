@@ -2,7 +2,6 @@ import { useCallback, useRef } from 'react'
 
 import { Button } from '../../components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../../components/ui/dialog'
-import { ProviderMark } from '../create/catalog/provider-mark'
 import type { VaultConnection } from '../keys/vault'
 import type { KeyProvider } from './key-providers'
 
@@ -10,8 +9,9 @@ import type { KeyProvider } from './key-providers'
  * The question asked before a key leaves the vault.
  *
  * Removing one is not destructive the way deleting a picture is, the key still
- * exists at the provider, but it is a step that quietly switches off every
- * model behind it, and it is one small button away from the rest of the list.
+ * exists at the company it is from, but it is a step that quietly switches off
+ * every model behind it, and it is one small button away from the rest of the
+ * list.
  */
 
 export interface RemoveKeyTarget {
@@ -19,28 +19,11 @@ export interface RemoveKeyTarget {
     readonly connection: VaultConnection
 }
 
-export interface RemoveKeyDialogProps {
+interface RemoveKeyDialogProps {
     /** The connection awaiting an answer, or null when none is. */
     readonly target: RemoveKeyTarget | null
     readonly onConfirm: () => void
     readonly onCancel: () => void
-}
-
-/** The provider this is about, named and shown by the tail of its key. */
-function TargetCard({ target }: { readonly target: RemoveKeyTarget }) {
-    return (
-        <div className="mt-4 flex items-center gap-3 rounded-2xl bg-ink/[0.03] px-4 py-3">
-            <div className="glass flex size-9 shrink-0 items-center justify-center rounded-xl">
-                <ProviderMark className="size-4 text-ink" provider={target.provider.id} />
-            </div>
-            <div className="min-w-0">
-                <p className="truncate text-sm font-medium">{target.provider.name}</p>
-                <p className="mt-0.5 font-mono text-xs text-muted">
-                    ····{target.connection.keyTail}
-                </p>
-            </div>
-        </div>
-    )
 }
 
 /** Cancel first in the DOM, so the dialog opens with focus on the harmless one. */
@@ -79,7 +62,7 @@ export function RemoveKeyDialog({ onCancel, onConfirm, target }: RemoveKeyDialog
     )
 
     /*
-     * The panel keeps naming its provider right through the exit animation:
+     * The panel keeps naming the company right through the exit animation:
      * emptying it the moment the dialog closes would resize the panel
      * mid-flight. Written during render, which is safe because the same input
      * always produces the same value.
@@ -97,11 +80,8 @@ export function RemoveKeyDialog({ onCancel, onConfirm, target }: RemoveKeyDialog
             <DialogContent className="max-w-sm" showClose={false}>
                 <DialogTitle className="pe-0">Remove your {shown?.provider.name} key?</DialogTitle>
                 <DialogDescription>
-                    The key is erased from this device and its models stop working until you add one
-                    again. The key itself stays valid at the provider.
+                    Umber forgets it. The key itself keeps working at {shown?.provider.name}.
                 </DialogDescription>
-
-                {shown === null ? null : <TargetCard target={shown} />}
 
                 <ConfirmActions onCancel={onCancel} onConfirm={onConfirm} />
             </DialogContent>

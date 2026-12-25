@@ -12,6 +12,7 @@ import {
 } from 'react'
 
 import { cn } from '../../lib/cn'
+import { isInFront } from '../../lib/in-front'
 import { Button } from './button'
 
 /**
@@ -78,7 +79,7 @@ interface PlayerState {
     readonly seek: (seconds: number) => void
     readonly handleTime: (event: SyntheticEvent<HTMLVideoElement>) => void
     readonly handleMetadata: (event: SyntheticEvent<HTMLVideoElement>) => void
-    readonly handlePlay: () => void
+    readonly handlePlay: (event: SyntheticEvent<HTMLVideoElement>) => void
     readonly handlePause: () => void
 }
 
@@ -98,7 +99,19 @@ function useMediaEvents(setTime: (seconds: number) => void) {
         setDuration(event.currentTarget.duration)
     }, [])
 
-    const handlePlay = useCallback(() => {
+    // One clip at a time, so no two are heard over each other. Of two that start
+    // together one is stopped again before its own event comes by here.
+    const handlePlay = useCallback(({ currentTarget }: SyntheticEvent<HTMLVideoElement>) => {
+        if (currentTarget.paused) {
+            return
+        }
+
+        for (const clip of document.querySelectorAll('video')) {
+            if (clip !== currentTarget) {
+                clip.pause()
+            }
+        }
+
         setPlaying(true)
     }, [])
 
@@ -117,7 +130,8 @@ function usePlayer(autoPlay: boolean): PlayerState {
     const events = useMediaEvents(setTime)
 
     useEffect(() => {
-        if (autoPlay) {
+        // A clip that lands behind a dialog waits there to be played.
+        if (autoPlay && isInFront(videoRef.current)) {
             videoRef.current?.play().catch(stayPaused)
         }
     }, [autoPlay])
@@ -200,19 +214,28 @@ function ControlBar({ player }: { readonly player: PlayerState }) {
     )
 }
 
-export interface VideoPlayerProps {
+interface VideoPlayerProps {
     /** An object URL over the stored clip; owned by whoever opened this. */
     readonly src: string
     /** The clip's accessible name — in Umber, its prompt. */
     readonly label: string
-    /** Begin playing on mount. Falls back to paused if the host refuses. */
+    /** Begin playing on mount. Falls back to paused if the host refuses or something covers it. */
     readonly autoPlay?: boolean
+    /** Off where a clip only stands at one frame. */
+    readonly controls?: boolean
     readonly className?: string
     /** For sizing the frame, typically an `aspectRatio` from the clip's ratio. */
     readonly style?: CSSProperties
 }
 
-export function VideoPlayer({ autoPlay = false, className, label, src, style }: VideoPlayerProps) {
+export function VideoPlayer({
+    autoPlay = false,
+    className,
+    controls = true,
+    label,
+    src,
+    style,
+}: VideoPlayerProps) {
     const player = usePlayer(autoPlay)
 
     return (
@@ -240,7 +263,7 @@ export function VideoPlayer({ autoPlay = false, className, label, src, style }: 
                 src={src}
             />
 
-            <ControlBar player={player} />
+            {controls ? <ControlBar player={player} /> : null}
         </div>
     )
 }

@@ -30,3 +30,9 @@ export const PROMPT_SUGGESTIONS: Readonly<Record<GenerationMode, PromptSuggestio
         ],
     },
 }
+
+/** What a composer asks when there is a picture to start from. */
+export const SOURCE_QUESTIONS: Readonly<Record<GenerationMode, string>> = {
+    image: 'What should change?',
+    video: 'What should happen?',
+}

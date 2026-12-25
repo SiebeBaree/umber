@@ -1,8 +1,16 @@
 import { httpFetch } from '../../lib/http'
-import { GenerationError, offlineError, unexpectedError } from './errors'
+import { GenerationError, nothingToFollowError, offlineError, unexpectedError } from './errors'
 import type { EngineRequest } from './request'
 import { seedreamSize } from './seedream-sizes'
-import { decodeBase64Blob, encodeDataUri, fanOut, fetchBinary, poll, readJson } from './shared'
+import {
+    awaitJob,
+    decodeBase64Blob,
+    encodeDataUri,
+    fanOut,
+    fetchBinary,
+    readJson,
+    submitOrResume,
+} from './shared'
 
 /**
  * ByteDance's BytePlus ModelArk: Seedream images synchronously, Seedance
@@ -29,6 +37,7 @@ const WIRE_MODEL_IDS: Readonly<Record<string, string>> = {
     'seedream-4-5': 'seedream-4-5-251128',
     'seedream-4': 'seedream-4-0-250828',
     'seedance-2-6': 'dreamina-seedance-2-6-261215',
+    'seedance-2-6-flash': 'dreamina-seedance-2-6-flash-261215',
     'seedance-2-5-flash': 'dreamina-seedance-2-5-flash-261115',
     'seedance-2-5': 'dreamina-seedance-2-5-260628',
     'seedance-2-0': 'dreamina-seedance-2-0-260128',
@@ -40,10 +49,6 @@ function headersOf(request: EngineRequest): Readonly<Record<string, string>> {
 }
 
 function toGenerationError(response: Response): GenerationError {
-    if (response.status === 401 || response.status === 403) {
-        return new GenerationError('ByteDance rejected the API key. Check it in Settings.')
-    }
-
     if (response.status === 429) {
         return new GenerationError(
             'ByteDance is rate limiting this key. Give it a moment and try again.',
@@ -85,8 +90,8 @@ async function generateOneImage(request: EngineRequest): Promise<Blob> {
                     : { image: references.length === 1 ? references[0] : references }),
             },
         })
-    } catch {
-        throw offlineError('ByteDance')
+    } catch (error: unknown) {
+        throw offlineError('ByteDance', error)
     }
 
     if (!response.ok) {
@@ -107,11 +112,12 @@ async function generateOneImage(request: EngineRequest): Promise<Blob> {
 }
 
 export function generateBytedanceImages(request: EngineRequest): Promise<Blob[]> {
-    return fanOut(request, () => generateOneImage(request))
+    return fanOut(request, generateOneImage)
 }
 
 const REFERENCE_CAPS: Readonly<Record<string, number>> = {
     'seedance-2-6': 30,
+    'seedance-2-6-flash': 10,
     'seedance-2-5': 30,
     'seedance-2-5-flash': 10,
 }
@@ -119,6 +125,7 @@ const REFERENCE_CAPS: Readonly<Record<string, number>> = {
 /** The 2.5 generation and later: native audio, and frames or references but not both. */
 const OMNI_SEEDANCE: ReadonlySet<string> = new Set([
     'seedance-2-6',
+    'seedance-2-6-flash',
     'seedance-2-5',
     'seedance-2-5-flash',
 ])
@@ -153,7 +160,7 @@ async function seedanceContent(request: EngineRequest): Promise<Record<string, u
 
     const content: Record<string, unknown>[] = [{ type: 'text', text: request.prompt }]
 
-    // Seedance 2.5 and 2.6 raised the reference-image ceiling from 9 to 30; 2.5 Flash takes 10.
+    // Seedance 2.5 and 2.6 raised the reference-image ceiling from 9 to 30; Flash takes 10.
     const referenceCap = REFERENCE_CAPS[request.modelId] ?? 9
     const stills: readonly (readonly [File | undefined, string])[] = [
         [request.firstFrame, 'first_frame'],
@@ -210,8 +217,8 @@ async function createSeedanceTask(request: EngineRequest): Promise<string> {
                 ...(OMNI_SEEDANCE.has(request.modelId) ? { generate_audio: true } : {}),
             },
         })
-    } catch {
-        throw offlineError('ByteDance')
+    } catch (error: unknown) {
+        throw offlineError('ByteDance', error)
     }
 
     if (!created.ok) {
@@ -221,48 +228,37 @@ async function createSeedanceTask(request: EngineRequest): Promise<string> {
     const task = (await readJson(created)) as SeedanceTask | null
 
     if (typeof task?.id !== 'string' || task.id === '') {
-        throw new GenerationError('ByteDance accepted the run but returned no task to follow.')
+        throw nothingToFollowError('ByteDance')
     }
 
     return task.id
 }
 
+/** One answer about a task: the finished one, or null while it renders. */
+async function readTask(response: Response): Promise<SeedanceTask | null> {
+    if (!response.ok) {
+        throw toGenerationError(response)
+    }
+
+    const task = (await readJson(response)) as SeedanceTask | null
+
+    if (task?.status === 'failed' || task?.status === 'cancelled' || task?.status === 'expired') {
+        throw new GenerationError(task.error?.message ?? 'ByteDance could not finish this video.')
+    }
+
+    return task?.status === 'succeeded' ? task : null
+}
+
 export async function generateBytedanceVideo(request: EngineRequest): Promise<Blob[]> {
-    const taskId = await createSeedanceTask(request)
-
-    const finished = await poll({
+    const taskId = await submitOrResume(request, () => createSeedanceTask(request))
+    const finished = await awaitJob({
+        provider: 'ByteDance',
+        url: `${API_ROOT}/contents/generations/tasks/${taskId}`,
+        headers: headersOf(request),
         intervalMs: 10_000,
-        timeoutMs: 15 * 60_000,
-        timeoutMessage: 'ByteDance is still rendering after 15 minutes. Try again.',
-        check: async () => {
-            const response = await httpFetch(`${API_ROOT}/contents/generations/tasks/${taskId}`, {
-                headers: headersOf(request),
-            })
-
-            if (!response.ok) {
-                throw toGenerationError(response)
-            }
-
-            const state = (await readJson(response)) as SeedanceTask | null
-
-            if (state?.status === 'succeeded') {
-                return state
-            }
-
-            if (
-                state?.status === 'failed' ||
-                state?.status === 'cancelled' ||
-                state?.status === 'expired'
-            ) {
-                throw new GenerationError(
-                    state.error?.message ?? 'ByteDance could not finish this video.',
-                )
-            }
-
-            return null
-        },
+        minutes: 15,
+        read: readTask,
     })
-
     const url = finished.content?.video_url
 
     if (typeof url !== 'string' || url === '') {

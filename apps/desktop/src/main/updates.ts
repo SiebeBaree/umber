@@ -4,6 +4,7 @@ import { autoUpdater } from 'electron-updater'
 
 import { UPDATE_CHANNELS } from '../shared/bridge'
 import { rendererOnly } from './ipc-guard'
+import { quitGuard } from './quit-guard'
 
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000
 const STARTUP_DELAY_MS = 10_000
@@ -27,6 +28,7 @@ class Updates {
 
     private fail = (error: unknown): void => {
         console.warn('Umber update failed', error)
+        if (this.status.state === 'installing') quitGuard.stayed()
         const message =
             this.status.state === 'installing'
                 ? 'The update could not be installed. Try again.'
@@ -36,9 +38,17 @@ class Updates {
         this.publish({ state: 'error', latestVersion: this.status.latestVersion, message })
     }
 
+    /** Asks first when runs would be lost by restarting. */
     install = (): void => {
         if (!this.enabled || this.status.state !== 'ready') return
-        this.publish({ state: 'installing', latestVersion: this.status.latestVersion })
+        const { latestVersion } = this.status
+        quitGuard.before(() => {
+            this.restart(latestVersion)
+        })
+    }
+
+    private restart(latestVersion: string): void {
+        this.publish({ state: 'installing', latestVersion })
         try {
             autoUpdater.quitAndInstall(false, true)
         } catch (error) {
@@ -54,7 +64,7 @@ class Updates {
                 type: 'info',
                 title: 'Update ready',
                 message: `Umber ${version} is ready to install`,
-                detail: 'Restart to apply the update. Wait for any running generations to finish. If you choose Later, the update will install when you quit Umber.',
+                detail: 'Restart to apply the update. If you choose Later, the update will install when you quit Umber.',
                 buttons: ['Restart now', 'Later'],
                 defaultId: 1,
                 cancelId: 1,
@@ -131,9 +141,15 @@ class Updates {
             })
         }
 
+        // An update closes the windows before the app hears that it is quitting.
+        nativeUpdater.on('before-quit-for-update', () => {
+            quitGuard.leaving = true
+        })
+
         const startup = setTimeout(() => void this.check(), STARTUP_DELAY_MS)
         const interval = setInterval(() => void this.check(), CHECK_INTERVAL_MS)
-        app.once('before-quit', () => {
+        // Not before-quit, which also fires for a quit that is then called off.
+        app.once('will-quit', () => {
             clearTimeout(startup)
             clearInterval(interval)
         })

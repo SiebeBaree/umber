@@ -5,6 +5,7 @@ import type { IpcMainInvokeEvent } from 'electron'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { trustRendererUrl } from '../apps/desktop/src/main/ipc-guard'
+import { quitGuard } from '../apps/desktop/src/main/quit-guard'
 import { registerUpdatesIpc } from '../apps/desktop/src/main/updates'
 import { readAppVersionArgument, UPDATE_CHANNELS } from '../apps/desktop/src/shared/bridge'
 
@@ -118,7 +119,10 @@ test('checks at startup and every six hours, with stable automatic downloads ena
     await vi.advanceTimersByTimeAsync(6 * 60 * 60 * 1000)
     expect(mocks.check).toHaveBeenCalledTimes(2)
     expect(invoke(UPDATE_CHANNELS.status)).toEqual({ state: 'idle', latestVersion: null })
+    // A quit that was called off keeps the checks going.
     app.emit('before-quit')
+    expect(vi.getTimerCount()).toBe(1)
+    app.emit('will-quit')
     expect(vi.getTimerCount()).toBe(0)
 })
 
@@ -184,6 +188,25 @@ test.each(['win32', 'linux'])(
     },
 )
 
+test('restarting asks first when runs would be lost', async () => {
+    registerUpdatesIpc()
+    autoUpdater.emit('update-downloaded', { version: '0.3.0' })
+    nativeUpdater.emit('update-downloaded')
+    await Promise.resolve()
+    quitGuard.report(2)
+    vi.mocked(dialog.showMessageBox).mockResolvedValueOnce({ response: 0, checkboxChecked: false })
+    await invoke(UPDATE_CHANNELS.install)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(mocks.install).not.toHaveBeenCalled()
+    expect(invoke(UPDATE_CHANNELS.status)).toMatchObject({ state: 'ready' })
+
+    vi.mocked(dialog.showMessageBox).mockResolvedValueOnce({ response: 1, checkboxChecked: false })
+    await invoke(UPDATE_CHANNELS.install)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(mocks.install).toHaveBeenCalledOnce()
+    quitGuard.report(0)
+})
+
 test('download rejection is observed and a retry can recover', async () => {
     let rejectDownload: ((error: Error) => void) | undefined
     const download = new Promise<string[]>((_resolve, reject) => {
@@ -221,15 +244,24 @@ test('macOS verification errors never offer restart and retry waits for native r
     expect(dialog.showMessageBox).toHaveBeenCalledOnce()
 })
 
-test('a failed installation returns to a recoverable state', async () => {
+test('a failed installation returns to a recoverable state that still guards the runs', async () => {
     registerUpdatesIpc()
     autoUpdater.emit('update-downloaded', { version: '0.3.0' })
     nativeUpdater.emit('update-downloaded')
     await Promise.resolve()
     mocks.install.mockImplementationOnce(() => {
+        nativeUpdater.emit('before-quit-for-update')
+        expect(quitGuard.leaving).toBe(true)
         autoUpdater.emit('error', new Error('Permission denied'))
     })
+    quitGuard.report(2)
+    vi.mocked(dialog.showMessageBox).mockResolvedValueOnce({ response: 1, checkboxChecked: false })
     await invoke(UPDATE_CHANNELS.install)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(quitGuard.holds).toBe(true)
+    // Or the next window would close for good, runs and all.
+    expect(quitGuard.leaving).toBe(false)
+    quitGuard.report(0)
     expect(invoke(UPDATE_CHANNELS.status)).toMatchObject({
         state: 'error',
         message: 'The update could not be installed. Try again.',

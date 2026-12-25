@@ -1,167 +1,66 @@
-import type { AspectRatio } from '../create/catalog'
+import { hasLocalDb, withStores } from './local-db'
+import { usageOf, type CreationPatch, type CreationRecord, type UsageRecord } from './records'
+
+export type { CreationPatch, CreationRecord, UsageRecord } from './records'
 
 /**
- * Finished creations, persisted in IndexedDB so the gallery survives a
- * restart. IndexedDB rather than the shell: it stores blobs natively, works in
- * every shell the UI runs in, and Electron persists it in the profile
- * directory like any other site data.
- *
- * Environments without IndexedDB (tests) fall back to an in-memory map, which
- * keeps callers oblivious at the cost of persistence they don't need.
+ * Finished creations and what they cost, persisted so the gallery survives a
+ * restart. Environments without IndexedDB (tests) fall back to in-memory maps,
+ * which keeps callers oblivious at the cost of persistence they don't need.
  */
 
-export interface CreationRecord {
-    readonly id: string
-    readonly parentId?: string | undefined
-    readonly rootId?: string | undefined
-    readonly version?: number | undefined
-    /** Estimate captured at generation time, in USD. Null means unknown. */
-    readonly estimatedCost?: number | null | undefined
-    /** Absent on rows stored before video existed, which are all images. */
-    readonly kind?: 'image' | 'video'
-    readonly prompt: string
-    readonly providerId: string
-    readonly modelId: string
-    readonly modelName: string
-    readonly ratio: AspectRatio
-    /**
-     * The settings the run was made with. Optional because rows written before
-     * the detail view existed carry neither, and a stored creation is never
-     * rewritten — the detail view leaves out what a row cannot answer.
-     */
-    readonly resolution?: string
-    readonly quality?: string
-    /** Clip length in seconds; only video rows carry one. */
-    readonly durationSeconds?: number
-    /**
-     * How long the run took, in milliseconds, from pressing send to the file
-     * arriving. Absent on rows stored before it was recorded.
-     */
-    readonly generationMs?: number | undefined
-    /** Epoch milliseconds; the gallery sorts newest first on this. */
-    readonly createdAt: number
-    /** The file itself. Named for the store's image-only beginnings; video
-     * rows keep their clip here too. */
-    readonly image: Blob
-}
-
-const DB_NAME = 'umber'
-const DB_VERSION = 2
-const STORE = 'creations'
-const USAGE_STORE = 'usage'
-
-export type UsageRecord = Pick<
-    CreationRecord,
-    | 'id'
-    | 'modelId'
-    | 'modelName'
-    | 'createdAt'
-    | 'generationMs'
-    | 'estimatedCost'
-    | 'rootId'
-    | 'version'
->
+const memory = new Map<string, CreationRecord>()
 const usageMemory = new Map<string, UsageRecord>()
 
-function usageOf(record: CreationRecord): UsageRecord {
-    const { id, modelId, modelName, createdAt, generationMs, estimatedCost } = record
-    return {
-        id,
-        modelId,
-        modelName,
-        createdAt,
-        generationMs,
-        estimatedCost,
-        rootId: record.rootId ?? id,
-        version: record.version ?? 1,
+/** How long a deleted creation can still be put back. */
+const TRASH_DAYS = 30
+
+const listeners = new Set<() => void>()
+
+/**
+ * Calls back after anything stored here has changed, whoever changed it, so a
+ * screen that shows it can read it again. Returns the way to stop listening.
+ */
+export function onCreationsChange(listener: () => void): () => void {
+    listeners.add(listener)
+
+    return () => {
+        listeners.delete(listener)
     }
 }
 
-let memory: Map<string, CreationRecord> | null = null
-
-function memoryStore(): Map<string, CreationRecord> {
-    memory ??= new Map()
-
-    return memory
-}
-
-function openDb(): Promise<IDBDatabase | null> {
-    if (typeof indexedDB === 'undefined') {
-        return Promise.resolve(null)
-    }
-
-    return new Promise((resolve, reject) => {
-        const request = indexedDB.open(DB_NAME, DB_VERSION)
-
-        request.addEventListener('upgradeneeded', () => {
-            if (!request.result.objectStoreNames.contains(STORE)) {
-                request.result.createObjectStore(STORE, { keyPath: 'id' })
-            }
-        })
-        request.addEventListener('upgradeneeded', () => {
-            if (!request.result.objectStoreNames.contains(USAGE_STORE)) {
-                const usage = request.result.createObjectStore(USAGE_STORE, { keyPath: 'id' })
-                const cursor = request.transaction?.objectStore(STORE).openCursor()
-                cursor?.addEventListener('success', () => {
-                    const row = cursor.result
-                    if (row !== null) {
-                        usage.put(usageOf(row.value as CreationRecord))
-                        row.continue()
-                    }
-                })
-            }
-        })
-        request.addEventListener('success', () => {
-            resolve(request.result)
-        })
-        request.addEventListener('error', () => {
-            reject(request.error ?? new Error('IndexedDB open failed'))
-        })
-    })
-}
-
-/** Runs one transaction and settles when it commits, closing the db after. */
-async function withStore<T>(
-    mode: IDBTransactionMode,
-    run: (store: IDBObjectStore, usage: IDBObjectStore) => IDBRequest<T> | null,
-): Promise<T | null> {
-    const db = await openDb()
-
-    if (db === null) {
-        return null
-    }
-
-    try {
-        return await new Promise<T | null>((resolve, reject) => {
-            const transaction = db.transaction([STORE, USAGE_STORE], mode)
-            const request = run(
-                transaction.objectStore(STORE),
-                transaction.objectStore(USAGE_STORE),
-            )
-
-            transaction.addEventListener('complete', () => {
-                resolve(request === null ? null : request.result)
-            })
-            transaction.addEventListener('abort', () => {
-                reject(transaction.error ?? new Error('IndexedDB transaction aborted'))
-            })
-            transaction.addEventListener('error', () => {
-                reject(transaction.error ?? new Error('IndexedDB transaction failed'))
-            })
-        })
-    } finally {
-        db.close()
+function announce(): void {
+    for (const listener of listeners) {
+        listener()
     }
 }
 
+async function allCreations(): Promise<readonly CreationRecord[]> {
+    if (!hasLocalDb()) return [...memory.values()]
+
+    return (
+        (await withStores<CreationRecord[]>(['creations'], 'readonly', (store) =>
+            store('creations').getAll(),
+        )) ?? []
+    )
+}
+
+/** Everything in the gallery, newest first. */
 export async function listCreations(): Promise<readonly CreationRecord[]> {
-    if (typeof indexedDB === 'undefined') {
-        return [...memoryStore().values()].toSorted((a, b) => b.createdAt - a.createdAt)
-    }
+    const records = await allCreations()
 
-    const records = (await withStore<CreationRecord[]>('readonly', (store) => store.getAll())) ?? []
+    return records
+        .filter((record) => record.deletedAt === undefined)
+        .toSorted((a, b) => b.createdAt - a.createdAt)
+}
 
-    return records.toSorted((a, b) => b.createdAt - a.createdAt)
+/** Everything deleted and still restorable, most recently deleted first. */
+export async function listTrash(): Promise<readonly CreationRecord[]> {
+    const records = await allCreations()
+
+    return records
+        .filter((record) => record.deletedAt !== undefined)
+        .toSorted((a, b) => (b.deletedAt ?? 0) - (a.deletedAt ?? 0))
 }
 
 /** Number versions at commit time, including concurrent edits of an older version. */
@@ -178,26 +77,27 @@ export async function saveCreations(
     records: readonly CreationRecord[],
 ): Promise<readonly CreationRecord[]> {
     const saved: CreationRecord[] = []
-    if (typeof indexedDB === 'undefined') {
+    if (!hasLocalDb()) {
         for (const record of records) {
             const next = versioned(record, [...usageMemory.values()])
-            memoryStore().set(next.id, next)
+            memory.set(next.id, next)
             usageMemory.set(next.id, usageOf(next))
             saved.push(next)
         }
+        announce()
 
         return saved
     }
 
-    await withStore('readwrite', (store, usage) => {
-        const request = usage.getAll()
+    await withStores(['creations', 'usage'], 'readwrite', (store) => {
+        const request = store('usage').getAll()
         request.addEventListener('success', () => {
             const history = request.result as UsageRecord[]
             for (const record of records) {
                 const next = versioned(record, history)
                 const metadata = usageOf(next)
-                store.put(next)
-                usage.put(metadata)
+                store('creations').put(next)
+                store('usage').put(metadata)
                 history.push(metadata)
                 saved.push(next)
             }
@@ -205,63 +105,120 @@ export async function saveCreations(
 
         return null
     })
+    announce()
+
     return saved
 }
 
-export async function deleteCreations(ids: readonly string[]): Promise<void> {
-    if (typeof indexedDB === 'undefined') {
+/**
+ * Changes what may change about stored creations. One transaction for the lot,
+ * so a change to a whole selection either lands or doesn't.
+ */
+export async function patchCreations(ids: readonly string[], patch: CreationPatch): Promise<void> {
+    if (!hasLocalDb()) {
         for (const id of ids) {
-            memoryStore().delete(id)
+            const record = memory.get(id)
+            if (record !== undefined) memory.set(id, { ...record, ...patch })
         }
+        announce()
 
         return
     }
 
-    // One transaction for the lot: a multi-delete either lands or doesn't,
-    // rather than erasing half a selection on the way to a failure.
-    await withStore('readwrite', (store) => {
+    await withStores(['creations'], 'readwrite', (store) => {
         for (const id of ids) {
-            store.delete(id)
+            const request = store('creations').get(id)
+            request.addEventListener('success', () => {
+                const record = request.result as CreationRecord | undefined
+                if (record !== undefined) store('creations').put({ ...record, ...patch })
+            })
         }
 
         return null
     })
+    announce()
 }
 
-/** How many creations are stored, without reading a single blob back out. */
-export async function countCreations(): Promise<number> {
-    if (typeof indexedDB === 'undefined') {
-        return memoryStore().size
-    }
-
-    return (await withStore<number>('readonly', (store) => store.count())) ?? 0
-}
-
-/** Empties the store. Only the settings page's erase reaches for this. */
-export async function clearCreations(): Promise<void> {
-    if (typeof indexedDB === 'undefined') {
-        memoryStore().clear()
-        usageMemory.clear()
+/** Erases creations for good. The gallery's delete sets `deletedAt` instead. */
+export async function deleteCreations(ids: readonly string[]): Promise<void> {
+    if (!hasLocalDb()) {
+        for (const id of ids) {
+            memory.delete(id)
+        }
+        announce()
 
         return
     }
 
-    await withStore('readwrite', (store, usage) => {
-        store.clear()
-        return usage.clear()
+    await withStores(['creations'], 'readwrite', (store) => {
+        for (const id of ids) {
+            store('creations').delete(id)
+        }
+
+        return null
     })
+    announce()
+}
+
+/** Erases whatever has been in the trash for longer than thirty days. */
+export async function emptyOldTrash(now = Date.now()): Promise<void> {
+    const oldest = now - TRASH_DAYS * 86_400_000
+    const expired = (await listTrash()).filter((record) => (record.deletedAt ?? now) < oldest)
+
+    if (expired.length > 0) {
+        await deleteCreations(expired.map((record) => record.id))
+    }
+}
+
+/** Empties the database. Only the settings page's erase reaches for this. */
+export async function clearCreations(): Promise<void> {
+    if (!hasLocalDb()) {
+        memory.clear()
+        usageMemory.clear()
+        announce()
+
+        return
+    }
+
+    await withStores(['creations', 'usage', 'runs'], 'readwrite', (store) => {
+        store('creations').clear()
+        store('usage').clear()
+
+        return store('runs').clear()
+    })
+    announce()
 }
 
 /** Usage survives gallery deletion and is cleared by Erase all data. */
 export async function listUsage(): Promise<readonly UsageRecord[]> {
-    if (typeof indexedDB === 'undefined') return [...usageMemory.values()]
-    return (await withStore<UsageRecord[]>('readonly', (_store, usage) => usage.getAll())) ?? []
+    if (!hasLocalDb()) return [...usageMemory.values()]
+    return (
+        (await withStores<UsageRecord[]>(['usage'], 'readonly', (store) =>
+            store('usage').getAll(),
+        )) ?? []
+    )
 }
 
+/** Writes down a run that made nothing. One that worked is written with its creations. */
+export async function saveFailure(record: UsageRecord): Promise<void> {
+    if (!hasLocalDb()) {
+        usageMemory.set(record.id, record)
+        announce()
+
+        return
+    }
+
+    await withStores(['usage'], 'readwrite', (store) => store('usage').put(record))
+    announce()
+}
+
+/** One creation, unless it was deleted. */
 export async function getCreation(id: string): Promise<CreationRecord | undefined> {
-    if (typeof indexedDB === 'undefined') return memoryStore().get(id)
-    return (
-        (await withStore<CreationRecord | undefined>('readonly', (store) => store.get(id))) ??
-        undefined
-    )
+    const record = hasLocalDb()
+        ? await withStores<CreationRecord | undefined>(['creations'], 'readonly', (store) =>
+              store('creations').get(id),
+          )
+        : memory.get(id)
+
+    return record?.deletedAt === undefined ? (record ?? undefined) : undefined
 }

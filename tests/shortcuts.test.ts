@@ -44,6 +44,19 @@ test('⌘⇧M matches the uppercase key shift produces', () => {
     )
 })
 
+test('/ answers on a keyboard that types it with Shift', () => {
+    expect(matchesShortcut(press({ key: '/', shiftKey: true }), FOCUS_PROMPT)).toBe(true)
+})
+
+test('a digit answers on a keyboard that types it with Shift', () => {
+    expect(matchesShortcut(press({ key: 'é', code: 'Digit2', metaKey: true }), GO_TO_GALLERY)).toBe(
+        true,
+    )
+    expect(matchesShortcut(press({ key: '&', code: 'Digit1', metaKey: true }), GO_TO_GALLERY)).toBe(
+        false,
+    )
+})
+
 test('a held key repeats nothing', () => {
     expect(matchesShortcut(press({ key: '2', metaKey: true, repeat: true }), GO_TO_GALLERY)).toBe(
         false,
@@ -63,4 +76,12 @@ test('a modified shortcut still fires from inside a field', () => {
     expect(
         matchesShortcut(press({ key: '2', metaKey: true, bubbles: true }, field), GO_TO_GALLERY),
     ).toBe(true)
+})
+
+test('a key that goes to an input method is not a shortcut', () => {
+    const send: Shortcut = { key: 'Enter', meta: true, whileTyping: true }
+
+    expect(matchesShortcut(press({ key: 'Enter', metaKey: true, isComposing: true }), send)).toBe(
+        false,
+    )
 })

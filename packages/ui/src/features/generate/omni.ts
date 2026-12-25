@@ -1,13 +1,26 @@
-import { httpFetch } from '../../lib/http'
-import { GenerationError, offlineError } from './errors'
-import { GOOGLE_API_ROOT, googleHeadersOf, googleKeyOf, toGoogleError } from './google'
+import { GenerationError, moderationError, nothingToFollowError } from './errors'
+import {
+    googleHeaders,
+    googleKeyOf,
+    googleQuotaError,
+    googleUrl,
+    postGoogle,
+    toGoogleError,
+} from './google-api'
 import type { EngineRequest } from './request'
-import { encodeBase64, fetchBinary, poll, readJson } from './shared'
+import {
+    awaitJob,
+    decodeBase64Blob,
+    encodeBase64,
+    fetchBinary,
+    readJson,
+    submitOrResume,
+} from './shared'
 
 /**
- * Gemini Omni Flash, split from the Veo module because it is again a different
- * lifecycle: one synchronous `interactions` call renders the whole clip, and
- * only the finished file may need a short poll before it can be downloaded.
+ * Gemini Omni Flash, Google's video model. The clip renders in the background
+ * on the Interactions API, is asked about by id, and may need one more short
+ * wait before its file can be downloaded.
  *
  * Google deprecated the old `<FIRST_FRAME>` and `<IMAGE_REF_N>` prompt tags,
  * so the prompt names each attached image's role in plain words instead.
@@ -23,14 +36,14 @@ interface InteractionContent {
 }
 
 interface InteractionResponse {
+    readonly id?: string
     readonly status?: string
     readonly steps?: readonly { readonly type?: string; readonly content?: InteractionContent[] }[]
-    readonly error?: { readonly message?: string }
+    readonly errors?: readonly unknown[]
 }
 
 interface OmniFile {
     readonly state?: string
-    readonly error?: { readonly message?: string }
 }
 
 /** Which image is which, in the plain words Omni reads instead of tags. */
@@ -83,97 +96,122 @@ function videoContentOf(body: InteractionResponse): InteractionContent | undefin
     return undefined
 }
 
-/** Waits until the delivered file leaves `PROCESSING`, where it needs to. */
-async function awaitOmniFile(request: EngineRequest, uri: string): Promise<void> {
-    const fileId = /\/files\/([^:?]+)/u.exec(uri)?.[1]
+/** Starts the clip in the background and returns the id to ask about it with. */
+async function startOmni(request: EngineRequest): Promise<string> {
+    const body = (await postGoogle(request, 'interactions', {
+        model: OMNI_WIRE_MODEL_ID,
+        background: true,
+        input: await omniInput(request),
+        // Clips are often over the 4MB that fits in an answer, so always ask
+        // for a file.
+        response_format: {
+            type: 'video',
+            aspect_ratio: request.ratio,
+            resolution: request.resolution.toLowerCase(),
+            duration: `${request.durationSeconds}s`,
+            delivery: 'uri',
+        },
+    })) as InteractionResponse | null
 
-    if (fileId === undefined) {
-        return
+    if (typeof body?.id !== 'string' || body.id === '') {
+        throw nothingToFollowError('Google')
     }
 
-    await poll({
-        intervalMs: 5000,
-        timeoutMs: 5 * 60_000,
-        timeoutMessage: 'Google is still preparing the clip after 5 minutes. Try again.',
-        check: async () => {
-            const response = await httpFetch(`${GOOGLE_API_ROOT}/files/${fileId}`, {
-                headers: googleHeadersOf(request),
-            })
-
-            if (!response.ok) {
-                throw await toGoogleError(response)
-            }
-
-            const file = (await readJson(response)) as OmniFile | null
-
-            if (file?.state === 'FAILED') {
-                throw new GenerationError(
-                    file.error?.message ?? 'Google could not finish this video.',
-                )
-            }
-
-            return file?.state === 'ACTIVE' ? file : null
-        },
-    })
+    return body.id
 }
 
-/** The one synchronous interactions call, which renders the whole clip. */
-async function startOmniInteraction(request: EngineRequest): Promise<InteractionResponse> {
-    let response: Response
+/** Google checks quota and content only once a background run is going, so both land here. */
+function toFailure({ errors }: InteractionResponse): GenerationError {
+    const detail = JSON.stringify(errors ?? [])
 
-    try {
-        response = await httpFetch(`${GOOGLE_API_ROOT}/interactions`, {
-            headers: googleHeadersOf(request),
-            json: {
-                model: OMNI_WIRE_MODEL_ID,
-                input: await omniInput(request),
-                // Clips overflow the inline 4MB ceiling routinely, so always
-                // ask for a file URI rather than branching on size.
-                response_format: {
-                    type: 'video',
-                    aspect_ratio: request.ratio,
-                    resolution: request.resolution.toLowerCase(),
-                    duration: `${request.durationSeconds}s`,
-                    delivery: 'uri',
-                },
-            },
-        })
-    } catch {
-        throw offlineError('Google')
+    if (/RESOURCE_EXHAUSTED|quota|rate_limit/iu.test(detail)) {
+        return googleQuotaError(detail, 'video')
     }
 
+    return /safety|prohibited|blocked|recitation/iu.test(detail)
+        ? moderationError('Google')
+        : new GenerationError('Google could not finish this video. Try again.')
+}
+
+const FAILED_STATES: ReadonlySet<string | undefined> = new Set([
+    'failed',
+    'cancelled',
+    'incomplete',
+    'requires_action',
+    'budget_exceeded',
+])
+
+/** One answer about the clip: the finished run, or null while it renders. */
+async function readInteraction(response: Response): Promise<InteractionResponse | null> {
     if (!response.ok) {
-        throw await toGoogleError(response)
+        throw await toGoogleError(response, 'video')
     }
 
     const body = (await readJson(response)) as InteractionResponse | null
 
-    if (body?.status === 'failed') {
+    if (body !== null && FAILED_STATES.has(body.status)) {
+        throw toFailure(body)
+    }
+
+    return body?.status === 'completed' ? body : null
+}
+
+/** One answer about the file: Google may still be preparing it when the clip is done. */
+async function readFile(response: Response): Promise<OmniFile | null> {
+    if (!response.ok) {
+        throw await toGoogleError(response, 'video')
+    }
+
+    const file = (await readJson(response)) as OmniFile | null
+
+    if (file?.state === 'FAILED') {
         throw new GenerationError('Google could not finish this video. Try again.')
     }
 
-    return body ?? {}
+    return file?.state === 'ACTIVE' ? file : null
+}
+
+async function downloadOmni(request: EngineRequest, uri: string): Promise<Blob> {
+    const file = /\/files\/([^:?]+)/u.exec(uri)?.[1]
+
+    if (file !== undefined) {
+        await awaitJob({
+            provider: 'Google',
+            url: googleUrl(`files/${file}`),
+            headers: googleHeaders(googleKeyOf(request)),
+            intervalMs: 5000,
+            minutes: 5,
+            read: readFile,
+        })
+    }
+
+    // The download endpoint wants the key again; queries survive redirects
+    // where headers may not.
+    const separator = uri.includes('?') ? '&' : '?'
+
+    return fetchBinary('Google', `${uri}${separator}key=${googleKeyOf(request)}`, 'video/mp4')
 }
 
 export async function generateOmniVideo(request: EngineRequest): Promise<Blob[]> {
-    const body = await startOmniInteraction(request)
-    const video = videoContentOf(body)
+    const id = await submitOrResume(request, () => startOmni(request))
+    const video = videoContentOf(
+        await awaitJob({
+            provider: 'Google',
+            url: googleUrl(`interactions/${id}`),
+            headers: googleHeaders(googleKeyOf(request)),
+            intervalMs: 5000,
+            minutes: 15,
+            read: readInteraction,
+        }),
+    )
+
+    if (video?.data !== undefined && video.data !== '') {
+        return [decodeBase64Blob(video.data, video.mime_type ?? 'video/mp4')]
+    }
 
     if (video?.uri === undefined || video.uri === '') {
         throw new GenerationError('Google finished the run but returned no video.')
     }
 
-    await awaitOmniFile(request, video.uri)
-
-    // The download endpoint wants the key again; queries survive redirects
-    // where headers may not.
-    const separator = video.uri.includes('?') ? '&' : '?'
-
-    return [
-        await fetchBinary(
-            'Google',
-            `${video.uri}${separator}key=${googleKeyOf(request)}`,
-            'video/mp4',
-        ),
-    ]
+    return [await downloadOmni(request, video.uri)]
 }

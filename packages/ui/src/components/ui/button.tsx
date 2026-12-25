@@ -48,9 +48,9 @@ const buttonVariants = cva(
     },
 )
 
-export type ButtonVariants = VariantProps<typeof buttonVariants>
+type ButtonVariants = VariantProps<typeof buttonVariants>
 
-export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>, ButtonVariants {
+interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>, ButtonVariants {
     /** Renders the child element (e.g. a router `<Link>`) with button styling. */
     readonly asChild?: boolean | undefined
 }

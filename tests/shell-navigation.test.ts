@@ -4,6 +4,7 @@ import { expect, test } from 'vitest'
 // the desktop shell, and unit-testing them should not force them into
 // anything's public surface.
 import {
+    CONTENT_SECURITY_POLICY,
     isAllowedExternalUrl,
     isRendererUrl,
     proxyVerdictFor,
@@ -53,6 +54,17 @@ test('only https links reach the browser', () => {
     expect(isAllowedExternalUrl('nonsense')).toBe(false)
 })
 
+// Only packaged builds have the policy, so nothing in development shows a gap in it.
+test.each(['img-src', 'media-src', 'connect-src'])(
+    'the page may open its own stored creations through %s',
+    (directive) => {
+        const sources = CONTENT_SECURITY_POLICY.split('; ').find((part) =>
+            part.startsWith(`${directive} `),
+        )
+        expect(sources?.split(' ')).toContain('blob:')
+    },
+)
+
 test('the proxy carries credentials to provider hosts and nothing else', () => {
     expect(proxyVerdictFor('https://api.openai.com/v1/images', 'POST')).toBe('full')
     expect(proxyVerdictFor('https://api.imagine.art/v1/image/generate', 'POST')).toBe('full')
@@ -63,6 +75,15 @@ test('the proxy carries credentials to provider hosts and nothing else', () => {
     expect(proxyVerdictFor('https://cdn.example.com/output.png', 'POST')).toBe('refuse')
     expect(proxyVerdictFor('http://api.openai.com/v1/images', 'GET')).toBe('refuse')
     expect(proxyVerdictFor('nonsense', 'GET')).toBe('refuse')
+})
+
+test('the proxy follows a run to the region that took it, on that maker alone', () => {
+    for (const host of ['api.bfl.ai', 'api.us4.bfl.ai', 'openrouter.ai', 'eu.openrouter.ai']) {
+        expect(proxyVerdictFor(`https://${host}/v1/result?id=1`, 'GET')).toBe('full')
+    }
+    for (const host of ['api.bfl.ai.example.com', 'evilbfl.ai', 'openrouter.ai.example.com']) {
+        expect(proxyVerdictFor(`https://${host}/v1/result?id=1`, 'GET')).toBe('bare-get')
+    }
 })
 
 test('the proxy permits Alibaba workspace APIs without trusting lookalike domains', () => {

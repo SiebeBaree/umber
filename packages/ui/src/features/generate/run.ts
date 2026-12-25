@@ -1,7 +1,9 @@
-import { saveCreations, type CreationRecord } from '../gallery/creations-db'
+import { saveCreations, saveFailure } from '../gallery/creations-db'
+import { toCreation, type CreationRecord } from '../gallery/records'
 import { runGeneration, type EngineRequest } from './engine'
-import { GenerationError, messageOf } from './errors'
-import type { FinishedJob, GenerationJob, StartInput } from './job'
+import { AccessError, GenerationError, LostTouchError, messageOf } from './errors'
+import type { FinishedJob, RunFiles, RunningJob } from './job'
+import { removePendingRun, savePendingRun } from './pending-runs'
 
 /**
  * One run from end to end: credentials, the provider call, the gallery write,
@@ -9,9 +11,9 @@ import type { FinishedJob, GenerationJob, StartInput } from './job'
  * shared state, so any number of these can be in flight together.
  */
 
-export type CredentialsOf = (providerId: string) => Promise<Readonly<Record<string, string>> | null>
+type CredentialsOf = (providerId: string) => Promise<Readonly<Record<string, string>> | null>
 
-export interface RunResult {
+interface RunResult {
     readonly records: readonly CreationRecord[]
     readonly outcome: FinishedJob
     /** False when the render finished but could not be written to the gallery. */
@@ -21,22 +23,40 @@ export interface RunResult {
      * least one did. Empty for a run that delivered everything.
      */
     readonly failures: readonly string[]
+    /** How many of those the provider may bill for without having named a price. */
+    readonly maybeCharged: number
+}
+
+export interface RunInput {
+    readonly job: RunningJob
+    readonly files: RunFiles
+    /** Set on a run picked up after a restart: the provider's id for the job it already has. */
+    readonly ticket?: string
+    /** Set where that ticket is too old to be asked about again when no clip comes this time. */
+    readonly lastTry?: boolean
 }
 
 /**
  * One finished output as the gallery stores it. Everything but the file comes
  * from the job, so the record says exactly how the piece was made.
  */
-function toRecord(job: GenerationJob, media: Blob, generationMs: number): CreationRecord {
+function toRecord(
+    job: RunningJob,
+    media: Blob,
+    { cost, generationMs }: Pick<CreationRecord, 'cost' | 'generationMs'>,
+): CreationRecord {
     return {
         id: crypto.randomUUID(),
         parentId: job.parentId,
         rootId: job.rootId,
         version: job.version,
+        compareId: job.compareId,
         estimatedCost: job.estimatedCost,
+        cost,
         kind: job.kind,
         prompt: job.prompt,
         providerId: job.providerId,
+        via: job.via,
         modelId: job.modelId,
         modelName: job.modelName,
         ratio: job.ratio,
@@ -48,31 +68,6 @@ function toRecord(job: GenerationJob, media: Blob, generationMs: number): Creati
         generationMs,
         createdAt: Date.now(),
         image: media,
-    }
-}
-
-/** What the job and the composer's input add up to, as the engine reads it. */
-function requestFor(
-    job: GenerationJob,
-    input: StartInput,
-    credentials: Readonly<Record<string, string>>,
-    onAttemptFailed: (message: string) => void,
-): EngineRequest {
-    return {
-        mode: job.kind,
-        providerId: input.model.provider,
-        credentials,
-        modelId: input.model.id,
-        prompt: input.prompt,
-        count: job.count,
-        ratio: job.ratio,
-        resolution: input.settings.resolution,
-        quality: input.settings.quality,
-        durationSeconds: job.durationSeconds,
-        references: input.references,
-        onAttemptFailed,
-        ...(input.firstFrame === undefined ? {} : { firstFrame: input.firstFrame }),
-        ...(input.lastFrame === undefined ? {} : { lastFrame: input.lastFrame }),
     }
 }
 
@@ -88,12 +83,17 @@ function requestFor(
  * at all, so it can't put part of the gallery back.
  */
 async function land(
-    job: GenerationJob,
+    job: RunningJob,
     blobs: readonly Blob[],
+    charged: number | null,
     wanted: RunEffects['wanted'],
 ): Promise<Pick<RunResult, 'outcome' | 'persisted' | 'records'>> {
-    const generationMs = Date.now() - job.startedAt
-    let records: readonly CreationRecord[] = blobs.map((blob) => toRecord(job, blob, generationMs))
+    const generationMs = job.startedAt === undefined ? undefined : Date.now() - job.startedAt
+    // The provider's charge is for the run. Its files share it evenly.
+    const cost = charged === null ? undefined : charged / blobs.length
+    let records: readonly CreationRecord[] = blobs.map((blob) =>
+        toRecord(job, blob, { cost, generationMs }),
+    )
 
     let persisted = wanted()
     if (persisted) {
@@ -104,48 +104,78 @@ async function land(
         }
     }
 
-    const outputs = records.map((record) => ({
-        id: record.id,
-        url: URL.createObjectURL(record.image),
-        mediaType: record.image.type,
-    }))
+    const { resumable: _resumable, ...made } = job
 
     return {
         outcome: {
-            ...job,
-            version: records[0]?.version ?? job.version,
+            ...made,
             status: 'done',
-            outputs,
+            version: records[0]?.version ?? job.version,
             generationMs,
+            outputs: records.map((record) => toCreation(record)),
         },
         persisted,
         records,
     }
 }
 
+/** The job as an integration reads it. */
+function toRequest(
+    { files, job, ticket }: RunInput,
+    credentials: EngineRequest['credentials'],
+): Omit<EngineRequest, 'onAccepted' | 'onAttemptFailed' | 'onCharged'> {
+    return {
+        mode: job.kind,
+        providerId: job.via,
+        credentials,
+        modelId: job.modelId,
+        listingId: job.listingId,
+        prompt: job.prompt,
+        count: job.count,
+        ratio: job.ratio,
+        resolution: job.resolution,
+        quality: job.quality,
+        durationSeconds: job.durationSeconds,
+        references: files.references,
+        firstFrame: files.firstFrame,
+        lastFrame: files.lastFrame,
+        ticket,
+    }
+}
+
 async function performRun(
-    job: GenerationJob,
-    input: StartInput,
+    input: RunInput,
     credentialsOf: CredentialsOf,
-    wanted: RunEffects['wanted'],
+    {
+        onAccepted,
+        wanted,
+    }: Required<Pick<EngineRequest, 'onAccepted'>> & Pick<RunEffects, 'wanted'>,
 ): Promise<RunResult> {
-    const credentials = await credentialsOf(input.model.provider)
+    const { job } = input
+    const credentials = await credentialsOf(job.via)
 
     if (credentials === null) {
-        throw new GenerationError('No key is connected for this provider. Add one in Settings.')
+        throw new AccessError('No key is connected for this provider. Add one in Settings.')
     }
 
-    // Runs that make several images at once make them with several independent
-    // calls, and one of those failing is not the run failing. The ones that
-    // landed are still wanted; what the rest hit is collected here and told
-    // separately.
+    // One image of several failing is not the run failing. The ones that landed
+    // are still wanted; what the rest hit is collected here and told separately.
     const failures: string[] = []
+    let maybeCharged = 0
+    let charged: number | null = null
 
-    const blobs = await runGeneration(
-        requestFor(job, input, credentials, (message) => {
+    const blobs = await runGeneration({
+        ...toRequest(input, credentials),
+        onAttemptFailed: (message, mayBill) => {
             failures.push(message)
-        }),
-    )
+            maybeCharged += mayBill === 'maybe' ? 1 : 0
+        },
+        onCharged: (usd) => {
+            charged = (charged ?? 0) + usd
+            onAccepted()
+        },
+        onAccepted,
+    })
 
     if (blobs.length === 0) {
         throw new GenerationError(`${job.modelName} sent nothing back. Try again.`)
@@ -158,47 +188,113 @@ async function performRun(
         failures.push(`${job.modelName} sent back fewer images than you asked for.`)
     }
 
-    const { outcome, persisted, records } = await land(job, blobs, wanted)
-
-    return { outcome, persisted, failures, records }
+    return { ...(await land(job, blobs, charged, wanted)), failures, maybeCharged }
 }
 
-export interface RunEffects {
-    /** Hands the run's object URLs to the store, which owns them from there. */
-    readonly adopt: (jobId: string, urls: readonly string[]) => void
-    /** The run landed. `failures` names whatever it was asked for and missed. */
-    readonly settle: (outcome: GenerationJob, failures: readonly string[]) => void
+interface RunEffects {
+    /** The provider took the job and its ticket is stored, so a restart can pick it up. */
+    readonly accepted: (ticket: string) => void
+    /** The run landed. Its object URLs belong to the store from here. */
+    readonly settle: (result: RunResult) => void
     /** The run made nothing at all, for this reason. */
     readonly fail: (reason: string) => void
-    readonly onPersisted: () => void
-    /** Whether the run still has somewhere to land. Checked right before its files are saved. */
+    /** The results are in the gallery, exactly as given here. */
+    readonly onPersisted: (records: readonly CreationRecord[]) => void
+    /** Whether the run still has somewhere to land. Checked right before anything about it is stored. */
     readonly wanted: () => boolean
+}
+
+/** Bookkeeping that must never turn a finished render into a failed one. */
+function quietly(work: Promise<unknown>): void {
+    void work.catch(() => null)
+}
+
+/** Quitting is only safe once the ticket is really written down, so that is when it counts. */
+async function keepTicket(
+    job: RunningJob,
+    ticket: string,
+    { accepted, wanted }: Pick<RunEffects, 'accepted' | 'wanted'>,
+): Promise<void> {
+    if (wanted()) {
+        await savePendingRun({ id: job.id, job, ticket })
+        accepted(ticket)
+    }
+}
+
+/** A run that made nothing: why, and whether the provider may bill for it all the same. */
+interface RunFailure {
+    readonly error: string
+    readonly charged: 'no' | 'maybe'
+}
+
+/**
+ * Writes down a run that made nothing, and returns what to tell its owner.
+ * `kept` is whether its ticket stays, because the provider may still be working on it.
+ */
+function recordFailure(
+    job: RunningJob,
+    error: unknown,
+    { charged, kept }: Pick<RunFailure, 'charged'> & { readonly kept: boolean },
+): string {
+    const reason = messageOf(error)
+
+    // Asked for again when its key comes back or the next time Umber starts.
+    if (kept) {
+        return `${reason} Umber looks for the clip again when you reopen it.`
+    }
+
+    const { id, modelId, modelName, via } = job
+    const failure = { reason, charged }
+    quietly(removePendingRun(id))
+    quietly(saveFailure({ id, modelId, modelName, via, createdAt: Date.now(), failure }))
+
+    return reason
 }
 
 /** Runs the job and routes its outcome back into whatever state owns it. */
 export async function launchRun(
-    job: GenerationJob,
-    input: StartInput,
+    input: RunInput,
     credentialsOf: CredentialsOf,
     effects: RunEffects,
-): Promise<RunResult | { readonly error: string }> {
+): Promise<RunResult | RunFailure> {
+    const { job, lastTry = false } = input
+    let { ticket } = input
+    let taken = ticket !== undefined
+
     try {
-        const result = await performRun(job, input, credentialsOf, effects.wanted)
-        const { failures, outcome, persisted } = result
+        const result = await performRun(input, credentialsOf, {
+            wanted: effects.wanted,
+            onAccepted: (given) => {
+                taken = true
+                if (given !== undefined) {
+                    ticket = given
+                    quietly(keepTicket(job, given, effects))
+                }
+            },
+        })
+        const { persisted, records } = result
 
         if (persisted) {
-            effects.onPersisted()
+            effects.onPersisted(records)
         }
 
-        effects.adopt(
-            job.id,
-            outcome.outputs.map((output) => output.url),
-        )
-        effects.settle(outcome, failures)
+        // Last, so a crash in between finds the clip again rather than losing it. One
+        // the gallery could not take keeps its ticket, to be asked for at the next start.
+        if (persisted || !effects.wanted()) {
+            quietly(removePendingRun(job.id))
+        }
+
+        effects.settle(result)
         return result
     } catch (error: unknown) {
-        const reason = messageOf(error)
+        const lost = error instanceof LostTouchError
+        const kept = ticket !== undefined && !lastTry && (lost || error instanceof AccessError)
+        // Nobody can tell when the connection drops halfway.
+        const charged = taken || lost ? 'maybe' : 'no'
+        const reason = effects.wanted()
+            ? recordFailure(job, error, { charged, kept })
+            : messageOf(error)
         effects.fail(reason)
-        return { error: reason }
+        return { error: reason, charged }
     }
 }

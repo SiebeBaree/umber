@@ -43,11 +43,11 @@ test('a resolution the new model cannot do falls back to that model default', ()
 })
 
 test('an aspect ratio the new model cannot do falls back to that model default', () => {
-    // GPT Image 1.5 only offers the three fixed OpenAI sizes, so no 21:9.
-    const gptImage15 = model('image', 'gpt-image-1-5')
+    // Ideogram v3 stops at 16:9, so a remembered 21:9 has nowhere to go.
+    const ideogram = model('image', 'ideogram-v3')
     const settings = reconcileToModel(
         { ...defaultModeSettings('image'), aspectRatio: '21:9' },
-        gptImage15,
+        ideogram,
     )
 
     expect(settings.aspectRatio).toBe('1:1')
@@ -80,11 +80,14 @@ test('the estimate prices tiered models off the chosen quality', () => {
 })
 
 test('a clip length snaps to the nearest the new model allows', () => {
-    // A remembered 15s has nowhere to go on Veo 3.1, which offers 4/6/8.
-    const veo = model('video', 'veo-3-1')
-    const settings = reconcileToModel({ ...defaultModeSettings('video'), durationSeconds: 15 }, veo)
+    // A remembered 15s has nowhere to go on Kling 2.6, which offers 5 and 10.
+    const kling = model('video', 'kling-2-6')
+    const settings = reconcileToModel(
+        { ...defaultModeSettings('video'), durationSeconds: 15 },
+        kling,
+    )
 
-    expect(settings.durationSeconds).toBe(8)
+    expect(settings.durationSeconds).toBe(10)
 })
 
 test('a clip length inside a range model is preserved exactly', () => {

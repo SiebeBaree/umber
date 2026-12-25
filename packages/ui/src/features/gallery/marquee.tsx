@@ -27,8 +27,6 @@ import { sweepSelection } from './selection'
  * the window without letting go.
  */
 
-export type { MarqueeRect } from './marquee-drag'
-
 /** A value kept in a ref, so a press can read the latest one without every
  * handler being rebound each time it changes. */
 function useLatest<T>(value: T): RefObject<T> {

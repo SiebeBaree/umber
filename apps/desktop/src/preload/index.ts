@@ -1,11 +1,15 @@
+import type { LibraryFile } from '@umber/ui/library'
 import type { McpRequest, McpStatus } from '@umber/ui/mcp'
 import type { UpdateStatus } from '@umber/ui/updates'
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 
 import {
     BRIDGE_KEY,
+    LIBRARY_CHANNELS,
     NET_CHANNEL,
+    OPENROUTER_CHANNEL,
     readAppVersionArgument,
+    RUNS_AT_RISK_CHANNEL,
     toOperatingSystem,
     UPDATE_CHANNELS,
     VAULT_CHANNELS,
@@ -25,6 +29,9 @@ const bridge: UmberBridge = {
         status: () => ipcRenderer.invoke(MCP_CHANNELS.status),
         update: (patch) => ipcRenderer.invoke(MCP_CHANNELS.update, patch),
         reset: () => ipcRenderer.invoke(MCP_CHANNELS.reset),
+        answer: (question, answer) => ipcRenderer.invoke(MCP_CHANNELS.answer, question, answer),
+        apps: () => ipcRenderer.invoke(MCP_CHANNELS.apps),
+        connect: (app) => ipcRenderer.invoke(MCP_CHANNELS.connect, app),
         onStatus: (listener) => {
             const receive = (_event: IpcRendererEvent, status: McpStatus) => listener(status)
             ipcRenderer.on(MCP_CHANNELS.changed, receive)
@@ -54,6 +61,21 @@ const bridge: UmberBridge = {
                 void ipcRenderer.invoke(MCP_CHANNELS.ready, false).catch(() => {})
             }
         },
+    },
+    library: {
+        folder: () => ipcRenderer.invoke(LIBRARY_CHANNELS.folder),
+        chooseFolder: () => ipcRenderer.invoke(LIBRARY_CHANNELS.chooseFolder),
+        openFolder: () => ipcRenderer.invoke(LIBRARY_CHANNELS.openFolder),
+        save: (file: LibraryFile) => ipcRenderer.invoke(LIBRARY_CHANNELS.save, file),
+        trash: (ids: readonly string[]) => ipcRenderer.invoke(LIBRARY_CHANNELS.trash, ids),
+        trashAll: () => ipcRenderer.invoke(LIBRARY_CHANNELS.trashAll),
+        reveal: (id: string) => ipcRenderer.invoke(LIBRARY_CHANNELS.reveal, id),
+    },
+    signInToOpenRouter: () => ipcRenderer.invoke(OPENROUTER_CHANNEL),
+    reportRunsAtRisk: (count: number) => {
+        void ipcRenderer.invoke(RUNS_AT_RISK_CHANNEL, count).catch(() => {
+            /* The main process is shutting down. */
+        })
     },
     os: toOperatingSystem(process.platform),
     versions: {

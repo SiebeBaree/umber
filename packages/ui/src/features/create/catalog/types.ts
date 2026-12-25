@@ -6,7 +6,9 @@
  * model that cannot render 4K must not be able to be asked for it.
  */
 
+/** Everyone Umber can hold a key for. */
 export const PROVIDER_IDS = [
+    'openrouter',
     'google',
     'openai',
     'blackForestLabs',
@@ -18,14 +20,24 @@ export const PROVIDER_IDS = [
     'recraft',
     'minimax',
     'xai',
-    'reve',
     'imagineart',
 ] as const
 
 export type ProviderId = (typeof PROVIDER_IDS)[number]
 
-export interface Provider {
-    readonly id: ProviderId
+/** Whoever made a model. Some makers sell no key, so their models go through a key that resells them. */
+export type MakerId =
+    | Exclude<ProviderId, 'openrouter'>
+    | 'meta'
+    | 'microsoft'
+    | 'pixverse'
+    | 'heygen'
+
+/** Anyone with a name and a logo here: they make models, sell keys or both. */
+export type CompanyId = MakerId | ProviderId
+
+export interface Company {
+    readonly id: CompanyId
     /** The company, not the model family — models are grouped under this. */
     readonly name: string
 }
@@ -64,7 +76,7 @@ export function ratioToCss(ratio: AspectRatio): string {
 export type ImageResolution = '1K' | '2K' | '4K' | '8K'
 // MiniMax renders a 768-line tier and a 2K tier that no one else names, so
 // both sit in the union alongside the common broadcast tiers.
-export type VideoResolution = '480p' | '720p' | '768p' | '1080p' | '2K' | '4K'
+type VideoResolution = '480p' | '720p' | '768p' | '1080p' | '2K' | '4K'
 
 /**
  * The render-effort tiers some models expose. Quality is priced per tier, so a
@@ -72,7 +84,7 @@ export type VideoResolution = '480p' | '720p' | '768p' | '1080p' | '2K' | '4K'
  */
 export type ImageQuality = 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'auto'
 
-export interface QualityRule {
+interface QualityRule {
     readonly options: readonly [ImageQuality, ...ImageQuality[]]
     /** USD for one image per tier, falling back to the model price when absent. */
     readonly pricePerImage: Readonly<Partial<Record<ImageQuality, Price>>>
@@ -152,11 +164,14 @@ export interface ImageReferenceRule {
 }
 
 /**
- * The stills a video model can be handed. Every model in the catalog animates
- * a supplied first frame, so only what varies is declared: the closing frame,
- * and reference images that guide style or subject without being a frame.
+ * The stills a video model can be handed. Nearly every model animates a
+ * supplied first frame, so only the exception says so. What varies is the
+ * closing frame, and reference images that guide style or subject without
+ * being a frame.
  */
-export interface VideoAssetRule {
+interface VideoAssetRule {
+    /** Set where the API has no frame slots, so a still can only go in as a reference. */
+    readonly firstFrame?: false
     /** Whether the API takes an end frame to render towards. */
     readonly lastFrame: boolean
     /** Most style/subject reference images accepted beyond the frames. */
@@ -168,7 +183,19 @@ export interface VideoAssetRule {
 interface ModelBase {
     readonly id: string
     readonly name: string
-    readonly provider: ProviderId
+    /** Who made it. Whose key pays for a run is the offer's business, see `offers.ts`. */
+    readonly provider: MakerId
+    /** Set once the maker has named the day it switches the model off. */
+    readonly retirement?: {
+        /** ISO date of the last day it runs. Past it the model leaves the picker. */
+        readonly on: string
+        /** Catalog id of the model to use instead. */
+        readonly replacedBy: string
+    }
+    /** One sentence for a restriction the maker sets, like a place it may not be used. */
+    readonly restriction?: string
+    /** What it does best, in 2 to 5 words. Only on models worth recommending. */
+    readonly bestFor?: string
     /**
      * Ordering key within a provider, newest first. Uses the public release date
      * when known, otherwise the date first verified in the catalog. An ISO date rather than a
@@ -183,6 +210,12 @@ export interface ImageModel extends ModelBase {
     readonly resolutions: readonly [ImageResolution, ...ImageResolution[]]
     /** Most images this model will return in one request; the stepper caps at 4. */
     readonly maxOutputs: number
+    /**
+     * Set where a request can name any shape, not only a listed one: how many
+     * times its short side the long side may be. False for a reseller that has
+     * a list of sizes for a model its maker draws in any shape.
+     */
+    readonly freeShape?: number | false
     /** What the model accepts as reference images. */
     readonly references: ImageReferenceRule
     /** USD for one image, or null when no reliable estimate is available. */
@@ -238,7 +271,7 @@ export function assetCapabilitiesOf(model: Model): AssetCapabilities {
     }
 
     return {
-        frames: true,
+        frames: model.assets.firstFrame !== false,
         lastFrame: model.assets.lastFrame,
         maxReferences: model.assets.referenceImages,
         types: model.assets.types,

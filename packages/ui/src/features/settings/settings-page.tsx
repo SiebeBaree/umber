@@ -2,14 +2,16 @@ import { useRouteContext } from '@tanstack/react-router'
 
 import { ApiKeysSection } from './api-keys-section'
 import { EraseDataSection } from './erase-data-section'
+import { FolderSection } from './folder-section'
 import { McpSection } from './mcp-section'
 import { NameSection } from './name-section'
 import { ShortcutsSection } from './shortcuts-section'
 import { UpdateSection } from './update-section'
 
 /**
- * The settings page: any waiting update, the name the app greets, the provider
- * keys you generate with, MCP for agents, shortcuts and data reset.
+ * The settings page: any waiting update, the name the app greets, the keys you
+ * generate with, the folder creations are copied to, MCP for agents, shortcuts
+ * and data reset.
  *
  * The update notice leads because it is the only section that arrives
  * unannounced, and the version it would replace closes the page.
@@ -25,6 +27,7 @@ export function SettingsPage() {
                 <UpdateSection />
                 <NameSection />
                 <ApiKeysSection />
+                <FolderSection />
                 <McpSection />
                 <ShortcutsSection />
                 <EraseDataSection />

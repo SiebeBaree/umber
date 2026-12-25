@@ -4,9 +4,8 @@ import { z } from 'zod'
 import { clearPersistedState, usePersistedState } from '../../lib/persisted-state'
 
 /**
- * Who is using the app, as far as Umber cares to know: a first name, given
- * during onboarding and shown in the create page's greeting. Its absence is
- * what sends the app into onboarding, so erasing it *is* the reset switch.
+ * Who is using the app, as far as Umber cares to know: a first name, given in
+ * Settings by whoever wants the create page to greet them by it.
  */
 
 /** Bumped alongside a breaking change to the shape below, to drop stale entries. */
@@ -14,11 +13,11 @@ export const PROFILE_KEY = 'umber.profile.v1'
 
 const profileSchema = z.object({ name: z.string().min(1) }).nullable()
 
-export interface ProfileApi {
-    /** Null until onboarding has been completed on this device. */
+interface ProfileApi {
+    /** Null for anyone who never gave one. */
     readonly name: string | null
     readonly setName: (name: string) => void
-    /** Forgets the profile entirely, which sends the app back to onboarding. */
+    /** Forgets the name, on screen and on disk. */
     readonly clear: () => void
 }
 
@@ -31,12 +30,9 @@ export function ProfileProvider({ children }: { readonly children: ReactNode }) 
         () => ({
             name: profile?.name ?? null,
             setName: (name: string) => {
-                setProfile({ name })
+                setProfile(() => ({ name }))
             },
             clear: () => {
-                // The in-memory null makes the gate react now; removing the
-                // stored entry makes the next launch agree with it.
-                setProfile(null)
                 clearPersistedState(PROFILE_KEY)
             },
         }),

@@ -8,7 +8,7 @@ import { APP_VERSION_ARGUMENT } from '../shared/bridge'
  * type, which the compiler erases.
  */
 
-export const WINDOW_DEFAULTS = {
+const WINDOW_DEFAULTS = {
     width: 1080,
     height: 760,
     minWidth: 720,

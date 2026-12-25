@@ -54,7 +54,7 @@ function mediaClasses(ready: boolean): string {
     return cn(MEDIA_CLASSES, ready ? 'opacity-100' : 'opacity-0')
 }
 
-export interface TileMediaProps {
+interface TileMediaProps {
     /** An object URL over the stored blob, owned by the page that loaded it. */
     readonly src: string
     /** The media's accessible name — in Umber, the prompt behind it. */

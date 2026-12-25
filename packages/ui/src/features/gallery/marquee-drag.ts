@@ -140,7 +140,7 @@ function suppressNextClick() {
     }, 0)
 }
 
-export interface DragContext {
+interface DragContext {
     readonly dragRef: MutableRefObject<DragState | null>
     /** Recomputes the rectangle and the live selection from the drag state. */
     readonly sweep: () => void
@@ -254,7 +254,7 @@ function trackDrag(context: DragContext): () => void {
     return cleanup
 }
 
-export interface PressContext extends DragContext {
+interface PressContext extends DragContext {
     readonly containerRef: RefObject<HTMLDivElement | null>
     readonly selectedRef: RefObject<ReadonlySet<string>>
     readonly stopRef: MutableRefObject<(() => void) | null>

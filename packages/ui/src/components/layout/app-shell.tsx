@@ -1,7 +1,10 @@
+/* eslint-disable import/max-dependencies -- Everything that lies over every page comes together here. */
 import { Outlet, useNavigate } from '@tanstack/react-router'
 import { useEffect } from 'react'
 
 import { NotificationStack } from '../../features/notifications/notification-stack'
+import { Viewer } from '../../features/viewer/viewer'
+import { useViewer } from '../../features/viewer/viewer-context'
 import { useAppActive } from '../../lib/app-activity'
 import { useDropGuard } from '../../lib/drag-drop'
 import { useShortcut, type Shortcut } from '../../lib/use-shortcut'
@@ -37,13 +40,14 @@ function useNavigationShortcuts() {
 }
 
 /**
- * Marks the document while the window is in the background, which is what the
- * stylesheet's paused decorative animations key off. One attribute rather than
- * a prop threaded to every animated element: the drift, the sheens and the
- * breathing marks are CSS, and none of them are worth re-rendering to stop.
+ * Marks the document while nobody sees the canvas, because the window is in the
+ * background or the viewer lies over it. The stylesheet's paused decorative
+ * animations key off that. One attribute rather than a prop threaded to every
+ * animated element: the drift, the sheens and the breathing marks are CSS, and
+ * none of them are worth re-rendering to stop.
  */
-function useRestWhenUnwatched() {
-    const watched = useAppActive()
+function useRestWhenUnwatched(covered: boolean) {
+    const watched = useAppActive() && !covered
 
     useEffect(() => {
         document.documentElement.toggleAttribute('data-resting', !watched)
@@ -64,17 +68,20 @@ export function AppShell() {
     useNavigationShortcuts()
     // Every route renders inside this, so nowhere in the app is left without it.
     useDropGuard()
-    useRestWhenUnwatched()
+    const { isOpen } = useViewer()
+    useRestWhenUnwatched(isOpen)
 
     return (
         <TooltipProvider>
             <div className="flex h-full flex-col">
                 <CanvasBackdrop />
                 <AppHeader />
-                <NotificationStack />
+                {/* The viewer covers this corner, and shows the notices itself. */}
+                {isOpen ? null : <NotificationStack />}
                 <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">
                     <Outlet />
                 </main>
+                <Viewer />
             </div>
         </TooltipProvider>
     )

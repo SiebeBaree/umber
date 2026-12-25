@@ -167,30 +167,15 @@ test.each([
     expect(httpFetch).not.toHaveBeenCalled()
 })
 
-test('Veo Lite uses its own model and operation response', async () => {
+test('Omni 1.2 names image roles in the prompt and sends the clip length', async () => {
     vi.mocked(httpFetch)
-        .mockResolvedValueOnce(Response.json({ name: 'operations/task' }))
+        .mockResolvedValueOnce(Response.json({ id: 'v1_clip', status: 'in_progress' }))
         .mockResolvedValueOnce(
             Response.json({
-                done: true,
-                response: {
-                    generateVideoResponse: { generatedSamples: [{ video: { uri: url } }] },
-                },
+                status: 'completed',
+                steps: [{ content: [{ type: 'video', uri: url }] }],
             }),
         )
-    await runGeneration(modelRequest('veo-3-1-lite'))
-    expect(vi.mocked(httpFetch).mock.calls[0]?.[0]).toContain(
-        '/models/veo-3.1-lite-generate-preview:predictLongRunning',
-    )
-    expect(vi.mocked(httpFetch).mock.calls[0]?.[1]?.json).toMatchObject({
-        parameters: { resolution: '720p', durationSeconds: '8' },
-    })
-})
-
-test('Omni 1.2 names image roles in the prompt and sends the clip length', async () => {
-    vi.mocked(httpFetch).mockResolvedValueOnce(
-        Response.json({ steps: [{ content: [{ type: 'video', uri: url }] }] }),
-    )
     await runGeneration(
         modelRequest('gemini-omni-flash', {
             resolution: '4K',
@@ -200,6 +185,7 @@ test('Omni 1.2 names image roles in the prompt and sends the clip length', async
     )
     expect(vi.mocked(httpFetch).mock.calls[0]?.[1]?.json).toMatchObject({
         model: 'gemini-omni-1.2-flash',
+        background: true,
         response_format: { type: 'video', resolution: '4k', duration: '8s', delivery: 'uri' },
         input: [
             { type: 'image' },
@@ -211,6 +197,7 @@ test('Omni 1.2 names image roles in the prompt and sends the clip length', async
             },
         ],
     })
+    expect(vi.mocked(httpFetch).mock.calls[1]?.[0]).toContain('/interactions/v1_clip')
 })
 
 test.each([

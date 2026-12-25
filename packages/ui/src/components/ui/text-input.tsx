@@ -8,7 +8,7 @@ import { cn } from '../../lib/cn'
  * more glass on top of it.
  *
  * `ComponentProps` rather than `InputHTMLAttributes`, so a `ref` passes
- * through to the element — onboarding focuses its name field imperatively.
+ * through to the element for a dialog that places the caret itself.
  */
 export function TextInput({ className, ...rest }: ComponentProps<'input'>) {
     return (

@@ -10,6 +10,7 @@ import {
 } from '../../components/ui/dropdown-menu'
 import { Tooltip } from '../../components/ui/tooltip'
 import type { AssetCapabilities } from './catalog'
+import type { AssetRoom } from './source'
 import type { AssetSlot, ComposerAsset } from './use-composer-assets'
 
 /**
@@ -25,7 +26,7 @@ export interface AssetFilePicker {
 
 export function useAssetFilePicker(
     capabilities: AssetCapabilities,
-    onAdd: (files: FileList, slot: AssetSlot) => void,
+    onAdd: (files: readonly File[], slot: AssetSlot) => void,
 ): AssetFilePicker {
     const inputRef = useRef<HTMLInputElement>(null)
     const slotRef = useRef<AssetSlot>('reference')
@@ -45,12 +46,15 @@ export function useAssetFilePicker(
 
     const handleChange = useCallback(
         (event: ChangeEvent<HTMLInputElement>) => {
-            if (event.target.files !== null && event.target.files.length > 0) {
-                onAdd(event.target.files, slotRef.current)
-            }
+            const files = [...(event.target.files ?? [])]
 
-            // Lets the same file be picked again after it has been removed.
+            // Lets the same file be picked again after it has been removed. It
+            // also empties the input's own list, so `onAdd` gets a copy.
             event.target.value = ''
+
+            if (files.length > 0) {
+                onAdd(files, slotRef.current)
+            }
         },
         [onAdd],
     )
@@ -79,13 +83,13 @@ interface SlotOption {
 }
 
 function slotOptions(
-    capabilities: AssetCapabilities,
+    capabilities: AssetRoom,
     assets: readonly ComposerAsset[],
 ): readonly SlotOption[] {
     const options: SlotOption[] = []
     const has = (slot: AssetSlot) => assets.some((asset) => asset.slot === slot)
 
-    if (capabilities.frames) {
+    if (capabilities.frames && capabilities.startTaken !== true) {
         options.push({
             slot: 'start',
             label: 'Start frame',
@@ -141,6 +145,12 @@ function SlotMenuItem({ onOpen, option }: SlotMenuItemProps) {
     )
 }
 
+const SOLE_SLOT_LABELS: Readonly<Record<AssetSlot, string>> = {
+    reference: 'Add reference images',
+    start: 'Add a start frame',
+    end: 'Add an end frame',
+}
+
 interface SoleSlotButtonProps {
     readonly option: SlotOption
     readonly limit: number
@@ -156,7 +166,7 @@ function SoleSlotButton({ limit, modelName, onOpen, option }: SoleSlotButtonProp
 
     const button = (
         <Button
-            aria-label={option.slot === 'reference' ? 'Add reference images' : 'Add a start frame'}
+            aria-label={SOLE_SLOT_LABELS[option.slot]}
             disabled={option.disabled}
             onClick={open}
             size="icon"
@@ -177,8 +187,8 @@ function SoleSlotButton({ limit, modelName, onOpen, option }: SoleSlotButtonProp
     )
 }
 
-export interface AssetPickerProps {
-    readonly capabilities: AssetCapabilities
+interface AssetPickerProps {
+    readonly capabilities: AssetRoom
     readonly assets: readonly ComposerAsset[]
     readonly modelName: string
     readonly onOpen: (slot: AssetSlot) => void

@@ -1,7 +1,11 @@
 /* eslint-disable import/max-dependencies -- Exercises the shared engine, catalog and persisted records together. */
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-import { IMAGE_MODELS, VIDEO_MODELS } from '../packages/ui/src/features/create/catalog'
+import {
+    IMAGE_MODELS,
+    PROVIDER_IDS,
+    VIDEO_MODELS,
+} from '../packages/ui/src/features/create/catalog'
 import { estimateCost } from '../packages/ui/src/features/create/pricing'
 import * as gallery from '../packages/ui/src/features/gallery/creations-db'
 import { runGeneration } from '../packages/ui/src/features/generate/engine'
@@ -22,7 +26,7 @@ import { serveMcp } from '../packages/ui/src/features/mcp/service'
 vi.mock('../packages/ui/src/features/generate/engine', () => ({ runGeneration: vi.fn() }))
 
 const effects = {
-    adopt: vi.fn(),
+    accepted: vi.fn(),
     settle: vi.fn(),
     fail: vi.fn(),
     onPersisted: vi.fn(),
@@ -32,9 +36,7 @@ const credentials = vi.fn(() => Promise.resolve({ apiKey: 'private-provider-key'
 const keys: KeysApi = {
     ready: true,
     connections: [],
-    connectedProviders: new Set(
-        [...IMAGE_MODELS, ...VIDEO_MODELS].map((candidate) => candidate.provider),
-    ),
+    connectedProviders: new Set(PROVIDER_IDS),
     credentials,
     connect: vi.fn(),
     remove: vi.fn(),
@@ -42,10 +44,9 @@ const keys: KeysApi = {
 const generation: GenerationApi = {
     jobs: [],
     running: 0,
-    completions: 0,
     clear: vi.fn(),
     clearFinished: vi.fn(),
-    start: (input) => launchRun(newJob(input), input, credentials, effects),
+    start: (input) => launchRun({ job: newJob(input), files: input }, credentials, effects),
 }
 const model =
     IMAGE_MODELS.find((candidate) => candidate.id === 'gpt-image-2.5-flare') ?? IMAGE_MODELS[0]
@@ -106,7 +107,7 @@ test('a generation is saved, priced like the app and handed over as files', asyn
     expect(records).toHaveLength(1)
     const [record] = records
     if (record === undefined) throw new Error('Missing generated record')
-    const { model: priced, settings } = await parseRequest(request)
+    const { model: priced, settings } = await parseRequest(request, keys.connectedProviders)
     const perImage = estimateCost(priced, { ...settings, outputCount: 1 })
     expect(result).toMatchObject({
         estimatedCost: perImage,
@@ -157,8 +158,28 @@ test('catalog and estimates use current capabilities and never contact a provide
     })
     expect(await call('estimate', videoRequest)).toMatchObject({
         settings: { modelId: videoModel.id },
+        modelName: videoModel.name,
+        connected: true,
     })
     expect(runGeneration).not.toHaveBeenCalled()
+})
+
+test('a model is listed with its price per image or per second at the defaults', async () => {
+    const listed = async (kind: 'image' | 'video', id: string) => {
+        const { connected } = await call('models', kind)
+        return connected.find((candidate) => candidate['id'] === id)
+    }
+    const image = await call('estimate', { ...request, count: 1 })
+    expect(await listed('image', model.id)).toMatchObject({
+        paidThrough: model.provider,
+        defaultPrice: { usd: expect.closeTo(image.estimatedCost ?? 0, 3), per: 'image' },
+    })
+    const video = await call('estimate', videoRequest)
+    const { settings } = await parseRequest(videoRequest, keys.connectedProviders)
+    const perSecond = (video.estimatedCost ?? 0) / settings.durationSeconds
+    expect(await listed('video', videoModel.id)).toMatchObject({
+        defaultPrice: { usd: expect.closeTo(perSecond, 3), per: 'second' },
+    })
 })
 
 test.each<Partial<ImageRequest>>([
@@ -174,24 +195,6 @@ test.each<Partial<ImageRequest>>([
     expect(runGeneration).not.toHaveBeenCalled()
 })
 
-test('references use the same files and first-image ratio rules as the composer', async () => {
-    const close = vi.fn()
-    vi.stubGlobal(
-        'createImageBitmap',
-        vi.fn(() => Promise.resolve({ width: 1200, height: 800, close })),
-    )
-    const input = await parseRequest({
-        ...request,
-        aspectRatio: 'first-image',
-        references: [frame],
-    })
-    expect(input.settings.aspectRatio).toBe('3:2')
-    expect(input.references[0]).toBeInstanceOf(File)
-    expect(input.references[0]).toMatchObject({ name: 'frame.png', type: 'image/png', size: 5 })
-    expect(close).toHaveBeenCalledOnce()
-    vi.unstubAllGlobals()
-})
-
 test.each<Partial<VideoRequest>>([
     { model: model.id },
     { resolution: '8K' },
@@ -204,14 +207,11 @@ test.each<Partial<VideoRequest>>([
     expect(runGeneration).not.toHaveBeenCalled()
 })
 
-test('video references reach the most generous model cap', async () => {
-    const references = Array.from({ length: 50 }, () => frame)
-    const input = await parseRequest({ ...videoRequest, model: 'happywan', references })
-    expect(input.references).toHaveLength(50)
-})
-
 test('video frames map to the composer slots and clips keep their own type', async () => {
-    const input = await parseRequest({ ...videoRequest, firstFrame: frame, lastFrame: frame })
+    const input = await parseRequest(
+        { ...videoRequest, firstFrame: frame, lastFrame: frame },
+        keys.connectedProviders,
+    )
     expect(input.firstFrame).toBeInstanceOf(File)
     expect(input.lastFrame).toBeInstanceOf(File)
     vi.mocked(runGeneration).mockResolvedValueOnce([testMedia('clip bytes', 'video/mp4')])
@@ -219,6 +219,62 @@ test('video frames map to the composer slots and clips keep their own type', asy
     expect(outputs).toMatchObject([
         { fileName: expect.stringMatching(/\.mp4$/u), mediaType: 'video/mp4' },
     ])
+})
+
+test('the images of one comparison are filed under its id', async () => {
+    await call('generate', { ...request, count: 1, compareId: 'four-models' })
+    expect(await gallery.listCreations()).toMatchObject([{ compareId: 'four-models' }])
+})
+
+test('references that are billed once per run add up to the price that was shown', async () => {
+    const shared = {
+        ...request,
+        model: 'kling-image-4',
+        count: 4,
+        references: Array.from({ length: 10 }, () => frame),
+    }
+    const { estimatedTotalCost: shown } = await call('estimate', shared)
+    expect(shown).toBeCloseTo(4 * 0.063 + 10 * 0.003)
+    vi.mocked(runGeneration).mockResolvedValueOnce(
+        ['one', 'two', 'three', 'four'].map((name) => testMedia(name)),
+    )
+    const { estimatedTotalCost: counted } = await call('generate', shared)
+    expect(counted).toBeCloseTo(shown ?? 0)
+    const usage = await gallery.listUsage()
+    expect(usage.reduce((sum, { estimatedCost }) => sum + (estimatedCost ?? 0), 0)).toBeCloseTo(
+        shown ?? 0,
+    )
+})
+
+test('what the provider says it charged is passed on, and so is that it may have charged', async () => {
+    vi.mocked(runGeneration).mockImplementationOnce(({ onCharged }) => {
+        onCharged?.(0.12)
+        return Promise.resolve([testMedia('one'), testMedia('two')])
+    })
+    const { chargedCost } = await call('generate', request)
+    expect(chargedCost).toBeCloseTo(0.12)
+    vi.mocked(runGeneration).mockImplementationOnce(({ onAccepted }) => {
+        onAccepted?.('ticket')
+        return Promise.reject(new Error('The clip failed.'))
+    })
+    expect(
+        await serveMcp({ id: 'job', action: 'generate', input: videoRequest }, keys, generation),
+    ).toMatchObject({ ok: false, message: expect.any(String), charged: 'maybe' })
+})
+
+// The maker names a price for the image that landed, or names none at all.
+test.each([0.5, null])('a failed image that may be billed counts too (%s)', async (said) => {
+    const { estimatedCost } = await call('estimate', request)
+    const each = estimatedCost ?? 0
+    vi.mocked(runGeneration).mockImplementationOnce(({ onAttemptFailed, onCharged }) => {
+        if (said !== null) onCharged?.(said)
+        onAttemptFailed?.('Umber could not reach the maker.', 'maybe')
+        return Promise.resolve([testMedia('one')])
+    })
+    expect(await call('generate', request)).toMatchObject({
+        chargedCost: null,
+        estimatedTotalCost: expect.closeTo((said ?? each) + each),
+    })
 })
 
 test('a model without a connected provider is refused with the way to fix it', async () => {

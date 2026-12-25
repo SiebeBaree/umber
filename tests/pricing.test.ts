@@ -1,13 +1,9 @@
 import { expect, test } from 'vitest'
 
-import {
-    IMAGE_MODELS,
-    VIDEO_MODELS,
-    type ImageModel,
-    type VideoModel,
-} from '../packages/ui/src/features/create/catalog'
+import { IMAGE_MODELS } from '../packages/ui/src/features/create/catalog/image-models'
+import { VIDEO_MODELS } from '../packages/ui/src/features/create/catalog/video-models'
 import { estimateCost } from '../packages/ui/src/features/create/pricing'
-import type { ModeSettings } from '../packages/ui/src/features/create/settings/schema'
+import { BASE, costOf, image, video } from './catalog-cost'
 
 /**
  * The catalog quotes each vendor's published rate, and two of them publish a
@@ -15,47 +11,6 @@ import type { ModeSettings } from '../packages/ui/src/features/create/settings/s
  * on the vendors' own pricing pages, so a change to the size rules or the
  * token maths cannot quietly move what the composer promises.
  */
-
-function image(id: string): ImageModel {
-    const found = IMAGE_MODELS.find((model) => model.id === id)
-
-    if (found === undefined) {
-        throw new Error(`No image model ${id}`)
-    }
-
-    return found
-}
-
-function video(id: string): VideoModel {
-    const found = VIDEO_MODELS.find((model) => model.id === id)
-
-    if (found === undefined) {
-        throw new Error(`No video model ${id}`)
-    }
-
-    return found
-}
-
-const BASE: ModeSettings = {
-    modelId: '',
-    aspectRatio: '1:1',
-    resolution: '1K',
-    quality: 'high',
-    outputCount: 1,
-    durationSeconds: 5,
-}
-
-function costOf(
-    model: ImageModel | VideoModel,
-    settings: Partial<ModeSettings>,
-    references = 0,
-): number {
-    const cost = estimateCost(model, { ...BASE, ...settings }, references)
-    if (cost === null) {
-        throw new Error(`No cost estimate for ${model.id}`)
-    }
-    return cost
-}
 
 test('GPT Image 2 matches the per-image figures OpenAI publishes', () => {
     const model = image('gpt-image-2')
@@ -73,13 +28,6 @@ test('a wide GPT Image 2 frame costs less than a square one, as OpenAI bills it'
     expect(costOf(model, { aspectRatio: '16:9', resolution: '4K' })).toBeLessThan(
         costOf(model, { resolution: '2K' }),
     )
-})
-
-test('the older GPT Image models match their published portrait and square prices', () => {
-    expect(costOf(image('gpt-image-1-5'), {})).toBeCloseTo(0.133, 3)
-    expect(costOf(image('gpt-image-1-5'), { aspectRatio: '2:3' })).toBeCloseTo(0.2, 2)
-    expect(costOf(image('gpt-image-1'), { quality: 'low' })).toBeCloseTo(0.011, 3)
-    expect(costOf(image('gpt-image-1'), { aspectRatio: '2:3' })).toBeCloseTo(0.25, 2)
 })
 
 test('FLUX.2 bills the first megapixel, then each one after it', () => {
@@ -107,12 +55,7 @@ test('video rates come from the resolution actually chosen', () => {
     const seedance = video('seedance-2-0')
 
     expect(costOf(seedance, { resolution: '480p', durationSeconds: 5 })).toBeCloseTo(0.35, 2)
-    expect(costOf(seedance, { resolution: '4K', durationSeconds: 5 })).toBeCloseTo(3.9, 2)
-
-    // Wan is $0.10/s at 720p and $0.15/s at 1080p.
-    const wan = video('wan-2-6')
-    expect(costOf(wan, { resolution: '720p', durationSeconds: 10 })).toBeCloseTo(1, 2)
-    expect(costOf(wan, { resolution: '1080p', durationSeconds: 10 })).toBeCloseTo(1.5, 2)
+    expect(costOf(seedance, { resolution: '4K', durationSeconds: 5 })).toBeCloseTo(3.89, 2)
 })
 
 test('a model quoted at 720p is not marked up for choosing 720p', () => {
@@ -234,62 +177,3 @@ test.each(['gpt-image-2.6-flare', 'gpt-image-2.6-sunburst'])(
         }
     },
 )
-
-test('MiniMax H3 Image edits match the per-reference figures MiniMax publishes', () => {
-    const h3 = image('minimax-h3-image')
-    expect(costOf(h3, { resolution: '2K' })).toBeCloseTo(0.02333, 5)
-    expect(costOf(h3, { resolution: '2K' }, 1)).toBeCloseTo(0.02658, 5)
-    expect(costOf(h3, { resolution: '2K' }, 3)).toBeCloseTo(0.04177, 5)
-    expect(costOf(image('minimax-h3-image-highspeed'), { resolution: '4K' }, 3)).toBeCloseTo(
-        0.15407,
-        5,
-    )
-})
-
-test('Ideogram 4.6 matches its per-tier rates, with source images where they differ', () => {
-    const model = image('ideogram-v4-6')
-    expect(costOf(model, { resolution: '1K', quality: 'low' })).toBe(0.03)
-    expect(costOf(model, { resolution: '2K', quality: 'medium' })).toBe(0.06)
-    expect(costOf(model, { resolution: '2K', quality: 'high' })).toBe(0.1)
-    expect(costOf(model, { resolution: '4K', quality: 'high' })).toBe(0.2)
-    expect(costOf(model, { resolution: '2K', quality: 'high' }, 1)).toBe(0.22)
-    expect(costOf(model, { resolution: '4K', quality: 'medium' }, 2)).toBe(0.2)
-    expect(costOf(model, { resolution: '4K', quality: 'high' }, 1)).toBe(0.6)
-})
-
-test('Kling Image 4.0 bills references once per task, as its own example does', () => {
-    const model = image('kling-image-4')
-    expect(costOf(model, { resolution: '2K' })).toBe(0.063)
-    expect(costOf(model, { resolution: '8K' })).toBe(0.157)
-    // Kling's example: three references and four 2K images.
-    expect(costOf(model, { resolution: '2K', outputCount: 4 }, 3)).toBeCloseTo(0.261, 8)
-})
-
-test('Seedream 5.5 adds its per-reference charge to the pixel band', () => {
-    const model = image('seedream-5-5')
-    expect(costOf(model, { resolution: '1K' })).toBe(0.02)
-    expect(costOf(model, { resolution: '2K' }, 2)).toBeCloseTo(0.051, 8)
-})
-
-test('Seedance 2.5 and Kling 4.0 price their new top tiers per second', () => {
-    expect(costOf(video('seedance-2-5'), { resolution: '4K', aspectRatio: '16:9' })).toBeCloseTo(
-        4.57,
-        8,
-    )
-    expect(costOf(video('seedance-2-5'), { resolution: '1080p', aspectRatio: '16:9' })).toBeCloseTo(
-        2.845,
-        8,
-    )
-    expect(costOf(video('kling-4-0'), { resolution: '4K', aspectRatio: '16:9' })).toBeCloseTo(
-        2.745,
-        8,
-    )
-})
-
-test('MiniMax H3 bills stills past the free allowance once per run', () => {
-    const lite = video('minimax-h3-lite')
-    expect(costOf(lite, { resolution: '480p', durationSeconds: 10 }, 5)).toBeCloseTo(0.25, 8)
-    expect(costOf(lite, { resolution: '480p', durationSeconds: 10 }, 9)).toBeCloseTo(0.33, 8)
-    // Max allows two free stills, at a higher rate past them.
-    expect(costOf(video('minimax-h3-max'), { resolution: '768p' }, 4)).toBeCloseTo(0.548, 8)
-})

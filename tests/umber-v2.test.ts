@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from 'vitest'
 
-import { IMAGE_MODELS } from '../packages/ui/src/features/create/catalog'
+import { bestOffer, IMAGE_MODELS } from '../packages/ui/src/features/create/catalog'
 import { matchImageRatio } from '../packages/ui/src/features/create/first-image-ratio'
 import {
     clearCreations,
@@ -9,8 +9,6 @@ import {
     saveCreations,
     type CreationRecord,
 } from '../packages/ui/src/features/gallery/creations-db'
-import { editInput } from '../packages/ui/src/features/gallery/edit-input'
-import { newJob } from '../packages/ui/src/features/generate/job'
 import { summarizeUsage } from '../packages/ui/src/features/usage/usage-summary'
 
 function model(id: string) {
@@ -43,37 +41,22 @@ test('first image preserves supported shapes and rejects incompatible fixed size
     expect(() => matchImageRatio(7000, 1000, model('ideogram-v4-5'))).toThrow('cannot preserve')
     expect(matchImageRatio(1801, 1200, model('ideogram-v4-6'))).toBe('1801:1200')
     expect(matchImageRatio(1800, 1200, model('ideogram-v4-6'))).toBe('3:2')
-    expect(() => matchImageRatio(1004, 1000, model('gpt-image-1'))).toThrow('cannot preserve')
     expect(matchImageRatio(1004, 1000, model('gpt-image-2'))).toBe('1004:1000')
     expect(matchImageRatio(1200, 1000, model('gpt-image-2'))).toBe('1200:1000')
-    expect(() => matchImageRatio(1920, 1080, model('gpt-image-1'))).toThrow('cannot preserve')
     expect(() => matchImageRatio(4000, 500, model('gpt-image-2'))).toThrow('cannot preserve')
     expect(() => matchImageRatio(0, 100, model('gpt-image-2'))).toThrow('dimensions')
 })
 
-test('edits keep the selected version settings and reference its stored image', async () => {
-    await saveCreations([original])
-    const input = await editInput(
-        { ...original, kind: 'image', url: 'unused', mediaType: 'image/png' },
-        'Make it snow',
-    )
-    expect(input.settings).toMatchObject({
-        modelId: original.modelId,
-        aspectRatio: '16:9',
-        resolution: '2K',
-        quality: 'high',
-        outputCount: 1,
-    })
-    expect(input).toMatchObject({
-        parentId: original.id,
-        rootId: original.id,
-        version: 2,
-        prompt: 'Make it snow',
-    })
-    expect(input.references[0]?.type).toBe('image/png')
-    const job = newJob(input)
-    expect(job).toMatchObject({ parentId: original.id, rootId: original.id, version: 2 })
-    expect(job.estimatedCost).toBeGreaterThan(0)
+test('a free shape is only kept where the seller draws it', () => {
+    const sold = (id: string, via: string) => bestOffer(model(id), new Set([via])).model
+    expect(matchImageRatio(1004, 1000, sold('gpt-image-2', 'openrouter'))).toBe('1004:1000')
+    expect(matchImageRatio(1004, 1000, sold('flux-2-pro', 'openrouter'))).toBe('1004:1000')
+    // Runway has a list of sizes for Ideogram, unlike Ideogram itself.
+    for (const id of ['ideogram-v4-5', 'ideogram-v4-6']) {
+        expect(() => matchImageRatio(1004, 1000, sold(id, 'runway'))).toThrow('cannot preserve')
+        expect(matchImageRatio(1080, 1350, sold(id, 'runway'))).toBe('4:5')
+        expect(matchImageRatio(1920, 1080, sold(id, 'runway'))).toBe('16:9')
+    }
 })
 
 test('usage survives gallery deletion and is removed by erase all data', async () => {

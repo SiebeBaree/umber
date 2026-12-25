@@ -6,18 +6,24 @@ import {
     type PanInfo,
     type Transition,
 } from 'motion/react'
-import { useCallback } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
-import { useNotifications, type AppNotification } from './notifications-context'
+import { Button } from '../../components/ui/button'
+import { cn } from '../../lib/cn'
+import {
+    useNotifications,
+    type AppNotification,
+    type NotificationAction,
+} from './notifications-context'
 
 /**
  * The notices, stacked under the settings button in the top corner.
  *
  * They sit over the page rather than in it: a failed run is news about
  * something that is no longer on screen, and giving it a place in the layout
- * would mean the stage rearranging itself around bad news. Nothing here goes
- * away on its own — the card is dismissed by its close button, or by being
- * flung off the side.
+ * would mean the stage rearranging itself around bad news. A card is dismissed
+ * by its close button or by being flung off the side, unless it came with a
+ * lifetime of its own.
  */
 
 /** How far, or how fast, a card has to be pushed before it goes. */
@@ -66,6 +72,82 @@ function DismissButton({
     )
 }
 
+/** Takes a notice with a lifetime down when its time is up. A pointer or focus on the card holds the clock. */
+function useLifetime(lifetime: number | undefined, dismiss: () => void) {
+    const [held, setHeld] = useState(false)
+
+    useEffect(() => {
+        if (lifetime === undefined || held) {
+            return
+        }
+
+        const timer = setTimeout(dismiss, lifetime)
+
+        return () => {
+            clearTimeout(timer)
+        }
+    }, [dismiss, held, lifetime])
+
+    const hold = useCallback(() => {
+        setHeld(true)
+    }, [])
+    const release = useCallback(() => {
+        setHeld(false)
+    }, [])
+
+    return { onBlur: release, onFocus: hold, onPointerEnter: hold, onPointerLeave: release }
+}
+
+function ActionButton({
+    action,
+    onDone,
+}: {
+    readonly action: NotificationAction
+    readonly onDone: () => void
+}) {
+    const act = useCallback(() => {
+        onDone()
+        action.run()
+    }, [action, onDone])
+
+    return (
+        <Button className="-my-1.5 text-ink" onClick={act} size="sm" variant="ghost">
+            {action.label}
+        </Button>
+    )
+}
+
+/** A notice that leaves by itself needs no close button, so its action can sit on the edge. */
+function CardContent({
+    notification: { action, body, lifetime, title },
+    onDismiss,
+}: {
+    readonly notification: AppNotification
+    readonly onDismiss: () => void
+}) {
+    const closes = lifetime === undefined
+
+    return (
+        <div
+            className={cn(
+                'glass-raised group pointer-events-auto relative flex items-center gap-3 rounded-2xl px-3.5 py-3',
+                closes && 'pr-9',
+                !closes && action !== undefined && 'pr-2',
+            )}
+        >
+            <div className="flex-1">
+                <p className="text-[13px] font-semibold">{title}</p>
+                {body == null ? null : (
+                    <p className="mt-1 text-[13px] leading-relaxed text-muted">{body}</p>
+                )}
+            </div>
+
+            {action === undefined ? null : <ActionButton action={action} onDone={onDismiss} />}
+            {closes ? <DismissButton onDismiss={onDismiss} title={title} /> : null}
+        </div>
+    )
+}
+
 function NotificationCard({
     notification,
     onDismiss,
@@ -79,6 +161,8 @@ function NotificationCard({
         onDismiss(notification.id)
     }, [notification.id, onDismiss])
 
+    const holding = useLifetime(notification.lifetime, dismiss)
+
     const handleDragEnd = useCallback(
         (_event: unknown, info: PanInfo) => {
             if (info.offset.x > FLING_DISTANCE || info.velocity.x > FLING_VELOCITY) {
@@ -91,6 +175,8 @@ function NotificationCard({
     return (
         <motion.li
             animate={CARD_SETTLED}
+            // One line of news takes the room of one line.
+            className={notification.body == null ? undefined : 'w-full'}
             drag="x"
             dragConstraints={DRAG_LOCK}
             dragElastic={DRAG_GIVE}
@@ -99,23 +185,15 @@ function NotificationCard({
             layout
             onDragEnd={handleDragEnd}
             transition={CARD_MOTION}
+            {...holding}
         >
-            <div className="glass-raised group pointer-events-auto relative rounded-2xl py-3 pr-9 pl-3.5">
-                <p className="text-[13px] font-semibold">{notification.title}</p>
-                <p className="mt-1 text-[13px] leading-relaxed text-muted">{notification.body}</p>
-
-                <DismissButton onDismiss={dismiss} title={notification.title} />
-            </div>
+            <CardContent notification={notification} onDismiss={dismiss} />
         </motion.li>
     )
 }
 
 export function NotificationStack() {
     const { dismiss, notifications } = useNotifications()
-
-    if (notifications.length === 0) {
-        return null
-    }
 
     return (
         // Clear of the header's own row — 72px of it — so the top card hangs
@@ -124,7 +202,7 @@ export function NotificationStack() {
         // the page behind them.
         <ul
             aria-live="polite"
-            className="pointer-events-none fixed top-20 right-6 z-30 flex w-80 flex-col gap-2"
+            className="pointer-events-none fixed top-20 right-6 z-30 flex w-80 flex-col items-end gap-2"
         >
             <AnimatePresence initial={false}>
                 {notifications.map((notification) => (

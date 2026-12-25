@@ -31,7 +31,7 @@ export function periodLabel(days: LimitPeriod): string {
     return days === 1 ? 'every day' : `every ${days} days`
 }
 
-export interface AddLimitDialogProps {
+interface AddLimitDialogProps {
     readonly open: boolean
     readonly onOpenChange: (open: boolean) => void
     readonly onAdd: (limit: SpendingLimit) => void
@@ -113,8 +113,7 @@ export function AddLimitDialog({ onAdd, onOpenChange, open }: AddLimitDialogProp
                 <form onSubmit={submit}>
                     <DialogTitle className="pe-0">Add spending limit</DialogTitle>
                     <DialogDescription>
-                        Umber rejects agent requests that would pass this amount. It counts its own
-                        estimates, not your provider bill.
+                        Agents stop at this amount, by estimated price.
                     </DialogDescription>
 
                     <AmountField onChange={onAmountChange} value={amount} />

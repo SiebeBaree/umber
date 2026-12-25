@@ -9,9 +9,9 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/SiebeBaree/umber?color=9A5B2C" alt="MIT license"></a>
 </p>
 
-Umber is a desktop app for generating AI images and videos. It puts thirteen providers behind one interface: you bring your own API keys, calls go straight from your machine to the provider and everything you generate stays on disk. There is no Umber account, no server in the middle and no subscription.
+Umber is a free desktop app that makes images and video with your own API keys, for you or for your coding agent. Claude Code or Codex asks for a picture, and the file lands in your project. You pay the maker of the model and Umber adds nothing. There is no account and no subscription.
 
-Works with Google, OpenAI, Black Forest Labs, ByteDance, Kling, Alibaba, Runway, Ideogram, Recraft, MiniMax, xAI, Reve and ImagineArt.
+One key is enough to start: OpenRouter, Google, OpenAI, Black Forest Labs, ByteDance, Kling, Alibaba, Runway, Ideogram, Recraft, MiniMax, xAI or ImagineArt. [umber.cc/prices](https://umber.cc/prices) has every model and what it costs.
 
 ## Download
 
@@ -33,19 +33,24 @@ Grab the installer for your machine from the [latest release](https://github.com
 chmod +x Umber-*.AppImage && ./Umber-*.AppImage
 ```
 
-The app checks for new releases on launch and tells you in settings when one is available.
+Umber downloads new versions in the background and asks before it restarts.
 
-## How it works
+## What it does
 
-- **Your keys.** Add API keys for the providers you use. They are encrypted with your OS keychain and never leave your machine except to call the provider itself.
-- **Your disk.** Every image and video you generate is saved locally. Nothing is uploaded anywhere else.
-- **One interface.** Pick a model, write a prompt and generate. Switching providers does not mean switching apps.
+- **Many models, one composer.** Nano Banana 3, GPT Image 2.6, FLUX, Seedream, Ideogram and Recraft for images. Seedance, Kling, Omni Flash, Wan and Gen-4.5 for video. Send one prompt to a few of them and keep the best.
+- **The price first.** The Generate button shows what a run costs before you start it.
+- **Templates.** Pick your profile, app, website or product, add your photos and Umber writes the prompts for a whole set.
+- **Agents.** Umber has a local MCP server for Claude Code, Codex, Cursor and other agents on your computer.
 
-You pay the providers directly for what you generate. Umber itself is free and MIT licensed.
+## Use it from Claude Code or Codex
 
-## Use it from an agent
+Turn on **MCP** in Settings and press **Connect** next to your agent. Start a new session and ask for a picture. A new install lets agents spend $5 a day until you change that, and Umber asks you before a job over $1. [docs/MCP.md](docs/MCP.md) has the manual setup and every tool.
 
-Umber has a local MCP endpoint, so T3 Code, Claude Code, Codex and other agents on your computer can generate with your keys. Turn on **MCP** in Settings, choose what agents may generate and set spending limits. [docs/MCP.md](docs/MCP.md) has the setup for each app.
+## Where things go
+
+- **Your files** are in a folder you choose, `Pictures/Umber` by default. A hidden `.umber` folder next to them has the prompt and settings of each one.
+- **Your keys** are encrypted with your operating system's keychain. Your own keys never touch our server.
+- **Your prompts** go straight to the maker with your own key, and through OpenRouter when you connect that. What they keep is up to them, and [umber.cc/privacy](https://umber.cc/privacy) lists it.
 
 ## Building from source
 

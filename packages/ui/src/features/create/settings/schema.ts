@@ -8,7 +8,7 @@ import { z } from 'zod'
  * it, and `reconcile` is what turns it back into something the current model
  * actually supports.
  */
-export const modeSettingsSchema = z.object({
+const modeSettingsSchema = z.object({
     modelId: z.string(),
     aspectRatio: z.string(),
     resolution: z.string(),
@@ -27,6 +27,10 @@ export const composerSettingsSchema = z.object({
     video: modeSettingsSchema,
     /** Model ids the user pinned to the top of the picker. Unbounded by design. */
     starredModelIds: z.array(z.string()),
+    /** The last models something was sent to, most recent first. */
+    recentModelIds: z.array(z.string()).default([]),
+    /** What was last sent, for an empty prompt to bring back. */
+    lastPrompt: z.string().default(''),
 })
 
 export type ComposerSettings = z.output<typeof composerSettingsSchema>

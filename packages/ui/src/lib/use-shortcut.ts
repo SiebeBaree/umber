@@ -19,6 +19,8 @@ export interface Shortcut {
      * ⌘1 means "go to Create" even mid-prompt.
      */
     readonly whileTyping?: boolean
+    /** Whether holding the key down goes on. Off by default, so one press is one action. */
+    readonly repeats?: boolean
 }
 
 /** True when the key went to somewhere the user is entering text. */
@@ -33,11 +35,13 @@ function isTypingTarget(target: EventTarget | null): boolean {
 
 /**
  * Whether this key press is the shortcut. Every modifier is checked in both
- * directions, so ⌘1 does not also answer to ⌥⌘1, and a held key repeats
- * nothing — a shortcut is one action per press.
+ * directions, so ⌘1 does not also answer to ⌥⌘1. Only `/` answers with Shift as
+ * well, because that is how most European keyboards type it. A digit also
+ * answers by its place on the keyboard: on a French one that key types `&`. A
+ * key that goes to an input method, as when writing Japanese, is never one.
  */
 export function matchesShortcut(event: KeyboardEvent, shortcut: Shortcut): boolean {
-    if (event.repeat || event.altKey) {
+    if ((event.repeat && shortcut.repeats !== true) || event.altKey || event.isComposing) {
         return false
     }
 
@@ -45,15 +49,26 @@ export function matchesShortcut(event: KeyboardEvent, shortcut: Shortcut): boole
         return false
     }
 
-    if (event.shiftKey !== (shortcut.shift === true)) {
+    if (shortcut.key !== '/' && event.shiftKey !== (shortcut.shift === true)) {
         return false
     }
 
-    if (event.key.toLowerCase() !== shortcut.key.toLowerCase()) {
+    if (
+        event.key.toLowerCase() !== shortcut.key.toLowerCase() &&
+        event.code !== `Digit${shortcut.key}`
+    ) {
         return false
     }
 
     return shortcut.whileTyping === true || !isTypingTarget(event.target)
+}
+
+/**
+ * For whatever opens over the page, as its `onEscapeKeyDown`: the Escape that
+ * closes a menu or a dialog must not also back out of something behind it.
+ */
+export function keepFromShortcuts(event: KeyboardEvent): void {
+    event.stopPropagation()
 }
 
 /**

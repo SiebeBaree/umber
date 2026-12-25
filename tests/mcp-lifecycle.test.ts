@@ -7,7 +7,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 
 import { McpController } from '../apps/desktop/src/main/mcp/controller'
 import { CreationFiles } from '../apps/desktop/src/main/mcp/files'
-import { readSettings, writeJson } from '../apps/desktop/src/main/mcp/preferences'
+import { DEFAULT_SETTINGS, readSettings, writeJson } from '../apps/desktop/src/main/mcp/preferences'
 import { SpendLedger } from '../apps/desktop/src/main/mcp/spend'
 import { fakeRenderer } from './mcp-renderer'
 
@@ -16,12 +16,15 @@ const listener = vi.hoisted(() => ({
     start: vi.fn(() => Promise.resolve(19432)),
     stop: vi.fn(() => Promise.resolve()),
     clear: vi.fn(),
+    answer: vi.fn(),
 }))
 vi.mock('../apps/desktop/src/main/mcp/server', () => ({
     McpListener: class {
         start = listener.start
         stop = listener.stop
         clear = listener.clear
+        answer = listener.answer
+        question = null
         get busy() {
             return listener.busy
         }
@@ -61,7 +64,11 @@ test('disabled startup opens no listener; toggles persist and reset turns MCP of
     await mcp.ready()
     expect(listener.start).not.toHaveBeenCalled()
     await mcp.update({ enabled: true })
-    expect(await readSettings(path)).toEqual({ enabled: true, access: 'images', limits: [] })
+    expect(await readSettings(path)).toEqual({
+        enabled: true,
+        access: 'images',
+        limits: [{ usd: 5, days: 1 }],
+    })
     expect((await stat(path)).mode & 0o777).toBe(0o600)
     expect(mcp.status().listening).toBe(true)
     await mcp.update({ enabled: false })
@@ -113,7 +120,7 @@ test('updates validate every field, keep one limit per period and reset clears s
     await expect(mcp.update({ access: 'everything' })).rejects.toThrow('Access')
     await expect(mcp.update({ limits: [{ usd: -1, days: 7 }] })).rejects.toThrow('positive')
     await expect(mcp.update({ limits: [{ usd: 1, days: 3 }] })).rejects.toThrow('period')
-    expect(await readSettings(path)).toEqual({ enabled: false, access: 'images', limits: [] })
+    expect(await readSettings(path)).toEqual(DEFAULT_SETTINGS)
     await mcp.update({
         access: 'both',
         limits: [
@@ -126,14 +133,27 @@ test('updates validate every field, keep one limit per period and reset clears s
         { usd: 2, days: 7 },
         { usd: 10, days: null },
     ])
-    await ledger.record(1.5)
+    await ledger.settle(ledger.reserve([], 1.5), 1.5)
     expect(mcp.status().limits).toEqual([
         { usd: 2, days: 7, spent: 1.5 },
         { usd: 10, days: null, spent: 1.5 },
     ])
     await mcp.reset()
-    expect(mcp.status()).toMatchObject({ access: 'images', limits: [] })
+    expect(mcp.status()).toMatchObject({
+        access: 'images',
+        limits: [{ usd: 5, days: 1, spent: 0 }],
+    })
     expect(ledger.spent(null)).toBe(0)
+})
+
+test('an answer that the dialog cannot have sent never reaches the jobs', async () => {
+    const { mcp } = await controller()
+    const question = { jobs: ['a'], untilUsd: 5 }
+    expect(() => mcp.answer(question, 'forever')).toThrow('Malformed')
+    expect(() => mcp.answer({ jobs: ['a'], untilUsd: '5' }, 'today')).toThrow('Malformed')
+    expect(listener.answer).not.toHaveBeenCalled()
+    mcp.answer(question, 'today')
+    expect(listener.answer).toHaveBeenCalledWith(question, 'today')
 })
 
 test('the ledger rolls windows, survives a restart and refuses what a limit cannot cover', async () => {
@@ -141,8 +161,8 @@ test('the ledger rolls windows, survives a restart and refuses what a limit cann
     const ledger = await SpendLedger.open(path)
     const day = 86_400_000
     const now = Date.now()
-    await ledger.record(4, now - 10 * day)
-    await ledger.record(1, now - day / 2)
+    await ledger.settle(ledger.reserve([], 4), 4, now - 10 * day)
+    await ledger.settle(ledger.reserve([], 1), 1, now - day / 2)
     expect(ledger.spent(1)).toBe(1)
     expect(ledger.spent(7)).toBe(1)
     expect(ledger.spent(30)).toBe(5)
@@ -150,10 +170,10 @@ test('the ledger rolls windows, survives a restart and refuses what a limit cann
     expect((await SpendLedger.open(path)).spent(null)).toBe(5)
 
     const limits = [{ usd: 2, days: 7 as const }]
-    const release = ledger.reserve(limits, 0.6)
+    const hold = ledger.reserve(limits, 0.6)
     // The first request's hold counts against the second until it settles.
     expect(() => ledger.reserve(limits, 0.6)).toThrow('$0.40 left')
-    release()
+    ledger.release(hold)
     expect(() => ledger.reserve(limits, 0.6)).not.toThrow()
     expect(() => ledger.reserve(limits, null)).toThrow('no cost estimate')
     expect(() => ledger.reserve([], null)).not.toThrow()

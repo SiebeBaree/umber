@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 
 import { ClearStageButton } from '../../features/create/clear-stage'
+import { GallerySearchButton } from '../../features/gallery/gallery-search-button'
 import { useUpdates } from '../../features/updates/updates-context'
 import { cn } from '../../lib/cn'
 import { SlidingIndicator } from '../ui/sliding-indicator'
@@ -37,6 +38,11 @@ const NAV_LINK_CLASSES = cn(
     'data-[status=active]:text-ink',
 )
 
+/** Whether a page belongs to a nav item: Create is only itself, the rest own what is under them. */
+function owns(to: NavItem['to'], pathname: string): boolean {
+    return pathname === to || (to !== '/' && pathname.startsWith(`${to}/`))
+}
+
 /** The page switcher, with the pill sliding between them. */
 function PrimaryNav() {
     const pathname = useRouterState({ select: (state) => state.location.pathname })
@@ -45,7 +51,9 @@ function PrimaryNav() {
         <nav aria-label="Primary" className="no-drag glass flex h-11 items-center rounded-full p-1">
             {NAV_ITEMS.map((item) => (
                 <Link className={NAV_LINK_CLASSES} key={item.to} to={item.to}>
-                    {pathname === item.to ? <SlidingIndicator layoutId={NAV_INDICATOR_ID} /> : null}
+                    {owns(item.to, pathname) ? (
+                        <SlidingIndicator layoutId={NAV_INDICATOR_ID} />
+                    ) : null}
                     <item.icon aria-hidden className="size-4" />
                     {item.label}
                 </Link>
@@ -120,7 +128,7 @@ export function AppHeader() {
     return (
         <header className="drag-region grid grid-cols-[1fr_auto_1fr] items-center gap-4 px-6 py-4">
             <Link
-                aria-label="Umber — home"
+                aria-label="Umber home"
                 className={cn(
                     'no-drag flex items-center justify-self-start rounded-full outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
                     // Clears the traffic lights, which end 72px from the window
@@ -136,9 +144,10 @@ export function AppHeader() {
 
             <PrimaryNav />
 
-            {/* Usage and Settings stay anchored; Clear appears to their left. */}
+            {/* Usage and Settings stay anchored; a page's own button appears to their left. */}
             <div className="flex items-center gap-2 justify-self-end">
                 <ClearStageButton />
+                <GallerySearchButton />
                 <UsageButton />
                 <SettingsButton updateWaiting={updates.status.latestVersion !== null} />
             </div>

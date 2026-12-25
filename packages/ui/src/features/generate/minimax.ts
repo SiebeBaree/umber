@@ -1,7 +1,21 @@
 import { httpFetch } from '../../lib/http'
-import { GenerationError, moderationError, offlineError, unexpectedError } from './errors'
+import {
+    AccessError,
+    GenerationError,
+    moderationError,
+    nothingToFollowError,
+    offlineError,
+    unexpectedError,
+} from './errors'
 import type { EngineRequest } from './request'
-import { encodeDataUri, fetchBinary, poll, readJson } from './shared'
+import {
+    awaitJob,
+    downloadAll,
+    encodeDataUri,
+    fetchBinary,
+    readJson,
+    submitOrResume,
+} from './shared'
 
 /**
  * MiniMax's two APIs. Video is the v2 API, which is Hailuo 3: a multimodal
@@ -53,35 +67,46 @@ function headersOf(request: EngineRequest): Readonly<Record<string, string>> {
     return { Authorization: `Bearer ${request.credentials['apiKey'] ?? ''}` }
 }
 
-/** Translates the `base_resp` codes MiniMax uses instead of HTTP statuses. */
-function checkBaseResp(base: BaseResp | undefined): void {
-    const code = base?.status_code
+/** The codes MiniMax answers with, on a 200, when it is busy or failed to look something up. */
+const PASSING_CODES: ReadonlySet<number | undefined> = new Set([1000, 1001, 1002, 1024, 1033])
 
-    if (code === undefined || code === 0) {
-        return
-    }
-
-    if (code === 1004 || code === 2049) {
-        throw new GenerationError('MiniMax rejected the API key. Check it in Settings.')
-    }
-
-    if (code === 1002) {
-        throw new GenerationError(
-            'MiniMax is rate limiting this key. Give it a moment and try again.',
-        )
-    }
-
-    if (code === 1008) {
-        throw new GenerationError(
+/** What a refusal means, whichever of the two APIs it came from. */
+function statusError(status: number): GenerationError {
+    if (status === 402) {
+        return new AccessError(
             'Your MiniMax account is out of credit. Top up in the MiniMax platform.',
         )
     }
 
-    if (code === 1026) {
-        throw moderationError('MiniMax')
+    if (status === 422) {
+        return moderationError('MiniMax')
     }
 
-    throw new GenerationError('MiniMax could not make this one. Try again.')
+    if (status === 429) {
+        return new GenerationError(
+            'MiniMax is rate limiting this key. Give it a moment and try again.',
+        )
+    }
+
+    return unexpectedError('MiniMax', status)
+}
+
+/** The `base_resp` codes MiniMax answers with, as the HTTP status each one stands for. */
+const STATUS_OF_CODE: Readonly<Record<number, number>> = {
+    1002: 429,
+    1004: 401,
+    1008: 402,
+    1026: 422,
+    2049: 401,
+}
+
+/** Throws what a `base_resp` complains about. One without a status here is a plain failure. */
+function checkBaseResp(base: BaseResp | undefined): void {
+    const code = base?.status_code
+
+    if (code !== undefined && code !== 0) {
+        throw statusError(STATUS_OF_CODE[code] ?? 0)
+    }
 }
 
 /**
@@ -138,8 +163,8 @@ async function createTask(request: EngineRequest): Promise<string> {
                 ratio: grounded ? 'adaptive' : request.ratio,
             },
         })
-    } catch {
-        throw offlineError('MiniMax')
+    } catch (error: unknown) {
+        throw offlineError('MiniMax', error)
     }
 
     const body = (await readJson(created)) as MinimaxTask | null
@@ -150,45 +175,45 @@ async function createTask(request: EngineRequest): Promise<string> {
     }
 
     if (typeof body?.task_id !== 'string' || body.task_id === '') {
-        throw new GenerationError('MiniMax accepted the run but returned no task to follow.')
+        throw nothingToFollowError('MiniMax')
     }
 
     return body.task_id
 }
 
+/** One answer about a task: the finished one, or null while it renders. */
+async function readTask(response: Response): Promise<MinimaxTask | null> {
+    const body = (await readJson(response)) as MinimaxQueryBody | null
+
+    if (PASSING_CODES.has(body?.base_resp?.status_code)) {
+        return null
+    }
+
+    checkBaseResp(body?.base_resp)
+
+    if (!response.ok) {
+        throw unexpectedError('MiniMax', response.status)
+    }
+
+    const task = body?.task ?? body
+
+    if (task?.status === 'failed' || task?.status === 'cancelled') {
+        throw new GenerationError('MiniMax could not finish this video.')
+    }
+
+    return task?.status === 'succeeded' ? task : null
+}
+
 export async function generateMinimaxVideo(request: EngineRequest): Promise<Blob[]> {
-    const taskId = await createTask(request)
-
-    const finished = await poll({
+    const taskId = await submitOrResume(request, () => createTask(request))
+    const finished = await awaitJob({
+        provider: 'MiniMax',
+        url: `${API_ROOT}/query/video_generation/${taskId}`,
+        headers: headersOf(request),
         intervalMs: 10_000,
-        timeoutMs: 15 * 60_000,
-        timeoutMessage: 'MiniMax is still rendering after 15 minutes. Try again.',
-        check: async () => {
-            const response = await httpFetch(`${API_ROOT}/query/video_generation/${taskId}`, {
-                headers: headersOf(request),
-            })
-
-            const body = (await readJson(response)) as MinimaxQueryBody | null
-            checkBaseResp(body?.base_resp)
-
-            if (!response.ok) {
-                throw unexpectedError('MiniMax', response.status)
-            }
-
-            const task = body?.task ?? body
-
-            if (task?.status === 'succeeded') {
-                return task
-            }
-
-            if (task?.status === 'failed' || task?.status === 'cancelled') {
-                throw new GenerationError('MiniMax could not finish this video.')
-            }
-
-            return null
-        },
+        minutes: 15,
+        read: readTask,
     })
-
     const url = finished.content?.url
 
     if (typeof url !== 'string' || url === '') {
@@ -201,31 +226,6 @@ export async function generateMinimaxVideo(request: EngineRequest): Promise<Blob
 interface MinimaxImagesResponse {
     readonly data?: readonly { readonly url?: string; readonly error?: unknown }[]
     readonly base_resp?: BaseResp
-}
-
-/** The image API reports whole-run failures by HTTP status, not `base_resp`. */
-function imageStatusError(status: number): GenerationError {
-    if (status === 401 || status === 403) {
-        return new GenerationError('MiniMax rejected the API key. Check it in Settings.')
-    }
-
-    if (status === 402) {
-        return new GenerationError(
-            'Your MiniMax account is out of credit. Top up in the MiniMax platform.',
-        )
-    }
-
-    if (status === 422) {
-        return moderationError('MiniMax')
-    }
-
-    if (status === 429) {
-        return new GenerationError(
-            'MiniMax is rate limiting this key. Give it a moment and try again.',
-        )
-    }
-
-    return unexpectedError('MiniMax', status)
 }
 
 /**
@@ -274,15 +274,15 @@ export async function generateMinimaxImages(request: EngineRequest): Promise<Blo
                 },
             },
         )
-    } catch {
-        throw offlineError('MiniMax')
+    } catch (error: unknown) {
+        throw offlineError('MiniMax', error)
     }
 
     const body = (await readJson(response)) as MinimaxImagesResponse | null
     checkBaseResp(body?.base_resp)
 
     if (!response.ok) {
-        throw imageStatusError(response.status)
+        throw statusError(response.status)
     }
 
     const urls = (body?.data ?? [])
@@ -293,5 +293,7 @@ export async function generateMinimaxImages(request: EngineRequest): Promise<Blo
         throw new GenerationError('MiniMax returned no images for this prompt.')
     }
 
-    return Promise.all(urls.map((url) => fetchBinary('MiniMax', url, 'image/jpeg')))
+    request.onAccepted?.()
+
+    return downloadAll(request, 'MiniMax', urls, 'image/jpeg')
 }

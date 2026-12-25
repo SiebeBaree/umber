@@ -59,7 +59,8 @@ export const CONTENT_SECURITY_POLICY = [
     "font-src 'self' data:",
     // Provider calls do not appear here: the renderer reaches providers only
     // through the main-process net proxy, which enforces its own allowlist.
-    "connect-src 'self'",
+    // blob: is the page reading its own creations back, to zip or edit them.
+    "connect-src 'self' blob:",
     "object-src 'none'",
     "frame-ancestors 'none'",
     "base-uri 'none'",
@@ -71,12 +72,12 @@ export const CONTENT_SECURITY_POLICY = [
  * bodies and credential headers included. One entry per provider integration;
  * an integration that forgets its host fails loudly on the first call.
  */
-export const PROVIDER_API_HOSTS: ReadonlySet<string> = new Set([
+const PROVIDER_API_HOSTS: ReadonlySet<string> = new Set([
+    'openrouter.ai',
+    'eu.openrouter.ai',
+    'us.openrouter.ai',
     'api.openai.com',
     'generativelanguage.googleapis.com',
-    'api.bfl.ai',
-    'api.eu.bfl.ai',
-    'api.us.bfl.ai',
     'api.ideogram.ai',
     'external.api.recraft.ai',
     'api.dev.runwayml.com',
@@ -86,7 +87,6 @@ export const PROVIDER_API_HOSTS: ReadonlySet<string> = new Set([
     'dashscope.aliyuncs.com',
     'api.minimax.io',
     'api.x.ai',
-    'api.reve.com',
     'api.imagine.art',
 ])
 
@@ -96,7 +96,7 @@ export const PROVIDER_API_HOSTS: ReadonlySet<string> = new Set([
  * back on short-lived CDN URLs whose hosts cannot be enumerated, and a bare
  * GET there is no more capable than an `<img src>`. Anything else is refused.
  */
-export type ProxyVerdict = 'full' | 'bare-get' | 'refuse'
+type ProxyVerdict = 'full' | 'bare-get' | 'refuse'
 
 export function proxyVerdictFor(url: string, method: string): ProxyVerdict {
     let parsed: URL
@@ -116,7 +116,9 @@ export function proxyVerdictFor(url: string, method: string): ProxyVerdict {
         /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.(?:ap-southeast-1|cn-beijing)\.maas\.aliyuncs\.com$/u.test(
             parsed.hostname,
         )
-    if (PROVIDER_API_HOSTS.has(parsed.hostname) || alibabaWorkspace) {
+    // Black Forest Labs answers a run with an address on whichever region took it.
+    const flux = /^api(?:\.[a-z0-9-]+)?\.bfl\.ai$/u.test(parsed.hostname)
+    if (PROVIDER_API_HOSTS.has(parsed.hostname) || alibabaWorkspace || flux) {
         return 'full'
     }
 

@@ -1,9 +1,10 @@
 import { verifyBflKey } from '../generate/bfl'
-import { verifyGoogleKey } from '../generate/google'
+import { verifyGoogleKey } from '../generate/google-api'
 import { verifyImagineArtKey } from '../generate/imagineart'
 import { verifyOpenAiKey, type KeyVerification } from '../generate/openai'
+import { verifyOpenRouterKey } from '../generate/openrouter-api'
 import { verifyRecraftKey } from '../generate/recraft'
-import { verifyRunwayKey } from '../generate/runway'
+import { verifyRunwayKey } from '../generate/runway-api'
 import { verifyXaiKey } from '../generate/xai'
 import type { KeyProvider } from './key-providers'
 
@@ -17,6 +18,7 @@ import type { KeyProvider } from './key-providers'
 type Verifier = (apiKey: string) => Promise<KeyVerification>
 
 const VERIFIERS: Readonly<Record<string, Verifier>> = {
+    openrouter: verifyOpenRouterKey,
     openai: verifyOpenAiKey,
     google: verifyGoogleKey,
     blackForestLabs: verifyBflKey,

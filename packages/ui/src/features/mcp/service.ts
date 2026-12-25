@@ -1,13 +1,17 @@
 import { mediaExtension } from '../../lib/media'
 import {
+    assetCapabilitiesOf,
     durationOptions,
     IMAGE_MODELS,
+    offerFor,
     VIDEO_MODELS,
     type ImageModel,
     type Model,
     type VideoModel,
 } from '../create/catalog'
-import { getCreation, type CreationRecord } from '../gallery/creations-db'
+import { estimateCost } from '../create/pricing'
+import { getCreation } from '../gallery/creations-db'
+import type { CreationRecord } from '../gallery/records'
 import type { GenerationApi } from '../generate/generation-context'
 import type { KeysApi } from '../keys/keys-context'
 import {
@@ -21,56 +25,65 @@ import {
 } from './contract'
 import { costOf, defaultSettings, parseRequest } from './request'
 
-function describeImageModel(model: ImageModel) {
-    const settings = defaultSettings(model)
+/** What one image or one second costs with the defaults, for an agent to choose by. */
+function defaultPrice(model: Model) {
+    const usd = estimateCost(model, { ...defaultSettings(model), durationSeconds: 1 })
+    if (usd === null) return null
+    // The catalog's decimals do not survive floating point, and nobody needs 0.30000000000000004.
+    return { usd: Number(usd.toFixed(4)), per: model.kind === 'image' ? 'image' : 'second' }
+}
+
+function describeModel(model: Model, paidThrough: string) {
     return {
         id: model.id,
         name: model.name,
         providerId: model.provider,
+        paidThrough,
+        bestFor: model.bestFor,
+        restriction: model.restriction,
+        defaultPrice: defaultPrice(model),
         aspectRatios: model.aspectRatios,
         resolutions: model.resolutions,
+        ...(model.kind === 'image' ? imageOptions(model) : videoOptions(model)),
+    }
+}
+
+function imageOptions(model: ImageModel) {
+    const { aspectRatio, quality, resolution } = defaultSettings(model)
+    return {
         qualities: model.quality?.options ?? [],
         maxOutputs: Math.min(4, model.maxOutputs),
         references: model.references,
         defaults: {
-            aspectRatio: settings.aspectRatio,
-            resolution: settings.resolution,
-            quality: model.quality === undefined ? null : settings.quality,
+            aspectRatio,
+            resolution,
+            quality: model.quality === undefined ? null : quality,
             count: 1,
         },
     }
 }
 
-function describeVideoModel(model: VideoModel) {
-    const settings = defaultSettings(model)
+function videoOptions(model: VideoModel) {
+    const { aspectRatio, durationSeconds, resolution } = defaultSettings(model)
+    const { frames, lastFrame, maxReferences, types } = assetCapabilitiesOf(model)
     return {
-        id: model.id,
-        name: model.name,
-        providerId: model.provider,
-        aspectRatios: model.aspectRatios,
-        resolutions: model.resolutions,
         durations: durationOptions(model.durations),
-        lastFrame: model.assets.lastFrame,
-        references: { max: model.assets.referenceImages, types: model.assets.types },
-        defaults: {
-            aspectRatio: settings.aspectRatio,
-            resolution: settings.resolution,
-            durationSeconds: settings.durationSeconds,
-        },
+        firstFrame: frames,
+        lastFrame,
+        references: { max: maxReferences, types },
+        defaults: { aspectRatio, resolution, durationSeconds },
     }
 }
 
 function listModels(kind: MediaKind, keys: KeysApi): McpCalls['models']['output'] {
     const models: readonly Model[] = kind === 'image' ? IMAGE_MODELS : VIDEO_MODELS
-    const usable = (model: Model) => keys.connectedProviders.has(model.provider)
+    // As the connected key sells it, so an agent is never offered a size that key lacks.
+    const offers = models.flatMap((model) => offerFor(model, keys.connectedProviders) ?? [])
+    const usable = new Set(offers.map(({ model }) => model.id))
     return {
-        connected: models
-            .filter((model) => usable(model))
-            .map((model) =>
-                model.kind === 'image' ? describeImageModel(model) : describeVideoModel(model),
-            ),
+        connected: offers.map(({ model, via }) => describeModel(model, via)),
         notConnected: models
-            .filter((model) => !usable(model))
+            .filter(({ id }) => !usable.has(id))
             .map(({ id, name, provider }) => ({ id, name, providerId: provider })),
     }
 }
@@ -104,18 +117,23 @@ async function generate(
     keys: KeysApi,
     generation: GenerationApi,
 ): Promise<McpCalls['generate']['output']> {
-    const input = await parseRequest(request)
-    if (!keys.connectedProviders.has(input.model.provider))
+    const input = await parseRequest(request, keys.connectedProviders)
+    if (!keys.connectedProviders.has(input.via))
         throw new AgentError("Connect this model's provider in Umber Settings first.")
     const cost = costOf(input)
     const result = await generation.start(input)
-    if ('error' in result) throw new AgentError(result.error)
-    const { outcome, records } = result
+    if ('error' in result) throw new AgentError(result.error, result.charged)
+    const { maybeCharged, outcome, records } = result
+    const charges = records.flatMap((record) => record.cost ?? [])
+    const charged = charges.length === 0 ? null : charges.reduce((sum, usd) => sum + usd, 0)
+    const each = cost.estimatedCost
+    const landed = charged ?? (each === null ? null : each * records.length)
     return {
         ...cost,
-        // Fewer outputs than requested may land, and only those count as spend.
-        estimatedTotalCost:
-            cost.estimatedCost === null ? null : cost.estimatedCost * records.length,
+        // Next to an image that may still be billed, the price of the others is not the bill.
+        chargedCost: maybeCharged === 0 ? charged : null,
+        // Fewer outputs than requested may land. The rest counts only where it may be billed.
+        estimatedTotalCost: landed === null ? null : landed + (each ?? 0) * maybeCharged,
         details: {
             modelId: outcome.modelId,
             modelName: outcome.modelName,
@@ -143,8 +161,13 @@ async function answer(
         case 'creation':
             return readCreation(request.input)
         case 'estimate': {
-            const input = await parseRequest(request.input)
-            return { ...costOf(input), settings: input.settings }
+            const input = await parseRequest(request.input, keys.connectedProviders)
+            return {
+                ...costOf(input),
+                settings: input.settings,
+                modelName: input.model.name,
+                connected: keys.connectedProviders.has(input.via),
+            }
         }
         case 'generate':
             return generate(request.input, keys, generation)
@@ -160,6 +183,8 @@ export async function serveMcp(
     try {
         return { ok: true, value: await answer(request, keys, generation) }
     } catch (error: unknown) {
-        return { ok: false, message: error instanceof AgentError ? error.message : null }
+        return error instanceof AgentError
+            ? { ok: false, message: error.message, charged: error.charged }
+            : { ok: false, message: null }
     }
 }

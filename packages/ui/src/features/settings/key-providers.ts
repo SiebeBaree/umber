@@ -61,8 +61,13 @@ export interface KeyProvider {
     readonly setup?: readonly [SetupStep, ...SetupStep[]]
     /** Ordered as the form shows them; the first field is always the key itself. */
     readonly fields: readonly [CredentialField, ...CredentialField[]]
-    /** A provider quirk worth a sentence in the dialog, if there is one. */
+    /** What to know before pasting. The dialog says it instead of what the key unlocks. */
     readonly note?: string
+    /**
+     * How this provider's keys begin, where they begin in a way no other's do.
+     * It lets a pasted key say by itself whose it is.
+     */
+    readonly keyStarts?: readonly string[]
 }
 
 const API_KEY = 'apiKey'
@@ -80,23 +85,43 @@ function apiKeyField(placeholder: string, hint?: string): CredentialField {
 
 export const KEY_PROVIDERS: readonly KeyProvider[] = [
     {
+        id: 'openrouter',
+        name: PROVIDERS.openrouter.name,
+        unlocks: 'Most models with one key',
+        console: { label: 'OpenRouter', url: 'https://openrouter.ai/settings/keys' },
+        setup: [
+            {
+                title: 'Add credit',
+                detail: 'OpenRouter adds a fee when you buy credit. $5 of credit costs $5.80.',
+                url: 'https://openrouter.ai/settings/credits',
+            },
+            {
+                title: 'Create an API key',
+                detail: 'Copy the key as soon as it appears. OpenRouter shows it only once.',
+                url: 'https://openrouter.ai/settings/keys',
+            },
+        ],
+        fields: [apiKeyField('sk-or-v1-…')],
+        keyStarts: ['sk-or-'],
+    },
+    {
         id: 'google',
         name: PROVIDERS.google.name,
-        unlocks: 'Nano Banana, Veo and Omni Flash',
+        unlocks: 'Nano Banana and Omni Flash',
         console: { label: 'Google AI Studio', url: 'https://aistudio.google.com/apikey' },
         setup: [
             {
                 title: 'Create an API key',
-                detail: 'Keys are created in AI Studio and work straight away for image models.',
+                detail: 'A new key can take a minute to start working.',
                 url: 'https://aistudio.google.com/apikey',
             },
             {
-                title: 'Enable billing for Veo',
-                detail: 'Veo has no free tier. Video generation needs a key on a paid-tier project.',
+                title: 'Turn on billing',
+                detail: 'Without it Google makes no images or video.',
             },
         ],
-        fields: [apiKeyField('AIza…')],
-        note: 'Umber checks the key with Google when you connect.',
+        fields: [apiKeyField('AQ.… or AIza…')],
+        keyStarts: ['AQ.', 'AIza'],
     },
     {
         id: 'openai',
@@ -121,7 +146,7 @@ export const KEY_PROVIDERS: readonly KeyProvider[] = [
             },
         ],
         fields: [apiKeyField('sk-proj-…')],
-        note: 'Umber checks the key with OpenAI when you connect.',
+        keyStarts: ['sk-proj-', 'sk-svcacct-'],
     },
     {
         id: 'blackForestLabs',
@@ -152,7 +177,7 @@ export const KEY_PROVIDERS: readonly KeyProvider[] = [
     {
         id: 'recraft',
         name: PROVIDERS.recraft.name,
-        unlocks: 'Recraft V4.1 and V3',
+        unlocks: 'Recraft images, upscaling and background removal',
         console: { label: 'Recraft API settings', url: 'https://app.recraft.ai/profile/api' },
         setup: [
             {
@@ -171,7 +196,7 @@ export const KEY_PROVIDERS: readonly KeyProvider[] = [
     {
         id: 'runway',
         name: PROVIDERS.runway.name,
-        unlocks: 'Gen-4.5 video and Gen-4 Image',
+        unlocks: 'Gen-4.5, Kling, Hailuo, PixVerse and Ideogram',
         setup: [
             {
                 title: 'Create an API key',
@@ -186,6 +211,7 @@ export const KEY_PROVIDERS: readonly KeyProvider[] = [
         ],
         console: { label: 'Runway developer portal', url: 'https://dev.runwayml.com' },
         fields: [apiKeyField('key_…')],
+        keyStarts: ['key_'],
     },
     {
         id: 'kuaishou',
@@ -312,26 +338,7 @@ export const KEY_PROVIDERS: readonly KeyProvider[] = [
             },
         ],
         fields: [apiKeyField('xai-…')],
-        note: 'Umber checks the key with xAI when you connect.',
-    },
-    {
-        id: 'reve',
-        name: PROVIDERS.reve.name,
-        unlocks: 'Reve 2.1 images',
-        console: { label: 'Reve API console', url: 'https://api.reve.com/console' },
-        setup: [
-            {
-                title: 'Create an API key',
-                detail: 'Keys live in the Reve API console, separate from the Reve app.',
-                url: 'https://api.reve.com/console',
-            },
-            {
-                title: 'Buy credits',
-                detail: 'API usage is prepaid in credits; a v2 image costs 150 of them.',
-                url: 'https://api.reve.com/console',
-            },
-        ],
-        fields: [apiKeyField('Your Reve API key')],
+        keyStarts: ['xai-'],
     },
     {
         id: 'imagineart',
@@ -351,7 +358,6 @@ export const KEY_PROVIDERS: readonly KeyProvider[] = [
             },
         ],
         fields: [apiKeyField('Your ImagineArt API key')],
-        note: 'Umber checks the key with ImagineArt when you connect.',
     },
 ]
 

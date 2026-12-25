@@ -1,8 +1,9 @@
-import { Check } from 'lucide-react'
+import { Check, ChevronRight } from 'lucide-react'
 import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui'
 import type { ComponentProps } from 'react'
 
 import { cn } from '../../lib/cn'
+import { keepFromShortcuts } from '../../lib/use-shortcut'
 
 /**
  * A thin, glass-styled layer over Radix's dropdown menu. Only the parts Umber
@@ -33,6 +34,7 @@ export function DropdownMenuContent({
             <DropdownMenuPrimitive.Content
                 className={cn(CONTENT_CLASSES, className)}
                 collisionPadding={collisionPadding}
+                onEscapeKeyDown={keepFromShortcuts}
                 sideOffset={sideOffset}
                 {...rest}
             />
@@ -93,6 +95,46 @@ export function DropdownMenuItem({
     )
 }
 
+export const DropdownMenuSub = DropdownMenuPrimitive.Sub
+
+/** An item that opens a menu of its own beside it. */
+export function DropdownMenuSubTrigger({
+    children,
+    className,
+    ...rest
+}: ComponentProps<typeof DropdownMenuPrimitive.SubTrigger>) {
+    return (
+        <DropdownMenuPrimitive.SubTrigger
+            className={cn(
+                ITEM_CLASSES,
+                'justify-between data-[state=open]:bg-[var(--umber-hover-tint)]',
+                className,
+            )}
+            {...rest}
+        >
+            {children}
+            <ChevronRight aria-hidden className="size-4 text-muted" />
+        </DropdownMenuPrimitive.SubTrigger>
+    )
+}
+
+export function DropdownMenuSubContent({
+    className,
+    collisionPadding = 12,
+    ...rest
+}: ComponentProps<typeof DropdownMenuPrimitive.SubContent>) {
+    return (
+        <DropdownMenuPrimitive.Portal>
+            <DropdownMenuPrimitive.SubContent
+                className={cn(CONTENT_CLASSES, className)}
+                collisionPadding={collisionPadding}
+                onEscapeKeyDown={keepFromShortcuts}
+                {...rest}
+            />
+        </DropdownMenuPrimitive.Portal>
+    )
+}
+
 export function DropdownMenuRadioItem({
     children,
     className,
@@ -110,13 +152,3 @@ export function DropdownMenuRadioItem({
         </DropdownMenuPrimitive.RadioItem>
     )
 }
-
-/** A radio item that lays its own children out, for rows richer than a label. */
-export function DropdownMenuRichRadioItem({
-    className,
-    ...rest
-}: ComponentProps<typeof DropdownMenuPrimitive.RadioItem>) {
-    return <DropdownMenuPrimitive.RadioItem className={cn(ITEM_CLASSES, className)} {...rest} />
-}
-
-export const DropdownMenuItemIndicator = DropdownMenuPrimitive.ItemIndicator

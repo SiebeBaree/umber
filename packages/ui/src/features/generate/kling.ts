@@ -1,7 +1,14 @@
 import { httpFetch } from '../../lib/http'
-import { GenerationError, offlineError } from './errors'
+import { AccessError, GenerationError, nothingToFollowError, offlineError } from './errors'
 import type { EngineRequest } from './request'
-import { encodeBase64, fetchBinary, poll, readJson } from './shared'
+import {
+    awaitJob,
+    downloadAll,
+    encodeBase64,
+    fetchBinary,
+    readJson,
+    submitOrResume,
+} from './shared'
 
 /**
  * The Kling open platform (international endpoint), spanning two API
@@ -75,7 +82,7 @@ async function headersOf(request: EngineRequest): Promise<Readonly<Record<string
 interface KlingEnvelope<T> {
     readonly code?: number
     readonly message?: string
-    readonly data?: T
+    readonly data?: T | null
 }
 
 interface KlingTask {
@@ -90,61 +97,86 @@ interface KlingTask {
 
 async function unwrap<T>(response: Response, providerAction: string): Promise<T> {
     if (response.status === 401) {
-        throw new GenerationError('Kling rejected the key pair. Check both keys in Settings.')
+        throw new AccessError('Kling rejected the key pair. Check both keys in Settings.')
     }
 
     const body = (await readJson(response)) as KlingEnvelope<T> | null
 
-    if (!response.ok || body === null || body.code !== 0 || body.data === undefined) {
+    if (!response.ok || (body !== null && body.code !== 0)) {
         throw new GenerationError(`Kling could not ${providerAction}. Try again.`)
     }
 
-    return body.data
+    const data = body?.data ?? null
+
+    if (data === null) {
+        throw nothingToFollowError('Kling')
+    }
+
+    return data
 }
 
-function awaitTask(
-    request: EngineRequest,
-    pollPath: string,
-    timeoutMs: number,
-): Promise<KlingTask> {
-    return poll({
+/** One answer about a task: the finished one, or null while it renders. */
+async function readTask(response: Response): Promise<KlingTask | null> {
+    const task = await unwrap<KlingTask>(response, 'report the run')
+
+    if (task.task_status === 'failed') {
+        throw new GenerationError(
+            task.task_status_msg === undefined || task.task_status_msg === ''
+                ? 'Kling could not finish this run.'
+                : `Kling: ${task.task_status_msg}`,
+        )
+    }
+
+    return task.task_status === 'succeed' ? task : null
+}
+
+/** A task can only be asked about on the path that took it, so `path` is both. */
+function awaitTask(request: EngineRequest, path: string, minutes: number): Promise<KlingTask> {
+    return awaitJob({
+        provider: 'Kling',
+        url: `${API_ROOT}/${path}`,
+        headers: () => headersOf(request),
         intervalMs: 5000,
-        timeoutMs,
-        timeoutMessage: `Kling is still rendering after ${Math.round(timeoutMs / 60_000)} minutes. Try again.`,
-        check: async () => {
-            const response = await httpFetch(`${API_ROOT}/${pollPath}`, {
-                headers: await headersOf(request),
-            })
-            const task = await unwrap<KlingTask>(response, 'report the run')
-
-            if (task.task_status === 'succeed') {
-                return task
-            }
-
-            if (task.task_status === 'failed') {
-                throw new GenerationError(
-                    task.task_status_msg === undefined || task.task_status_msg === ''
-                        ? 'Kling could not finish this run.'
-                        : `Kling: ${task.task_status_msg}`,
-                )
-            }
-
-            return null
-        },
+        minutes,
+        read: readTask,
     })
 }
 
-/** Legacy `/v1` video generation; the API 2.0 module wraps this with the
- * model dispatch, mirroring how Veo fronts the Google module. */
-export async function generateKlingLegacyVideo(request: EngineRequest): Promise<Blob[]> {
+/** Hands a run in and returns the path to ask about it on. */
+async function createTask(
+    request: EngineRequest,
+    endpoint: string,
+    json: Record<string, unknown>,
+): Promise<string> {
+    let created: Response
+
+    try {
+        created = await httpFetch(`${API_ROOT}/${endpoint}`, {
+            headers: await headersOf(request),
+            json,
+        })
+    } catch (error: unknown) {
+        throw offlineError('Kling', error)
+    }
+
+    const job = await unwrap<KlingTask>(created, 'start the run')
+
+    if (typeof job.task_id !== 'string' || job.task_id === '') {
+        throw nothingToFollowError('Kling')
+    }
+
+    return `${endpoint}/${job.task_id}`
+}
+
+/** Starts a legacy video. */
+async function createVideoTask(request: EngineRequest): Promise<string> {
     const { firstFrame, lastFrame } = request
     const grounded = firstFrame !== undefined || lastFrame !== undefined
-    const endpoint = grounded ? 'videos/image2video' : 'videos/text2video'
 
     // Kling still frames output tiers as modes (pro is its 1080p tier), and
     // wants frames as raw base64, without the data: prefix. `image` is the
     // opening frame, `image_tail` the closing one; either alone is valid.
-    const payload = {
+    return createTask(request, grounded ? 'videos/image2video' : 'videos/text2video', {
         model_name: WIRE_MODEL_IDS[request.modelId] ?? request.modelId,
         prompt: request.prompt,
         mode: request.resolution === '1080p' ? 'pro' : 'std',
@@ -152,26 +184,13 @@ export async function generateKlingLegacyVideo(request: EngineRequest): Promise<
         ...(grounded ? {} : { aspect_ratio: request.ratio }),
         ...(firstFrame === undefined ? {} : { image: await encodeBase64(firstFrame) }),
         ...(lastFrame === undefined ? {} : { image_tail: await encodeBase64(lastFrame) }),
-    }
+    })
+}
 
-    let created: Response
-
-    try {
-        created = await httpFetch(`${API_ROOT}/${endpoint}`, {
-            headers: await headersOf(request),
-            json: payload,
-        })
-    } catch {
-        throw offlineError('Kling')
-    }
-
-    const job = await unwrap<KlingTask>(created, 'start the run')
-
-    if (typeof job.task_id !== 'string' || job.task_id === '') {
-        throw new GenerationError('Kling accepted the run but returned no task to follow.')
-    }
-
-    const finished = await awaitTask(request, `${endpoint}/${job.task_id}`, 15 * 60_000)
+/** Legacy `/v1` video generation; the API 2.0 module picks it for the older models. */
+export async function generateKlingLegacyVideo(request: EngineRequest): Promise<Blob[]> {
+    const path = await submitOrResume(request, () => createVideoTask(request))
+    const finished = await awaitTask(request, path, 15)
     const url = finished.task_result?.videos?.[0]?.url
 
     if (typeof url !== 'string' || url === '') {
@@ -202,33 +221,16 @@ async function klingImageInputs(request: EngineRequest): Promise<Record<string, 
 export async function generateKlingLegacyImages(request: EngineRequest): Promise<Blob[]> {
     const endpoint =
         request.modelId === 'kling-image-3-omni' ? 'images/omni-image' : 'images/generations'
-    const images = await klingImageInputs(request)
-
-    let created: Response
-
-    try {
-        created = await httpFetch(`${API_ROOT}/${endpoint}`, {
-            headers: await headersOf(request),
-            json: {
-                model_name: WIRE_MODEL_IDS[request.modelId] ?? request.modelId,
-                prompt: request.prompt,
-                n: request.count,
-                resolution: request.resolution.toLowerCase(),
-                aspect_ratio: request.ratio,
-                ...images,
-            },
-        })
-    } catch {
-        throw offlineError('Kling')
-    }
-
-    const job = await unwrap<KlingTask>(created, 'start the run')
-
-    if (typeof job.task_id !== 'string' || job.task_id === '') {
-        throw new GenerationError('Kling accepted the run but returned no task to follow.')
-    }
-
-    const finished = await awaitTask(request, `${endpoint}/${job.task_id}`, 5 * 60_000)
+    const path = await createTask(request, endpoint, {
+        model_name: WIRE_MODEL_IDS[request.modelId] ?? request.modelId,
+        prompt: request.prompt,
+        n: request.count,
+        resolution: request.resolution.toLowerCase(),
+        aspect_ratio: request.ratio,
+        ...(await klingImageInputs(request)),
+    })
+    request.onAccepted?.()
+    const finished = await awaitTask(request, path, 5)
     const urls = (finished.task_result?.images ?? [])
         .map((image) => image.url)
         .filter((url): url is string => typeof url === 'string' && url !== '')
@@ -237,7 +239,7 @@ export async function generateKlingLegacyImages(request: EngineRequest): Promise
         throw new GenerationError('Kling finished the run but returned no images.')
     }
 
-    return Promise.all(urls.map((url) => fetchBinary('Kling', url, 'image/png')))
+    return downloadAll(request, 'Kling', urls, 'image/png')
 }
 
 /** Shared with the Kling 3.0-and-newer module, which speaks API 2.0 with the same key. */

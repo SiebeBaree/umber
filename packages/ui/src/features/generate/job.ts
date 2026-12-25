@@ -1,6 +1,7 @@
-import { isImageModel, type AspectRatio, type Model } from '../create/catalog'
-import { estimateCost } from '../create/pricing'
+import { isImageModel, type AspectRatio, type Offer } from '../create/catalog'
+import { estimateEach } from '../create/pricing'
 import type { ModeSettings } from '../create/settings/schema'
+import type { Creation } from '../gallery/records'
 
 /**
  * What one run is: the request that started it, and whatever became of it.
@@ -8,33 +9,32 @@ import type { ModeSettings } from '../create/settings/schema'
  * is captured here at the moment it starts.
  */
 
-export interface GeneratedOutput {
-    readonly id: string
-    /** An object URL over the stored blob; owned and revoked by the store. */
-    readonly url: string
-    /** The blob's own media type, so a download can be named correctly. */
-    readonly mediaType: string
-}
-
 /**
  * Which page started a run and shows its results. Create's stage shows its own
  * runs; Templates shows its photos itself, so its runs never reach the stage.
  */
-export type JobOrigin = 'create' | 'templates'
+type JobOrigin = 'create' | 'templates'
 
 interface JobBase {
     readonly origin: JobOrigin
     readonly parentId?: string | undefined
     readonly rootId?: string | undefined
     readonly version?: number | undefined
-    /** Estimate captured at generation time, in USD. Null means unknown. */
+    /** Shared by the runs of one comparison: one prompt sent to several models. */
+    readonly compareId?: string | undefined
+    /** Estimate per output, captured at generation time, in USD. Null means unknown. */
     readonly estimatedCost?: number | null | undefined
 
     readonly id: string
     /** What the run makes; decides how its tiles render and store. */
     readonly kind: 'image' | 'video'
     readonly prompt: string
+    /** Who made the model. */
     readonly providerId: string
+    /** Whose key pays, which differs from the maker when a run goes through OpenRouter or Runway. */
+    readonly via: string
+    /** What that seller calls the model, when it is not the maker. */
+    readonly listingId?: string | undefined
     readonly modelId: string
     readonly modelName: string
     readonly ratio: AspectRatio
@@ -44,7 +44,8 @@ interface JobBase {
     readonly count: number
     /** Clip length in seconds; zero for images or a model-selected duration. */
     readonly durationSeconds: number
-    readonly startedAt: number
+    /** Unset on a clip picked up after a restart: nobody knows how long it was really worked on. */
+    readonly startedAt?: number | undefined
 }
 
 /**
@@ -54,35 +55,49 @@ interface JobBase {
  * stage cannot spend its space on.
  */
 export type GenerationJob =
-    | (JobBase & { readonly status: 'running' })
+    | (JobBase & {
+          readonly status: 'running'
+          /** The provider has the job and its ticket is written down, so quitting loses nothing. */
+          readonly resumable?: boolean
+      })
     | (JobBase & {
           readonly status: 'done'
-          /** What actually landed, which may be fewer than `count` asked for. */
-          readonly outputs: readonly GeneratedOutput[]
-          /** How long the run took, in milliseconds. */
-          readonly generationMs: number
+          /**
+           * What actually landed, which may be fewer than `count` asked for.
+           * The store owns their object URLs and revokes them.
+           */
+          readonly outputs: readonly Creation[]
+          /** How long the run took, in milliseconds. Unknown where `startedAt` is. */
+          readonly generationMs?: number | undefined
       })
+
+export type RunningJob = Extract<GenerationJob, { readonly status: 'running' }>
 
 /** A run that landed, which is the only shape a finished run can take. */
 export type FinishedJob = Extract<GenerationJob, { readonly status: 'done' }>
 
-export interface StartInput {
+/** The pictures that go along with a prompt. */
+export interface RunFiles {
+    readonly references: readonly File[]
+    /** The still a video run starts from, where one was attached. */
+    readonly firstFrame?: File | undefined
+    /** The still a video run renders towards; only models that declare it. */
+    readonly lastFrame?: File | undefined
+}
+
+/** An offer plus what to make with it. Spread the offer in: `start({ ...offer, prompt })`. */
+export interface StartInput extends Offer, RunFiles {
     /** Defaults to Create, which is where every run came from before Templates. */
     readonly origin?: JobOrigin
     readonly parentId?: string
     readonly rootId?: string
     readonly version?: number
+    readonly compareId?: string
     readonly prompt: string
-    readonly model: Model
     readonly settings: ModeSettings
-    readonly references: readonly File[]
-    /** The still a video run starts from, where one was attached. */
-    readonly firstFrame?: File
-    /** The still a video run renders towards; only models that declare it. */
-    readonly lastFrame?: File
 }
 
-export function newJob(input: StartInput): GenerationJob {
+export function newJob(input: StartInput): RunningJob {
     const image = isImageModel(input.model)
 
     return {
@@ -91,14 +106,17 @@ export function newJob(input: StartInput): GenerationJob {
         parentId: input.parentId,
         rootId: input.rootId,
         version: input.version,
-        estimatedCost: estimateCost(
+        compareId: input.compareId,
+        estimatedCost: estimateEach(
             input.model,
-            { ...input.settings, outputCount: 1 },
+            input.settings,
             input.references.length + (input.firstFrame === undefined ? 0 : 1),
         ),
         kind: input.model.kind,
         prompt: input.prompt,
         providerId: input.model.provider,
+        via: input.via,
+        listingId: input.listingId,
         modelId: input.model.id,
         modelName: input.model.name,
         ratio: input.settings.aspectRatio as AspectRatio,
