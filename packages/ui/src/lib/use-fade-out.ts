@@ -6,8 +6,9 @@ import { prefersStill } from './springs'
 function leaveCopy(element: HTMLElement, parent: HTMLElement) {
     const copy = element.cloneNode(true)
     const bottom = parent.clientHeight - element.offsetTop - element.offsetHeight
+    const isBelowWindow = element.getBoundingClientRect().top >= window.innerHeight
 
-    if (!(copy instanceof HTMLElement)) {
+    if (!(copy instanceof HTMLElement) || isBelowWindow) {
         return
     }
 

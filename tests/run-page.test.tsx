@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { saveCreations } from '../packages/ui/src/features/gallery/creations-db'
-import { closeApp, find, openApp, press, record, run, strike, type, vaultWith } from './app'
+import { closeApp, find, notice, openApp, press, record, run, strike, type, vaultWith } from './app'
 import { deliver } from './fake-engine'
 
 /** What someone sees of a run, on its own page and on that of another one. */
@@ -9,7 +9,6 @@ import { deliver } from './fake-engine'
 vi.mock('../packages/ui/src/features/generate/engine', () => import('./fake-engine'))
 
 const at = () => location.hash
-const notices = () => find('[aria-live]').textContent
 
 /** Sends it from New. Returns the page of the run. */
 async function send(prompt: string) {
@@ -28,7 +27,7 @@ test('the only picture of a run opens by itself', async () => {
     const page = await send('a fox')
     await run(() => deliver('a fox'))
     expect(at()).toMatch(`${page}/`)
-    expect(notices()).toBe('')
+    expect(notice()).toBeUndefined()
 })
 
 test('it waits for whoever is typing the next prompt', async () => {
@@ -57,8 +56,8 @@ test('a run that is done while another one is on screen is told', async () => {
     const owl = await send('an owl')
     await run(() => deliver('a fox'))
     expect(at()).toBe(owl)
-    expect(notices()).toContain('Your picture is ready')
+    expect(notice()?.textContent).toContain('Your picture is ready')
 
-    await press('Open', find('[aria-live]'))
+    await press('Open', notice())
     expect(at()).toContain(fox)
 })

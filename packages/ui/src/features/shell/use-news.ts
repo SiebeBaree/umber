@@ -120,7 +120,7 @@ export function useNews(where: Where): News {
         notify({
             title: newsOf(made),
             lifetime: PASSING_MS,
-            picture: first,
+            pictures: made,
             action: { label: 'Open', run: open },
         })
     })

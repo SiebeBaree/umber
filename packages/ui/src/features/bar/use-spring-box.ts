@@ -78,8 +78,6 @@ function springBox(box: HTMLElement, content: HTMLElement) {
         }
 
         target = next
-        // For what stands right above or under it.
-        box.parentElement?.style.setProperty('--bar-height', `${target.height}px`)
         void send(target, along ?? SPRINGS.barGrow, { still: along === null })
         draw()
     }
@@ -90,12 +88,15 @@ function springBox(box: HTMLElement, content: HTMLElement) {
     window.addEventListener('resize', onResize)
 
     return {
-        /** The first time it does not come from anywhere. */
+        /** The first time it is there at once, and out of sight it takes its new size at once. */
         place: (next: Stand) => {
-            const along = stand === null ? null : SPRINGS.barMove
+            if (stand === null || (stand === 'away' && !now.bottom.isAnimating())) {
+                stand ??= next
+                arrange(null)
+            }
 
             stand = next
-            arrange(along)
+            arrange(SPRINGS.barMove)
         },
         stop: () => {
             stop()

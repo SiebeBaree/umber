@@ -2,13 +2,13 @@ import { act, StrictMode, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
+import { Notice, useNotice } from '../packages/ui/src/features/bar/notice'
 import {
     NotificationsProvider,
     undoWith,
     useNotifications,
     type NotificationsApi,
 } from '../packages/ui/src/features/notifications/notifications-context'
-import { Toast } from '../packages/ui/src/features/shell/toast'
 
 /**
  * The notices: bad news waits to be dismissed, a confirmation leaves when its
@@ -25,6 +25,12 @@ function Probe() {
     })
 
     return null
+}
+
+function Latest() {
+    const { holding, notice } = useNotice()
+
+    return notice === undefined ? null : <Notice holding={holding} notice={notice} />
 }
 
 function api(): NotificationsApi {
@@ -44,7 +50,7 @@ function mount() {
             <StrictMode>
                 <NotificationsProvider>
                     <Probe />
-                    <Toast className="" />
+                    <Latest />
                 </NotificationsProvider>
             </StrictMode>,
         )
@@ -147,7 +153,7 @@ test('a confirmation leaves by itself, but not from under the pointer', () => {
         api().notify({ title: 'Deleted', lifetime: 8000 })
     })
 
-    const card = document.querySelector('[aria-live] > div')
+    const card = document.querySelector('p')
     wait(7000)
     act(() => {
         card?.dispatchEvent(new MouseEvent('pointerover', { bubbles: true }))

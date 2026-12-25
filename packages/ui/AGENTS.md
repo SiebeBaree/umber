@@ -6,7 +6,7 @@ Read this before you add or change anything that people see.
 
 - **The backdrop** is the soft blue behind everything. New stands on it, with nothing around it.
 - **The sheet** is the one white surface. The gallery, a run, an open picture and Settings come up on it.
-- **The bar** is the one place to type and to act. It is the composer, the search field, the bar of an open picture and the bar of a selection. It moves between those instead of being replaced.
+- **The bar** is the one place to type and to act. It is the composer, the search field, the bar of an open picture and the bar of a selection. It moves between those instead of being replaced. It also tells what happened: it grows a tab with the news, and comes up with it on a page that has no bar.
 - **The strip** has New, Gallery and Settings. A page has one row at the top (`HeadRow`). Everything else on screen is pictures.
 
 ## Where something new goes
@@ -17,7 +17,7 @@ Read this before you add or change anything that people see.
 | One picture                  | An icon at the top of `piece/piece-page.tsx`, only when people need it every day |
 | Many pictures                | `bar/selection-bar.tsx`                                                          |
 | The whole app                | A `Row` in one of the tabs of Settings                                           |
-| Something that happened      | A notice, with `notify`. With `undoWith` when it can be taken back               |
+| Something that happened      | The bar tells it, with `notify`. With `undoWith` when it can be taken back       |
 | Money or files that would go | A question first, in the place where someone pressed                             |
 
 There is no menu for the rest. What people do not need often is left out. If something fits nowhere, do not add a sidebar, a toolbar or a floating card. Make a few static mocks and ask which one it should be.

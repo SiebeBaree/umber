@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { allCreations, saveCreations } from '../packages/ui/src/features/gallery/creations-db'
 import type { McpBridge, McpStatus } from '../packages/ui/src/features/mcp/contract'
 import { PROFILE_KEY } from '../packages/ui/src/features/profile/use-profile'
-import { closeApp, openApp, press, record, strike, type, vaultWith, visit } from './app'
+import { closeApp, notice, openApp, press, record, strike, type, vaultWith, visit } from './app'
 
 /** Erasing everything: what is on screen goes along, and copies on a drive without a trash are not forgotten. */
 
@@ -170,11 +170,13 @@ test('the gallery starts over, without the last search or an Undo that does noth
     await strike('a', { metaKey: true })
     await strike('Backspace')
     type('[aria-label="Find a picture"]', 'fox')
-    expect(document.body.textContent).toContain('Undo')
+    expect(notice()?.textContent).toContain('Undo')
 
+    // Where there is no bar, it comes up to tell it.
     await visit('/settings/general')
+    expect(notice()?.textContent).toContain('Undo')
     await erase()
-    expect(document.body.textContent).not.toContain('Undo')
+    expect(notice()).toBeUndefined()
 
     await visit('/gallery')
     expect(document.body.textContent).toContain('Everything you make lands here.')

@@ -137,6 +137,13 @@ export function find<Found extends Element = HTMLElement>(selector: string): Fou
     return found
 }
 
+/** What the bar tells right now. A tab that went back into it still has its last words. */
+export function notice(): Element | undefined {
+    return [...document.querySelectorAll('[data-notice]')].find(
+        (told) => told.closest('[inert]') === null,
+    )
+}
+
 /** Presses the button that says this first, or is called this. */
 export async function press(label: string, within: ParentNode = document) {
     const button = [...within.querySelectorAll('button')].find(

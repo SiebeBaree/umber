@@ -3,24 +3,17 @@ import { useRef, useState } from 'react'
 import { useDropGuard } from '../../lib/drag-drop'
 import { useLast } from '../../lib/use-last'
 import { Bar } from '../bar/bar'
-import { useWhere, type Where } from '../navigation/where'
+import { SpokenNotice } from '../bar/notice'
+import { useWhere } from '../navigation/where'
 import { NewPage } from '../new/new-page'
 import { Pages } from './pages'
 import { Sheet } from './sheet'
 import { Strip } from './strip'
-import { Toast } from './toast'
 import { useTuckAway } from './tuck-away'
 import { useCreationAt } from './use-creation-at'
 import { useNavigationKeys } from './use-navigation-keys'
 import { useNews } from './use-news'
 import { useStepBack } from './use-step-back'
-
-/** Where a notice stands: over the bar, or at the bottom of a page without. */
-function toastAt({ page }: Where): string {
-    return page === 'new' || page === 'settings'
-        ? '-translate-y-7'
-        : '-translate-y-[calc(var(--bar-height)+38px)]'
-}
 
 /**
  * The window: a page to start on, a sheet that comes up over it for everything
@@ -58,7 +51,7 @@ export function AppWindow() {
             </Sheet>
             <Strip galleryRef={galleryButton} hasNews={news.isInGallery} hidden={isFull} />
             <Bar creation={creation} hidden={isFull} picture={picture} where={where} />
-            <Toast className={toastAt(where)} />
+            <SpokenNotice />
             <output className="sr-only">{news.spoken}</output>
         </div>
     )

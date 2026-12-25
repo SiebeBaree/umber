@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { allCreations, saveCreations } from '../packages/ui/src/features/gallery/creations-db'
-import { closeApp, find, openApp, press, record, run, strike, type, vaultWith } from './app'
+import { closeApp, find, notice, openApp, press, record, run, strike, type, vaultWith } from './app'
 import { deliver } from './fake-engine'
 
 /** An open picture: how to get to it, past it and back, and what happens to it while it is open. */
@@ -115,8 +115,8 @@ test('a change that lands while someone looks at another picture is told', async
     await strike('ArrowRight')
     await run(() => deliver('in the snow'))
     expect(at()).toBe('#/gallery/elk')
-    expect(document.body.textContent).toContain('Your picture is ready')
+    expect(notice()?.textContent).toContain('Your picture is ready')
 
-    await press('Open', find('[aria-live]'))
+    await press('Open', notice())
     expect(at()).not.toBe('#/gallery/elk')
 })

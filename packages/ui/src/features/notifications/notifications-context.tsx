@@ -4,7 +4,7 @@ import { requiredContext } from '../../lib/required-context'
 import type { Creation } from '../gallery/records'
 
 /**
- * The app's notices: one or two plain lines above the bar.
+ * The app's notices: one or two plain lines, which the bar shows.
  *
  * A notice about something that went wrong stays until it is dismissed: a
  * message about a failed run that vanishes while they were looking elsewhere is
@@ -40,8 +40,8 @@ export interface Notice {
     readonly action?: NotificationAction | undefined
     /** Milliseconds until it leaves by itself. Without it, it waits to be dismissed. */
     readonly lifetime?: number
-    /** The picture it is about, to show beside the words. */
-    readonly picture?: Creation
+    /** The pictures it is about. The first two are shown beside the words. */
+    readonly pictures?: readonly Creation[]
 }
 
 export interface AppNotification extends Notice {

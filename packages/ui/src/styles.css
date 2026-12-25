@@ -434,6 +434,62 @@
     }
 }
 
+/*
+ * A tab on the edge of a white shape, in one piece with it: round where it ends,
+ * and rounded the other way in the two corners where it begins.
+ */
+@utility tab-above {
+    position: relative;
+    border-radius: 16px 16px 0 0;
+    background: #fff;
+    box-shadow:
+        0 -0.5px 0 0.25px rgb(29 42 85 / 0.13),
+        0 -8px 20px -10px rgb(29 42 85 / 0.22);
+
+    &::before,
+    &::after {
+        content: '';
+        position: absolute;
+        right: 100%;
+        bottom: 0;
+        width: 12px;
+        height: 12px;
+        background: radial-gradient(circle at 0 0, transparent 11.6px, #fff 12px);
+    }
+
+    &::after {
+        right: auto;
+        left: 100%;
+        transform: scaleX(-1);
+    }
+}
+
+@utility tab-below {
+    position: relative;
+    border-radius: 0 0 16px 16px;
+    background: #fff;
+    box-shadow:
+        0 0.5px 0 0.25px rgb(29 42 85 / 0.13),
+        0 8px 20px -10px rgb(29 42 85 / 0.22);
+
+    &::before,
+    &::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        right: 100%;
+        width: 12px;
+        height: 12px;
+        background: radial-gradient(circle at 0 100%, transparent 11.6px, #fff 12px);
+    }
+
+    &::after {
+        right: auto;
+        left: 100%;
+        transform: scaleX(-1);
+    }
+}
+
 @utility scrollbar-none {
     scrollbar-width: none;
 }
