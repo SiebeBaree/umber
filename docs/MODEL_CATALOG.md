@@ -8,7 +8,7 @@ A model can run on its maker's key, on OpenRouter or on Runway. `listings.ts` ha
 
 The maker's key wins, then OpenRouter, then Runway. Runway lists only what OpenRouter does not sell. Umber never moves a failed run to another seller, because that could charge you twice.
 
-- Meta, Microsoft, PixVerse and HeyGen have no key in Umber. Their models need a row in one of the tables.
+- Meta, Microsoft, PixVerse, HeyGen, Sourceful and TBC have no key in Umber. Their models need a row in one of the tables.
 - FLUX 3.1 Image and FLUX 3.1 Video share one OpenRouter id with their Fast versions. Quality `high` is the full model and `low` is Fast.
 - Runway sells Kling 3.0 under one id per size, and the integration picks it. Kling 3.0 runs without sound, as on Kling's own key: $0.09, $0.12 and $0.43 a second at 720p, 1080p and 4K. Omni always has sound: $0.13, $0.17 and $0.43.
 - Runway reads JPEG, PNG and WebP for every model it sells. Kling itself reads no WebP, so on a Kling key Umber sends a JPEG copy.
@@ -149,8 +149,17 @@ This audit updates models already supported by Umber's provider connections. Old
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Higgsfield | Add the provider with its own models: Soul V2 and Soul Cinema for images, Cinema Studio 4.0 for 4 to 30 second clips at 480p or 720p. Its keys come in two parts, a key ID and a secret. | [Soul V2](https://docs.higgsfield.ai/docs/models/soul-2/generate), [Soul Cinema](https://docs.higgsfield.ai/docs/models/soul-cinema/generate), [Cinema Studio](https://docs.higgsfield.ai/docs/models/cinema-studio-4/generate) |
 
+## 2026-12-27 update
+
+| Provider  | Change                                                                                                                                                                | Source                                                                        |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Sourceful | Add Riverflow 2.7 Pro through OpenRouter, with 1K, 2K and 4K output and ten references. Priced from $0.13, $0.15 and $0.17 per image.                                 | [Model page](https://openrouter.ai/sourceful/riverflow-v2.7-pro)              |
+| TBC       | Add mischief 2, a faster version of MiniMax H3, through OpenRouter. Clips are 5, 10 or 15 seconds at 768p, with a start and an end frame. Priced at $0.02 per second. | [Model page](https://openrouter.ai/tbc/mischief-2), [TBC](https://www.tbc.co) |
+
 ## Integration limits
 
+- Sourceful settles each Riverflow 2.7 Pro bill after the run, by how much work the picture took. Umber shows the listed starting price, so a hard edit can cost more than the estimate. After a run it keeps what OpenRouter charged. The reasoning effort, DeMottle, custom fonts and transparent backgrounds are not exposed.
+- Sourceful takes 4.5 MB per request, reference images included. Umber refuses more than that before it sends.
 - Wan 3 video and Wan 2.7 images require a workspace ID alongside the regional API key. Existing Qwen and Wan connections continue using their existing endpoints. Wan Pro 4K is text-to-image only; editing requests above 2K fail before submission.
 - MiniMax H3 Image edit estimates add a charge for each reference after the first, read off MiniMax's one- and three-reference figures. The 4K launch discount that ends November 17 is not applied.
 - Seedance 2.5 and 2.6, their Flash versions, Wan 3.0 and HappyWan take frames or reference images, not both. Mixed runs fail before submission.

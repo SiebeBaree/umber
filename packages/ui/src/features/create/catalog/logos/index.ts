@@ -16,6 +16,8 @@ import openrouter from './openrouter.svg?raw'
 import pixverse from './pixverse.svg?raw'
 import recraft from './recraft.svg?raw'
 import runway from './runway.svg?raw'
+import sourceful from './sourceful.svg?raw'
+import tbc from './tbc.svg?raw'
 import xai from './xai.svg?raw'
 
 /**
@@ -52,4 +54,6 @@ export const PROVIDER_LOGOS: Readonly<Record<CompanyId, { readonly __html: strin
     microsoft: { __html: microsoft },
     pixverse: { __html: pixverse },
     heygen: { __html: heygen },
+    sourceful: { __html: sourceful },
+    tbc: { __html: tbc },
 }

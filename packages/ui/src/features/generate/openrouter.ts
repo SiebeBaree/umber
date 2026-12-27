@@ -62,6 +62,20 @@ async function imageUrl(file: File): Promise<Fields> {
     return { type: 'image_url', image_url: { url: await encodeDataUri(file) } }
 }
 
+/** Under Sourceful's 4.5 MB request cap, with room left for the prompt and fields. */
+const MAX_SOURCEFUL_BYTES = 4_400_000
+
+/** Base64 grows every file by a third, so one large photo can be too much for Sourceful. */
+function checkBodySize(listing: string, { references }: EngineRequest): void {
+    const encodedBytes = references.reduce((total, { size }) => total + (size * 4) / 3, 0)
+
+    if (listing.startsWith('sourceful/') && encodedBytes > MAX_SOURCEFUL_BYTES) {
+        throw new GenerationError(
+            'These pictures are too large for Riverflow, which takes 4.5 MB at once. Use fewer or smaller ones.',
+        )
+    }
+}
+
 async function referencesOf({ references }: EngineRequest): Promise<Fields> {
     return references.length === 0
         ? {}
@@ -75,6 +89,7 @@ interface OpenRouterImages extends OpenRouterUsage {
 /** One image per request, because many of the models never make more. */
 async function generateOneImage(request: EngineRequest): Promise<Blob> {
     const listing = listingOf(request)
+    checkBodySize(listing, request)
     const body = (await postOpenRouter(request, 'images', {
         model: listing,
         prompt: request.prompt,
@@ -131,6 +146,17 @@ async function startVideo(request: EngineRequest): Promise<string> {
     }
 
     const listing = listingOf(request)
+
+    if (
+        listing === 'tbc/mischief-2' &&
+        request.lastFrame !== undefined &&
+        request.firstFrame === undefined
+    ) {
+        throw new GenerationError(
+            'mischief 2 takes a last frame only with a first frame. Add a first frame or remove the last one.',
+        )
+    }
+
     const job = (await postOpenRouter(request, 'videos', {
         model: listing,
         prompt: request.prompt,

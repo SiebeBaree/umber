@@ -95,6 +95,7 @@ export const OPENROUTER_LISTINGS: Readonly<Record<string, Listing>> = {
     'muse-image-2': { id: 'meta/muse-image-2' },
     'mai-image-2-7': { id: 'microsoft/mai-image-2.7' },
     'mai-image-2-7-flash': { id: 'microsoft/mai-image-2.7-flash' },
+    'riverflow-2-7-pro': { id: 'sourceful/riverflow-v2.7-pro' },
 
     'gemini-omni-flash': { id: 'google/gemini-omni-1.2-flash' },
     // The same two modes as FLUX 3.1 Image.
@@ -135,6 +136,7 @@ export const OPENROUTER_LISTINGS: Readonly<Record<string, Listing>> = {
     'grok-imagine-video-1-5': { id: 'x-ai/grok-imagine-video-1.5' },
     'muse-video-2': { id: 'meta/muse-video-2' },
     'heygen-video-1': { id: 'heygen/heygen-video-1' },
+    'mischief-2': { id: 'tbc/mischief-2' },
 }
 
 /** Ideogram draws 4.5 and 4.6 in any shape. Runway draws them in these. */
