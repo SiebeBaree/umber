@@ -146,6 +146,17 @@ async function startVideo(request: EngineRequest): Promise<string> {
     }
 
     const listing = listingOf(request)
+
+    if (
+        listing === 'tbc/mischief-2' &&
+        request.lastFrame !== undefined &&
+        request.firstFrame === undefined
+    ) {
+        throw new GenerationError(
+            'mischief 2 takes a last frame only with a first frame. Add a first frame or remove the last one.',
+        )
+    }
+
     const job = (await postOpenRouter(request, 'videos', {
         model: listing,
         prompt: request.prompt,

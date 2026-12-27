@@ -235,3 +235,10 @@ test('Riverflow refuses pictures past the 4.5 MB request cap before sending', as
     vi.mocked(httpFetch).mockResolvedValueOnce(image())
     await expect(riverflow([photo])).resolves.toHaveLength(1)
 })
+
+test('mischief 2 refuses an end frame without a start frame before sending', async () => {
+    await expect(
+        runGeneration(through('mischief-2', 'tbc/mischief-2', { lastFrame: referenceImage() })),
+    ).rejects.toThrow('only with a first frame')
+    expect(httpFetch).not.toHaveBeenCalled()
+})
