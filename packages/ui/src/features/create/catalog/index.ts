@@ -29,6 +29,9 @@ export const PROVIDERS: Readonly<Record<CompanyId, Company>> = {
     microsoft: { id: 'microsoft', name: 'Microsoft' },
     pixverse: { id: 'pixverse', name: 'PixVerse' },
     heygen: { id: 'heygen', name: 'HeyGen' },
+    sourceful: { id: 'sourceful', name: 'Sourceful' },
+    // The Biological Computing Co., which goes by its initials.
+    tbc: { id: 'tbc', name: 'TBC' },
 }
 
 /**

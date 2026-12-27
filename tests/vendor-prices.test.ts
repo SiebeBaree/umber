@@ -132,3 +132,13 @@ test('a reseller gets one request per image, and each one pays for its own sourc
         ).toBeCloseTo(4 * costOf(model, settings, 2), 8)
     }
 })
+
+test('Riverflow 2.7 Pro and mischief 2 cost what OpenRouter lists', () => {
+    const riverflow = image('riverflow-2-7-pro')
+    expect(costOf(riverflow, { resolution: '1K' })).toBe(0.13)
+    expect(costOf(riverflow, { resolution: '4K', outputCount: 2 }, 3)).toBeCloseTo(0.34, 8)
+    expect(costOf(video('mischief-2'), { resolution: '768p', durationSeconds: 15 })).toBeCloseTo(
+        0.3,
+        8,
+    )
+})

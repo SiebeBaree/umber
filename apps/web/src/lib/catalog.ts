@@ -24,6 +24,8 @@ export const LABS = {
     microsoft: 'Microsoft',
     pixverse: 'PixVerse',
     heygen: 'HeyGen',
+    sourceful: 'Sourceful',
+    tbc: 'TBC',
 } as const satisfies Record<MakerId, string>
 
 export type LabId = MakerId

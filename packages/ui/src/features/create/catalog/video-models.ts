@@ -497,4 +497,17 @@ export const VIDEO_MODELS: readonly VideoModel[] = [
         assets: { lastFrame: false, referenceImages: 0, types: COMMON_IMAGE_TYPES },
         pricePerSecond: { '480p': 0.02, '768p': 0.035, '1080p': 0.075, '2K': 0.075 },
     },
+    // A faster version of MiniMax H3, sold through OpenRouter.
+    {
+        id: 'mischief-2',
+        name: 'mischief 2',
+        provider: 'tbc',
+        kind: 'video',
+        releasedOn: '2026-12-21',
+        aspectRatios: ['16:9', '9:16'],
+        resolutions: ['768p'],
+        durations: { kind: 'list', seconds: [5, 10, 15] },
+        assets: { lastFrame: true, referenceImages: 0, types: COMMON_IMAGE_TYPES },
+        pricePerSecond: 0.02,
+    },
 ]

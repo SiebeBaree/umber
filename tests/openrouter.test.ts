@@ -223,3 +223,15 @@ test.each([
     vi.mocked(httpFetch).mockResolvedValueOnce(Response.json(body, { status }))
     await expect(verifyOpenRouterKey('sk-or-v1-test')).resolves.toEqual(verdict)
 })
+
+test('Riverflow refuses pictures past the 4.5 MB request cap before sending', async () => {
+    const photo = new File([new Uint8Array(2_000_000)], 'photo.png', { type: 'image/png' })
+    const riverflow = (references: readonly File[]) =>
+        runGeneration(through('riverflow-2-7-pro', 'sourceful/riverflow-v2.7-pro', { references }))
+
+    await expect(riverflow([photo, photo])).rejects.toThrow('4.5 MB at once')
+    expect(httpFetch).not.toHaveBeenCalled()
+
+    vi.mocked(httpFetch).mockResolvedValueOnce(image())
+    await expect(riverflow([photo])).resolves.toHaveLength(1)
+})

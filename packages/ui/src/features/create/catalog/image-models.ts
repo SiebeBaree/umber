@@ -817,4 +817,18 @@ export const IMAGE_MODELS: readonly ImageModel[] = [
         references: { max: 5, types: ['image/jpeg', 'image/png'] },
         pricePerImage: maiImagePrice(10, 2.5),
     },
+    // Runs through OpenRouter. Sourceful settles each bill after the run, and
+    // these are the prices it starts at.
+    {
+        id: 'riverflow-2-7-pro',
+        name: 'Riverflow 2.7 Pro',
+        provider: 'sourceful',
+        kind: 'image',
+        releasedOn: '2026-12-21',
+        aspectRatios: ['1:1', '3:2', '2:3', '4:3', '3:4', '16:9', '9:16', '21:9', '4:5', '5:4'],
+        resolutions: ['1K', '2K', '4K'],
+        maxOutputs: 4,
+        references: { max: 10, types: COMMON_IMAGE_TYPES },
+        pricePerImage: { '1K': 0.13, '2K': 0.15, '4K': 0.17 },
+    },
 ]

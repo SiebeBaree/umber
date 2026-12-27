@@ -33,6 +33,8 @@ export type MakerId =
     | 'microsoft'
     | 'pixverse'
     | 'heygen'
+    | 'sourceful'
+    | 'tbc'
 
 /** Anyone with a name and a logo here: they make models, sell keys or both. */
 export type CompanyId = MakerId | ProviderId
