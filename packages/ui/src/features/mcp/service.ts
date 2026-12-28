@@ -123,7 +123,7 @@ async function generate(
     if (!keys.connectedProviders.has(input.via))
         throw new AgentError("Connect this model's provider in Umber Settings first.")
     const estimate = costOf(input)
-    const result = await generation.start(input)
+    const result = await generation.start({ ...input, by: 'agent' })
     if ('error' in result) throw new AgentError(result.error, result.charged)
     const { maybeCharged, outcome } = result
     const charges = outcome.outputs.flatMap(({ cost }) => cost ?? [])

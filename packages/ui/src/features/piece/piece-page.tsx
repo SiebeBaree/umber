@@ -1,5 +1,5 @@
 import { Copy, Download } from 'lucide-react'
-import { useLayoutEffect, useState, type RefObject } from 'react'
+import type { RefObject } from 'react'
 
 import { IconButton } from '../../components/ui/button'
 import { cn } from '../../lib/cn'
@@ -12,6 +12,7 @@ import { usePictureActions } from '../pictures/use-picture-actions'
 import { OpenPicture } from './open-picture'
 import { Siblings, STRIP } from './siblings'
 import { Trail } from './trail'
+import { usePeek } from './use-peek'
 import { usePiece, type Around } from './use-piece'
 import { usePieceKeys } from './use-piece-keys'
 
@@ -20,7 +21,7 @@ function Actions({ creation }: { readonly creation: Creation }) {
 
     return (
         <div className="ms-auto flex gap-1">
-            <LikeButton creation={creation} />
+            <LikeButton creation={creation} keys="⌘D" />
             {creation.kind === 'image' ? (
                 <IconButton icon={Copy} label="Copy" onClick={() => copy(creation)} />
             ) : null}
@@ -52,14 +53,12 @@ interface PiecePageProps {
 /** One picture, with everything it was before and everything it can still become. */
 export function PiecePage({ around, creation, isFull, onFill, picture }: PiecePageProps) {
     const piece = usePiece(creation, around)
-    const [peeked, setPeeked] = useState<Creation | null>(null)
     const shape = useShape(creation)
     const { changes, show, siblings, versions } = piece
+    const [peeked, setPeeked] = usePeek(creation, versions)
     const others = siblings.filter((slot) => slot.creation !== creation)
     const room = others.length === 0 ? '100cqw' : `100cqw - ${STRIP}px`
 
-    // Whatever someone pointed at, the next picture is the one to look at.
-    useLayoutEffect(() => () => setPeeked(null), [creation.id])
     usePieceKeys(creation, piece, { isFull, onFill })
 
     return (

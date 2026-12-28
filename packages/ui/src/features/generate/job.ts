@@ -91,6 +91,8 @@ export interface StartInput extends Offer, RunFiles {
     readonly version?: number | undefined
     /** Left out by whoever asks for it right now. */
     readonly askedAt?: number | undefined
+    /** Left out by the app itself. */
+    readonly by?: 'agent' | undefined
     readonly prompt: string
     readonly settings: RunSettings
 }

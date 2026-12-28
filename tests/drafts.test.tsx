@@ -51,7 +51,7 @@ test('every page keeps its own words, pictures and kind', async () => {
     await visit(lighthouse)
     expect([words(), attached()]).toEqual(['a lighthouse', 1])
     expect(mode()).not.toBe(video)
-    expect(find('[aria-label^="Make it again"]')).toBeDefined()
+    expect(find('[data-bar]').textContent).toContain('Stop')
 
     await press('New')
     expect([words(), attached(), mode()]).toEqual(['a fox', 0, video])

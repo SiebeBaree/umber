@@ -1,3 +1,4 @@
+import { keysHere } from '../../lib/keys-here'
 import { Column, Group } from './rows'
 
 interface ShortcutGroup {
@@ -19,6 +20,7 @@ const GROUPS: readonly ShortcutGroup[] = [
             ['Previous prompt', '↑'],
             ['Make', '↵'],
             ['New line', '⇧↵'],
+            ['Pick a model', '⌘P'],
             ['Compare models', '⌘ click'],
             ['Picture or video', '⇧⌘M'],
         ],
@@ -28,6 +30,7 @@ const GROUPS: readonly ShortcutGroup[] = [
         shortcuts: [
             ['Next and previous', '← →'],
             ['Versions', '↑ ↓'],
+            ['See the original', 'Hold M'],
             ['Pick a picture', '1 to 4'],
             ['Favourite', '⌘D'],
             ['Full window', 'Space'],
@@ -53,20 +56,6 @@ const GROUPS: readonly ShortcutGroup[] = [
         ],
     },
 ]
-
-const IS_MAC = /mac/iu.test(navigator.platform)
-
-/** "⇧⌘M", or "Ctrl+Shift+M" where the keys have names instead of signs. */
-function keysHere(keys: string): string {
-    return IS_MAC
-        ? keys
-        : keys
-              .replace('⇧⌘', 'Ctrl+Shift+')
-              .replace('⇧', 'Shift+')
-              .replace(/⌘ ?/u, 'Ctrl+')
-              .replace('⌫', 'Backspace')
-              .replace('↵', 'Enter')
-}
 
 export function ShortcutsTab() {
     return (

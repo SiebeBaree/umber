@@ -14,7 +14,7 @@ import { useOpenRouterSignIn } from '../keys/use-openrouter-sign-in'
 import { ROW, ROW_BUTTON } from './rows'
 
 /** What to do at a company before there is a key to paste. */
-function Steps({ consoleUrl, name, note, setup }: KeyProvider) {
+function Steps({ consoleUrl, freeCredit, name, note, setup }: KeyProvider) {
     return (
         <div className="flex items-start justify-between gap-8">
             <div className="max-w-[54ch]">
@@ -27,6 +27,19 @@ function Steps({ consoleUrl, name, note, setup }: KeyProvider) {
                     ))}
                 </ol>
                 {note === undefined ? null : <p className="pt-2.5 text-soft">{note}</p>}
+                {freeCredit === undefined ? null : (
+                    <p className="pt-2.5">
+                        {freeCredit.words}{' '}
+                        <a
+                            className="rounded-tick font-semibold text-accent hover:text-accent-strong"
+                            href={freeCredit.url}
+                            rel="noreferrer"
+                            target="_blank"
+                        >
+                            How to claim it
+                        </a>
+                    </p>
+                )}
             </div>
             <LinkButton href={consoleUrl}>Open {name}</LinkButton>
         </div>

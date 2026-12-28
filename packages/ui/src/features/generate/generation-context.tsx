@@ -4,11 +4,21 @@ import { requiredContext } from '../../lib/required-context'
 import { useHost } from '../host/host-context'
 import { useKeys } from '../keys/keys-context'
 import { useFolderCopies } from '../library/use-folder-copies'
-import { useNotifications, type Notice } from '../notifications/notifications-context'
+import { PASSING_MS, useNotifications, type Notice } from '../notifications/notifications-context'
 import { markFresh } from '../pictures/fresh'
-import { newJob, pruned, type FinishedJob, type GenerationJob, type StartInput } from './job'
+import {
+    newJob,
+    pruned,
+    type FinishedJob,
+    type GenerationJob,
+    type RunningJob,
+    type StartInput,
+} from './job'
+import { paidWords } from './paid-words'
 import { isLastTry, listPendingRuns } from './pending-runs'
-import { launchRun, type RunInput } from './run'
+import { launchRun, type RunInput, type RunResult } from './run'
+import { forgetRun } from './stop-run'
+import { trackMade, trackSent, trackStopped } from './track-run'
 
 /**
  * Every job of this session and its outcome, shared app-wide. Jobs are
@@ -26,6 +36,8 @@ export interface GenerationApi {
     /** How many jobs are in flight right now. */
     readonly running: number
     readonly start: (input: StartInput, onNothing?: OnNothing) => ReturnType<typeof launchRun>
+    /** Stops waiting for these. What still comes of them goes nowhere, and may be billed. */
+    readonly stop: (stopped: readonly RunningJob[]) => void
     /** Forgets every job, in flight or not. One still in flight then finishes without saving. */
     readonly clear: () => void
     /** Takes away the notices about runs that made nothing, for whoever starts another one. */
@@ -117,10 +129,28 @@ function useFailures() {
 
 type Jobs = Pick<ReturnType<typeof useJobs>, 'commit' | 'jobsRef'>
 
+/** Says what is not as it was asked for: pictures that are missing, or that could not be kept. */
+function useShortfalls() {
+    const { notify } = useNotifications()
+
+    return (job: GenerationJob, { failures, outcome }: Pick<RunResult, 'failures' | 'outcome'>) => {
+        if (failures.length > 0) {
+            notify({
+                title: shortfallTitle(job, outcome.outputs.length),
+                body: reasonsOf(failures),
+            })
+        }
+
+        if (!outcome.isStored) {
+            notify({ title: 'Not saved to your gallery', body: unsavedAdvice(job) })
+        }
+    }
+}
+
 /** Puts a run in flight and follows it until it lands. */
 function useLaunch({ commit, jobsRef }: Jobs, report: ReturnType<typeof useFailures>['report']) {
     const { credentials } = useKeys()
-    const { notify } = useNotifications()
+    const tell = useShortfalls()
     const copyToFolder = useFolderCopies()
 
     return (input: RunInput, onNothing?: OnNothing) => {
@@ -142,23 +172,16 @@ function useLaunch({ commit, jobsRef }: Jobs, report: ReturnType<typeof useFailu
                     return
                 }
 
-                // Some of what was asked for landed and some did not. The
-                // notice accounts for the difference.
-                if (failures.length > 0) {
-                    notify({
-                        title: shortfallTitle(job, outcome.outputs.length),
-                        body: reasonsOf(failures),
-                    })
-                }
-
-                if (!outcome.isStored) {
-                    notify({ title: 'Not saved to your gallery', body: unsavedAdvice(ended) })
-                }
+                trackMade(outcome)
+                tell(ended, { failures, outcome })
             },
             // Nothing came of it, so there is nothing to keep a place for.
-            fail: (reason) => {
+            fail: (reason, charged) => {
                 commit(jobsRef.current.filter((current) => current.id !== job.id))
-                report(job, { body: reason, action: onNothing?.() })
+                report(job, {
+                    body: [reason, charged && paidWords(job, charged)].filter(Boolean).join(' '),
+                    action: onNothing?.(),
+                })
             },
             onStored: (records) => void copyToFolder(records),
             wanted: () => jobsRef.current.some((current) => current.id === job.id),
@@ -172,9 +195,12 @@ function useLaunch({ commit, jobsRef }: Jobs, report: ReturnType<typeof useFailu
  */
 function useResume(launch: (input: RunInput) => unknown, jobsRef: Jobs['jobsRef']) {
     const { connections } = useKeys()
+    const { notify } = useNotifications()
     const seen = useRef<typeof connections>([])
 
     const resume = async (added: typeof connections) => {
+        let resumed = 0
+
         for (const { id, job, ticket } of await listPendingRuns()) {
             const payable = added.some(({ providerId }) => providerId === job.via)
 
@@ -190,7 +216,16 @@ function useResume(launch: (input: RunInput) => unknown, jobsRef: Jobs['jobsRef'
                     ticket,
                     lastTry: isLastTry(job),
                 })
+                resumed += 1
             }
+        }
+
+        if (resumed > 0) {
+            notify({
+                title: `Still making your ${resumed === 1 ? 'video' : 'videos'}`,
+                body: `${resumed === 1 ? 'It' : 'They'} kept going while Umber was closed.`,
+                lifetime: PASSING_MS,
+            })
         }
     }
 
@@ -222,16 +257,33 @@ function useReportRunsAtRisk(jobs: readonly GenerationJob[]) {
 }
 
 export function GenerationProvider({ children }: { readonly children: ReactNode }) {
+    const { credentials } = useKeys()
     const { commit, jobs, jobsRef } = useJobs()
     const failures = useFailures()
     const launch = useLaunch({ commit, jobsRef }, failures.report)
     useResume(launch, jobsRef)
     useReportRunsAtRisk(jobs)
 
+    const stop = (stopped: readonly RunningJob[]) => {
+        commit(jobsRef.current.filter(({ id }) => !stopped.some((job) => job.id === id)))
+
+        for (const job of stopped) {
+            trackStopped(job)
+            // An unreadable database has nothing to forget.
+            forgetRun(job, credentials).catch(() => null)
+        }
+    }
+
     const api: GenerationApi = {
         jobs,
         running: jobs.filter((job) => job.status === 'running').length,
-        start: (input, onNothing) => launch({ job: newJob(input), files: input }, onNothing),
+        start: (input, onNothing) => {
+            const job = newJob(input)
+            trackSent(job, input.by ?? 'person')
+
+            return launch({ job, files: input }, onNothing)
+        },
+        stop,
         clear: () => commit([]),
         forgetFailures: failures.forget,
     }

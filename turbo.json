@@ -6,7 +6,7 @@
     "tasks": {
         "build": {
             "dependsOn": ["^build"],
-            "env": ["GITHUB_TOKEN", "NEXT_PUBLIC_*"],
+            "env": ["GITHUB_TOKEN", "MAIN_VITE_*", "NEXT_PUBLIC_*"],
             "outputs": ["dist/**", "out/**", ".next/**", "!.next/cache/**"]
         },
         "dev": {

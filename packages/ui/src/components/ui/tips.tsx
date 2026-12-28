@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import { cn } from '../../lib/cn'
+import { keysHere } from '../../lib/keys-here'
 
 /** How long the pointer rests before a tip shows, and how long the next ones come at once. */
 const REST = 550
@@ -12,6 +13,8 @@ function tipped(target: EventTarget | null): HTMLElement | null {
 
 interface Tip {
     readonly text: string
+    /** What does the same from the keyboard. */
+    readonly keys: string | undefined
     /** What it is about has something above it that matters more than what is under it. */
     readonly isBelow: boolean
 }
@@ -40,6 +43,7 @@ function createTip(say: Say) {
             element.style.setProperty('anchor-name', '--tip')
             say({
                 text: element.dataset.tip ?? '',
+                keys: element.dataset.keys,
                 isBelow: element.closest('header, [data-tips-below]') !== null,
             })
         },
@@ -97,7 +101,7 @@ function watch(say: Say): () => void {
 
 /**
  * The words that explain a button, for the whole app at once: anything with a
- * `data-tip` gets one. A single listener costs a wall of a thousand pictures
+ * `data-tip` gets one, with the keys from its `data-keys`. A single listener costs a wall of a thousand pictures
  * nothing, where a tooltip per button would.
  */
 export function Tips() {
@@ -115,6 +119,9 @@ export function Tips() {
             key={tip.text}
         >
             {tip.text}
+            {tip.keys === undefined ? null : (
+                <span className="ms-2 text-white/65">{keysHere(tip.keys)}</span>
+            )}
         </div>
     )
 }

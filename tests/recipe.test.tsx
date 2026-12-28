@@ -8,6 +8,8 @@ import { referenceImage } from './model-request'
 const RECIPE = '[data-bar] [aria-label^="Model, shape"]'
 const chosen = () => find(RECIPE).ariaLabel?.replace(/^.*now /u, '')
 
+const has = (name: string) => document.body.textContent?.includes(name)
+
 /** Opens the panel and searches it. */
 async function look(name: string) {
     await run(() => find(RECIPE).click())
@@ -43,4 +45,16 @@ test('a model for videos leaves the pictures that are compared alone', async () 
     await strike('Enter')
     await press('Picture')
     expect(chosen()).toBe('Nano Banana 3, Nano Banana Pro')
+})
+
+test('the keys open the panel on its search, and older models wait behind one row', async () => {
+    await strike('p', { metaKey: true })
+    expect(document.activeElement?.ariaLabel).toBe('Find a model')
+    expect(has('Nano Banana 2')).toBe(false)
+
+    const row = [...document.querySelectorAll('button')].find(({ textContent }) =>
+        /^\d+ older models/u.test(textContent ?? ''),
+    )
+    await run(() => row?.click())
+    expect(has('Nano Banana 2')).toBe(true)
 })

@@ -133,6 +133,14 @@ export async function createRunwayTask(
     return task.id
 }
 
+/** Asks Runway to stop with a task. It says nothing back that anyone waits for. */
+export async function cancelRunwayTask(apiKey: string, taskId: string): Promise<void> {
+    await httpFetch(`${API_ROOT}/tasks/${taskId}`, {
+        method: 'DELETE',
+        headers: headersFor(apiKey),
+    })
+}
+
 function toFailure({ failureCode = '' }: RunwayTask): GenerationError {
     if (failureCode.includes('SAFETY')) {
         return moderationError('Runway')

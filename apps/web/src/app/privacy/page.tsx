@@ -11,7 +11,7 @@ const { description, path } = PAGES.privacy
 export const metadata = pageMetadata(path, 'Privacy and terms', description)
 
 /** The day the text of this page last changed. */
-const CHANGED = '2026-12-25'
+const CHANGED = '2026-12-28'
 
 /** The day this page and the makers' terms it quotes were last read side by side. */
 const CHECKED = '2026-12-22'
@@ -103,9 +103,20 @@ export default function PrivacyPage() {
                     You can erase all of it in Settings. The files in your folder then go to the
                     trash.
                 </p>
+                <p>The app asks GitHub if there is a new version.</p>
+            </PageSection>
+
+            <PageSection title="What the app tells us">
                 <p>
-                    The app has no analytics. It asks GitHub if there is a new version and sends us
-                    nothing.
+                    The app counts how it is used with PostHog, on servers in the EU. That is the
+                    pages you open, the shortcuts you press, the models and sizes you pick, what a
+                    run cost and if it failed, what you save, copy, like or delete, which makers you
+                    have a key of, which agents you connect, and your version and operating system.
+                    It goes under a random ID. PostHog gets your IP address, as any host does.
+                </p>
+                <p>
+                    Your prompts, pictures, keys and file names are never in it. You can turn it off
+                    in Settings, under General. That deletes the ID from your computer too.
                 </p>
             </PageSection>
 

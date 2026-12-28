@@ -3,7 +3,6 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { runGeneration } from '../packages/ui/src/features/generate/engine'
 import { GenerationError } from '../packages/ui/src/features/generate/errors'
 import { verifyConnection } from '../packages/ui/src/features/keys/verify-connection'
-import { PROFILE_KEY } from '../packages/ui/src/features/profile/use-profile'
 import { closeApp, find, openApp, press, run, strike, type, vaultWith } from './app'
 
 /**
@@ -40,13 +39,6 @@ async function sendAndPaste(key: string) {
     type(KEY_FIELD, key)
     await press('Connect')
 }
-
-test('a stored name is greeted', async () => {
-    localStorage.setItem(PROFILE_KEY, JSON.stringify({ name: 'Robin' }))
-    await openApp()
-
-    expect(document.body.textContent).toContain('What will you create today, Robin?')
-})
 
 test('the first send asks for a key and starts by itself once there is one', async () => {
     await sendAndPaste('AIza-not-a-real-key')

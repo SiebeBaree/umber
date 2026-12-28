@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { useAttempt } from '../../lib/use-attempt'
+import { track } from '../analytics/track'
 import type { ProviderId } from '../create/catalog'
 import type { KeyProvider, NewConnection } from './key-providers'
 import { useKeys } from './keys-context'
@@ -40,6 +41,7 @@ function useSave(onSaved?: OnSaved) {
             return failed('The key could not be saved on this device. Try again.')
         }
 
+        track({ event: 'key_added', seller: providerId })
         onSaved?.(providerId)
 
         return IDLE
@@ -65,6 +67,7 @@ export function useConnectCheck(onSaved?: OnSaved) {
         }
 
         if (!verdict.ok) {
+            track({ event: 'key_refused', seller: provider.id })
             setCheck(failed(verdict.message))
         } else if (verdict.warning === undefined) {
             setCheck(await save(connection))

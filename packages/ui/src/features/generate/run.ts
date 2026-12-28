@@ -1,9 +1,10 @@
-import { saveCreations, saveFailure } from '../gallery/creations-db'
+import { saveCreations } from '../gallery/creations-db'
 import { toCreation, type CreationRecord } from '../gallery/records'
 import { runGeneration, type EngineRequest } from './engine'
 import { AccessError, GenerationError, LostTouchError, messageOf } from './errors'
 import { inTurn, type FinishedJob, type RunFiles, type RunningJob } from './job'
 import { removePendingRun, savePendingRun } from './pending-runs'
+import { quietly, recordFailure, type RunFailure } from './record-failure'
 
 /**
  * One run from end to end: credentials, the provider call and the gallery write.
@@ -11,9 +12,9 @@ import { removePendingRun, savePendingRun } from './pending-runs'
  * together.
  */
 
-type CredentialsOf = (providerId: string) => Promise<Readonly<Record<string, string>> | null>
+export type CredentialsOf = (providerId: string) => Promise<Readonly<Record<string, string>> | null>
 
-interface RunResult {
+export interface RunResult {
     readonly outcome: FinishedJob
     /**
      * One sentence per output that was asked for and did not arrive, where at
@@ -187,17 +188,15 @@ interface RunEffects {
     readonly accepted: () => void
     /** The run landed. */
     readonly settle: (result: RunResult) => void
-    /** The run made nothing at all, for this reason. Nobody hears it of one that has nowhere to land. */
-    readonly fail: (reason: string) => void
+    /**
+     * The run made nothing at all, for this reason. `charged` is null while the seller
+     * may still make it. Nobody hears it of one that has nowhere to land.
+     */
+    readonly fail: (reason: string, charged: RunFailure['charged'] | null) => void
     /** The results are in the gallery, exactly as given here. */
     readonly onStored: (outputs: FinishedJob['outputs']) => void
     /** Whether the run still has somewhere to land. Checked right before anything about it is stored. */
     readonly wanted: () => boolean
-}
-
-/** Bookkeeping that must never turn a finished render into a failed one. */
-function quietly(work: Promise<unknown>): void {
-    void work.catch(() => null)
 }
 
 /** Quitting is only safe once the ticket is really written down, so that is when it counts. */
@@ -210,36 +209,6 @@ async function keepTicket(
         await savePendingRun({ id: job.id, job, ticket })
         accepted()
     }
-}
-
-/** A run that made nothing: why, and whether the provider may bill for it all the same. */
-interface RunFailure {
-    readonly error: string
-    readonly charged: 'no' | 'maybe'
-}
-
-/**
- * Writes down a run that made nothing, and returns what to tell its owner.
- * `kept` is whether its ticket stays, because the provider may still be working on it.
- */
-function recordFailure(
-    job: RunningJob,
-    error: unknown,
-    { charged, kept }: Pick<RunFailure, 'charged'> & { readonly kept: boolean },
-): string {
-    const reason = messageOf(error)
-
-    // Asked for again when its key comes back or the next time Umber starts.
-    if (kept) {
-        return `${reason} Umber looks for the video again when you reopen it.`
-    }
-
-    const { askedAt: createdAt, id, modelId, modelName, via } = job
-    const failure = { reason, charged }
-    quietly(removePendingRun(id))
-    quietly(saveFailure({ id, modelId, modelName, via, createdAt, failure }))
-
-    return reason
 }
 
 /** Runs the job and routes its outcome back into whatever state owns it. */
@@ -280,13 +249,14 @@ export async function launchRun(
     } catch (error: unknown) {
         const lost = error instanceof LostTouchError
         const kept = ticket !== undefined && !lastTry && (lost || error instanceof AccessError)
-        // Nobody can tell when the connection drops halfway.
-        const charged = taken || lost ? 'maybe' : 'no'
+        // Nobody can tell when the connection drops halfway, or when Umber itself trips.
+        const isKnown = error instanceof GenerationError && !lost
+        const charged = taken || !isKnown ? 'maybe' : 'no'
         if (!effects.wanted()) {
             return { error: messageOf(error), charged }
         }
         const reason = recordFailure(job, error, { charged, kept })
-        effects.fail(reason)
+        effects.fail(reason, kept ? null : charged)
         return { error: reason, charged }
     }
 }

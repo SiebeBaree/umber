@@ -1,5 +1,6 @@
 import { useState } from 'react'
 
+import { track } from '../analytics/track'
 import { ProviderMark } from '../create/catalog/provider-mark'
 import { findKeyProvider, KEY_PROVIDERS, type KeyProvider } from '../keys/key-providers'
 import { useKeys } from '../keys/keys-context'
@@ -38,6 +39,7 @@ function Connected({ provider: { id, name, unlocks } }: { readonly provider: Key
         try {
             const credentials = await keys.credentials(id)
             await keys.remove(id)
+            track({ event: 'key_removed', seller: id })
             tell(credentials)
         } catch {
             notify({ title: 'The key could not be removed', body: 'Try again.' })

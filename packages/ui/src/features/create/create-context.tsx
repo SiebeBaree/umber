@@ -4,20 +4,17 @@ import { requiredContext } from '../../lib/required-context'
 import { useLast } from '../../lib/use-last'
 import { useLatest } from '../../lib/use-latest'
 import { useWhen } from '../../lib/use-when'
-import { useGallery } from '../gallery/gallery-context'
 import type { Creation } from '../gallery/records'
-import { jobsOf, runSlots } from '../gallery/slots'
-import { firstsOf } from '../gallery/versions'
-import { useGeneration } from '../generate/generation-context'
 import { useGo, useWhere, type Where } from '../navigation/where'
 import type { Notice } from '../notifications/notifications-context'
-import { againChoices, editChoices } from './settings/choices-of'
-import type { Choices } from './settings/schema'
+import { editChoices } from './settings/choices-of'
 import { useStoredSettings } from './settings/use-stored-settings'
 import { useComposer, type Composer } from './use-composer'
-import { contentsOf, isBlank, NEW, useDrafts, type Draft } from './use-drafts'
-import { useSend, type Sending } from './use-send'
+import { contentsOf, isBlank, NEW, useDrafts, type Contents, type Draft } from './use-drafts'
+import { useRun } from './use-run'
+import { useSend, type Sendable, type Sending } from './use-send'
 import { useReplace, useStarts, type Starts } from './use-starts'
+import { useStoppable } from './use-stoppable'
 
 /**
  * What an empty prompt says, and what it is filled with when someone presses send
@@ -37,7 +34,7 @@ function composedAt(where: Where): string | null {
 
 interface CreateApi extends Starts {
     readonly composer: Composer
-    readonly sending: Sending
+    readonly sending: Sendable
     readonly placeholder: string
     /** What is in the bar of one picture. */
     readonly draftAbout: (creation: Creation) => Draft
@@ -50,50 +47,30 @@ const [CreateContext, useCreate] = requiredContext<CreateApi>('the composer')
 
 export { useCreate }
 
-/** The run on show, if there is one: what it was asked for, and whether nothing came of it. */
-function useRun(place: string, usual: Choices) {
-    const { jobs } = useGeneration()
-    const gallery = useGallery()
-    const all = [...jobsOf(place, jobs), ...firstsOf(place, gallery)]
-    const [asked] = all
-    const [, ...compared] = new Set(all.map(({ modelId }) => modelId))
-
-    return {
-        // For one from before Umber started, or of an agent. What was sent from here is known in full.
-        usual: asked && {
-            words: asked.prompt,
-            mode: asked.kind,
-            choices: againChoices(asked, usual),
-            compared,
-        },
-        isEmpty:
-            place !== NEW &&
-            gallery.state !== 'reading' &&
-            runSlots(place, jobs, gallery).length === 0,
-    }
-}
-
-type GiveBack = (run: string, place: string) => Notice['action']
+type GiveBack = (what: Contents | string, place: string) => Notice['action']
 
 /**
- * Brings what a run could not make back to a bar. When there is something else in
+ * Brings what a run could not make back to a bar: that of a run by its id, or the
+ * contents themselves. When there is something else in
  * it by now, that stays, and the notice about the run offers to replace it.
  */
 function useGiveBack({ at }: ReturnType<typeof useDrafts>): GiveBack {
     const replace = useReplace()
-    const putBack = useLatest((run: string, place: string) =>
-        replace(at(place), contentsOf(at(run))),
+    const contents = (what: Contents | string) =>
+        contentsOf(typeof what === 'string' ? at(what) : what)
+    const putBack = useLatest((what: Contents | string, place: string) =>
+        replace(at(place), contents(what)),
     )
 
-    return useLatest((run, place) => {
+    return useLatest((what, place) => {
         const bar = at(place)
         const isFree = isBlank(bar)
 
         if (isFree) {
-            bar.change(contentsOf(at(run)))
+            bar.change(contents(what))
         }
 
-        return isFree ? undefined : { label: 'Use these words', run: () => putBack(run, place) }
+        return isFree ? undefined : { label: 'Use these words', run: () => putBack(what, place) }
     })
 }
 
@@ -146,7 +123,12 @@ export function CreateProvider({ children }: { readonly children: ReactNode }) {
     const run = useRun(place, { image, video })
     const composer = useComposer(drafts.at(place, run.usual))
     const placeholder = composer.draft.pictures.length === 0 ? EXAMPLE : EXAMPLE_WITH_PICTURES
-    const sending = useRuns(composer, giveBack, placeholder)
+    const { draft } = composer
+    const sending = useStoppable(useRuns(composer, giveBack, placeholder), {
+        jobs: draft.isUntouched ? run.running : [],
+        // A page that keeps something keeps its words as well.
+        onStop: () => (run.hasMade ? undefined : giveBack(draft, NEW)),
+    })
     const starts = useStarts(drafts.at(NEW))
 
     useWhen(run.isEmpty && here === place, () => go.to({ page: 'new' }, { replace: true }))

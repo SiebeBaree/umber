@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react'
 
+import type { AnalyticsBridge } from '../analytics/contract'
 import type { LibraryBridge } from '../library/contract'
 
 /**
@@ -12,6 +13,8 @@ export interface Host {
     readonly version?: string | undefined
     /** Whether the window's own buttons are painted over the app, as macOS does. */
     readonly overlaidWindowControls?: boolean | undefined
+    /** How Umber is used, for its makers. Someone can turn it off. */
+    readonly analytics?: AnalyticsBridge | undefined
     /** Copies of every creation in a normal folder. */
     readonly library?: LibraryBridge | undefined
     /**

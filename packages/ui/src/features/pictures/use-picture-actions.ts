@@ -2,6 +2,8 @@ import { canvasOf } from '../../lib/canvas-of'
 import { mediaExtension } from '../../lib/media'
 import { countOf } from '../../lib/picture-count'
 import { saveFile } from '../../lib/save-file'
+import { track } from '../analytics/track'
+import { aboutPictures } from '../gallery/about-pictures'
 import type { Creation } from '../gallery/records'
 import { useGalleryWrites } from '../gallery/use-gallery-writes'
 import { useHost } from '../host/host-context'
@@ -108,6 +110,11 @@ function useSaveCopies() {
                 action: { label: 'Show', run: () => void library.showCopy(place) },
             })
 
+            track({
+                event: 'picture_saved',
+                ...aboutPictures(creations.filter((creation) => !left.includes(creation))),
+            })
+
             return left
         } catch {
             notify({ title: 'Umber could not save there', body: 'Pick another place.' })
@@ -124,17 +131,27 @@ export function usePictureActions(): PictureActions {
     const { notify } = useNotifications()
     const saveInApp = useSaveCopies()
 
-    const copy = async ({ image }: Creation) => {
+    const copy = async (creation: Creation) => {
+        const { image } = creation
+
         try {
             await navigator.clipboard.write([new ClipboardItem({ 'image/png': asPng(image) })])
             notify({ title: 'Copied', lifetime: BRIEF_MS })
+            track({ event: 'picture_copied', ...aboutPictures([creation]) })
         } catch {
             notify({ title: 'Umber could not copy this picture', body: 'Try again.' })
         }
     }
 
     return {
-        like: ({ favorite, id }) => void patch([id], { favorite: favorite ? undefined : true }),
+        like: (creation) => {
+            const { favorite, id } = creation
+            void patch([id], { favorite: favorite ? undefined : true })
+
+            if (!favorite) {
+                track({ event: 'picture_favourited', ...aboutPictures([creation]) })
+            }
+        },
         copy: (creation) => void copy(creation),
         save: (creations) => {
             if (library !== undefined) {

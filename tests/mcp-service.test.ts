@@ -43,6 +43,7 @@ const keys: KeysApi = {
 const generation: GenerationApi = {
     jobs: [],
     running: 0,
+    stop: vi.fn(),
     clear: vi.fn(),
     forgetFailures: vi.fn(),
     start: (input) => launchRun({ job: newJob(input), files: input }, credentials, effects),

@@ -196,6 +196,11 @@ interface ModelBase {
         /** Catalog id of the model to use instead. */
         readonly replacedBy: string
     }
+    /**
+     * Catalog id of the version that came after this one, whatever it costs. The list
+     * of models folds this one away for it, and it still runs like any other.
+     */
+    readonly succeededBy?: string
     /** One sentence for a restriction the maker sets, like a place it may not be used. */
     readonly restriction?: string
     /** What it does best, in 2 to 5 words. Only on models worth recommending. */

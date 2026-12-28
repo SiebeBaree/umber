@@ -47,6 +47,12 @@ Notarization adds a few minutes per architecture, so a macOS release job runs no
 
 **Linux.** Nothing to sign. AppImages can be GPG signed but effectively nothing verifies the signature.
 
+## Analytics
+
+The app reports how it is used to PostHog in the EU, until someone turns that off in Settings. [`contract.ts`](../packages/ui/src/features/analytics/contract.ts) lists what it can send. The project key comes from the repository variable `POSTHOG_KEY` at build time. A build without it sends nothing and has no switch in Settings, and neither does a development build.
+
+Turn on "Discard client IP data" in that PostHog project. When the list of events changes, change the privacy page with it.
+
 ## Verifying an update
 
 Run `pnpm check` for the updater lifecycle, renderer state tests and build checks. Package locally with signing discovery disabled and publishing off to inspect `app-update.yml` and the runtime dependencies without touching installed copies.

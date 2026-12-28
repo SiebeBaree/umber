@@ -2,6 +2,7 @@ import { RouterProvider } from '@tanstack/react-router'
 import { useState } from 'react'
 
 import { AppProviders } from './app-providers'
+import { setTracker } from './features/analytics/track'
 import type { Host } from './features/host/host-context'
 import type { KeyVault } from './features/keys/vault'
 import type { McpBridge } from './features/mcp/contract'
@@ -40,20 +41,21 @@ interface AppProps {
  * All props are read once, when the component first mounts: they describe the
  * host shell, which cannot change while the app is running.
  */
-export function App({ transport, ...host }: AppProps) {
+export function App({ transport, ...shell }: AppProps) {
     const [router] = useState(createUmberRouter)
 
     // Installed before anything renders, so the first generation already goes
-    // through the shell's network path. A singleton rather than context: the
-    // transport describes the host, which cannot change while the app runs.
+    // through the shell's network path. Singletons rather than context: they
+    // describe the host, which cannot change while the app runs.
     useState(() => {
         setHttpTransport(transport)
+        setTracker(shell.host?.analytics?.track)
 
         return null
     })
 
     return (
-        <AppProviders {...host}>
+        <AppProviders {...shell}>
             <RouterProvider router={router} />
         </AppProviders>
     )

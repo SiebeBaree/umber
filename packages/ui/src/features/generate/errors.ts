@@ -27,6 +27,9 @@ export class LostTouchError extends GenerationError {}
  */
 export class AccessError extends GenerationError {}
 
+/** The maker will not make this, whatever the key. */
+export class RefusedError extends GenerationError {}
+
 /**
  * One network-failure sentence, phrased the same for every provider. `cause` is
  * what the request broke on. One that never left is an ordinary failure, because
@@ -97,8 +100,8 @@ export function unexpectedError(providerName: string, status: number): Generatio
  * own wording for this ranges from a policy id to a bare `content_violation`,
  * and none of it says the one useful thing: try describing it another way.
  */
-export function moderationError(providerName: string): GenerationError {
-    return new GenerationError(
+export function moderationError(providerName: string): RefusedError {
+    return new RefusedError(
         `${providerName} would not make this one. The prompt goes against their content rules, so try describing it differently.`,
     )
 }

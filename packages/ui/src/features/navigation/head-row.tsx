@@ -25,5 +25,5 @@ export function HeadRow({ children, hidden = false }: HeadRowProps) {
 export function Back() {
     const { back } = useGo()
 
-    return <IconButton icon={ArrowLeft} iconSize={19} label="Back" onClick={back} />
+    return <IconButton icon={ArrowLeft} iconSize={19} keys="Esc" label="Back" onClick={back} />
 }

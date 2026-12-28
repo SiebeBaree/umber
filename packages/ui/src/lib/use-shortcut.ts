@@ -1,5 +1,7 @@
 import { useEffect, useEffectEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 
+import { track } from '../features/analytics/track'
+
 /**
  * Keyboard shortcuts, declared where the state they drive lives: the navigation
  * bindings sit in the shell, the composer's in the composer, the gallery's in
@@ -105,11 +107,16 @@ export function onEscape(cancel: () => void) {
 }
 
 /** A question over the page takes every key, and an open panel the bare ones that are pressed in it. */
-function isTaken({ target }: KeyboardEvent, { meta }: Shortcut): boolean {
+export function isTaken({ target }: KeyboardEvent, { meta }: Shortcut): boolean {
     return (
         document.querySelector('[data-question]') !== null ||
         (meta !== true && target instanceof Element && target.closest('[role=dialog]') !== null)
     )
+}
+
+/** "meta+shift+z", the same on every system. */
+function spelledOut({ key, meta, shift }: Shortcut): string {
+    return [meta && 'meta', shift && 'shift', key.toLowerCase()].filter(Boolean).join('+')
 }
 
 /**
@@ -130,6 +137,10 @@ export function useShortcut(shortcut: Shortcut, handler: () => void, enabled = t
                 // browser window, and `/` opens quick-find in some builds.
                 event.preventDefault()
                 run()
+
+                if (!event.repeat) {
+                    track({ event: 'shortcut_used', keys: spelledOut(shortcut) })
+                }
             }
         }
 
