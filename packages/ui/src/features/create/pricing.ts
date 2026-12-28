@@ -109,3 +109,8 @@ export function formatCost(amount: number | null): string {
 
     return `${isExact ? '' : '~'}$${rounded.toFixed(2)}`
 }
+
+/** "about $0.13", for a price in a sentence. */
+export function spelled(price: string): string {
+    return price.replace('~', 'about ').replace('<', 'less than ')
+}

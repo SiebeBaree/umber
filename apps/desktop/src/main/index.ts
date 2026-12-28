@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, ipcMain, session, shell, type Event } from 'electron'
 
 import { RUNS_AT_RISK_CHANNEL } from '../shared/bridge'
+import { registerAnalyticsIpc } from './analytics-ipc'
 import { rendererOnly, trustRendererUrl } from './ipc-guard'
 import { registerLibraryIpc } from './library'
 import { registerMcpIpc } from './mcp'
@@ -130,6 +131,7 @@ async function start(): Promise<void> {
     registerOpenRouterIpc()
     registerUpdatesIpc()
     registerQuitIpc()
+    await registerAnalyticsIpc()
     await registerLibraryIpc()
     mcp = await registerMcpIpc()
     createMainWindow()

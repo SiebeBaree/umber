@@ -1,3 +1,4 @@
+import type { AnalyticsBridge } from '@umber/ui/analytics'
 import type { LibraryBridge } from '@umber/ui/library'
 import type { McpBridge } from '@umber/ui/mcp'
 import type { UpdateChecker } from '@umber/ui/updates'
@@ -130,6 +131,13 @@ export const LIBRARY_CHANNELS = {
     showCopy: 'umber:library:show-copy',
 } as const
 
+export const ANALYTICS_CHANNELS = {
+    isOn: 'umber:analytics:is-on',
+    setOn: 'umber:analytics:set-on',
+    track: 'umber:analytics:track',
+    forget: 'umber:analytics:forget',
+} as const
+
 export const OPENROUTER_CHANNEL = 'umber:openrouter:sign-in'
 
 /**
@@ -142,6 +150,7 @@ export const RUNS_AT_RISK_CHANNEL = 'umber:runs-at-risk'
 
 export interface UmberBridge {
     readonly mcp?: McpBridge
+    readonly analytics: AnalyticsBridge
     readonly library: LibraryBridge
     /** Opens OpenRouter in the browser. Calling it again ends the try before it. */
     signInToOpenRouter(): Promise<SignInDto>

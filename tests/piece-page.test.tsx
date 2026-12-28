@@ -19,6 +19,9 @@ const isLayer = (prompt: string) =>
 const changing = () =>
     [...document.querySelectorAll('[data-picture] li')].map((line) => line.textContent)
 
+const liftM = () =>
+    run(() => window.dispatchEvent(new KeyboardEvent('keyup', { key: 'm', bubbles: true })))
+
 async function change(words: string) {
     type('textarea', words)
     find('textarea').focus()
@@ -119,4 +122,21 @@ test('a change that lands while someone looks at another picture is told', async
 
     await press('Open', notice())
     expect(at()).not.toBe('#/gallery/elk')
+})
+
+test('holding M shows the original, and a tap on it is a letter', async () => {
+    await saveCreations([record('snow', { rootId: 'owl', parentId: 'owl', version: 2 })])
+    closeApp()
+    await openApp('/gallery/snow', { vault: vaultWith(['google']) })
+    expect(isLayer('owl')).toBe(false)
+
+    await strike('m')
+    await vi.waitFor(() => expect(isLayer('owl')).toBe(true))
+    await liftM()
+    await vi.waitFor(() => expect(isLayer('owl')).toBe(false))
+    expect(find<HTMLTextAreaElement>('textarea').value).toBe('')
+
+    await strike('m')
+    await liftM()
+    expect(find<HTMLTextAreaElement>('textarea').value).toBe('m')
 })

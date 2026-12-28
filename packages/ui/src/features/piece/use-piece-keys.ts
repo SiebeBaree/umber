@@ -4,8 +4,8 @@ import { usePictureActions } from '../pictures/use-picture-actions'
 import { usePicks } from '../run/use-picks'
 import type { Piece } from './use-piece'
 
-const PREVIOUS: Shortcut = { key: 'ArrowLeft', repeats: true }
-const NEXT: Shortcut = { key: 'ArrowRight', repeats: true }
+export const PREVIOUS: Shortcut = { key: 'ArrowLeft', repeats: true }
+export const NEXT: Shortcut = { key: 'ArrowRight', repeats: true }
 const OLDER: Shortcut = { key: 'ArrowUp' }
 const NEWER: Shortcut = { key: 'ArrowDown' }
 const FILL: Shortcut = { key: ' ' }

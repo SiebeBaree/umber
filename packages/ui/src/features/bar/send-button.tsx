@@ -1,10 +1,24 @@
-import { ArrowUp, RefreshCw } from 'lucide-react'
+import { ArrowUp, RefreshCw, Square } from 'lucide-react'
 
 import { cn } from '../../lib/cn'
 import { onSingleClick } from '../../lib/single-click'
-import { formatCost } from '../create/pricing'
+import { formatCost, spelled } from '../create/pricing'
 import type { Composer } from '../create/use-composer'
-import { spelled, totalOf, type Sending } from '../create/use-send'
+import { totalOf, type Sending } from '../create/use-send'
+
+/** Stands where the price was for as long as there is something to call off. */
+export function StopButton({ onStop }: { readonly onStop: () => void }) {
+    return (
+        <button
+            className="press flex h-9.5 items-center gap-2 rounded-tile bg-ink px-3.5 font-semibold text-white"
+            onClick={onSingleClick(onStop)}
+            type="button"
+        >
+            <Square aria-hidden className="fill-current" size={13} />
+            Stop
+        </button>
+    )
+}
 
 interface SendButtonProps {
     readonly composer: Composer
@@ -30,7 +44,8 @@ export function SendButton({ composer: { draft, offers }, isBig, sending }: Send
                     : 'bg-accent text-white shadow-raised hover:bg-accent-strong',
                 sending.blocker !== null && 'opacity-45',
             )}
-            data-tip={sending.blocker ?? (isAgain ? 'Make it again' : undefined)}
+            data-keys={sending.blocker === null ? '↵' : undefined}
+            data-tip={sending.blocker ?? (isAgain ? 'Make it again' : 'Make')}
             onClick={onSingleClick(sending.send)}
             type="button"
         >

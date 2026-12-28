@@ -139,7 +139,6 @@ export function clipLengths(model: VideoModel): readonly number[] {
 
 /** What to know before you buy from a seller. */
 export const SELLER_NOTES: Readonly<Partial<Record<ProviderId, string>>> = {
-    openrouter: 'OpenRouter adds a fee when you buy credit. $5 of credit costs $5.80.',
     runway: 'Runway sells credit from $10.',
     kuaishou: 'Kling sells prepaid packages. A Runway key runs most Kling models too.',
     bytedance:

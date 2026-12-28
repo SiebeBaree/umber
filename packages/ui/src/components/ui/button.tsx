@@ -62,12 +62,14 @@ interface IconButtonProps extends Omit<ComponentProps<'button'>, 'aria-label' | 
     readonly icon: LucideIcon
     /** What it does. Read out loud, and shown to whoever rests the pointer on it. */
     readonly label: string
+    /** The shortcut for it, as a Mac writes it. Shown with the label. */
+    readonly keys?: string | undefined
     readonly iconSize?: number
 }
 
-export function IconButton({ icon: Icon, iconSize = 18, label, ...rest }: IconButtonProps) {
+export function IconButton({ icon: Icon, iconSize = 18, keys, label, ...rest }: IconButtonProps) {
     return (
-        <Button aria-label={label} data-tip={label} look="icon" {...rest}>
+        <Button aria-label={label} data-keys={keys} data-tip={label} look="icon" {...rest}>
             <Icon aria-hidden size={iconSize} />
         </Button>
     )

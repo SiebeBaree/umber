@@ -46,7 +46,7 @@ export function Pages({ isFull, onFill, picture, where }: PagesProps) {
             {where.page === 'gallery' ? (
                 <GalleryPage open={creation?.id} />
             ) : (
-                <RunPage isAway={creation !== undefined} key={where.run} run={where.run} />
+                <RunPage key={where.run} open={creation?.id} run={where.run} />
             )}
             {creation === undefined ? null : (
                 <PiecePage

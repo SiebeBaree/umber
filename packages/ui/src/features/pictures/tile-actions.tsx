@@ -33,10 +33,12 @@ export function LikeButton({
     className,
     creation,
     iconSize,
+    keys,
 }: {
     readonly creation: Creation
     readonly className?: string
     readonly iconSize?: number
+    readonly keys?: string
 }) {
     const { like } = usePictureActions()
     const button = useRef<HTMLButtonElement>(null)
@@ -65,6 +67,7 @@ export function LikeButton({
             )}
             data-tip={isLiked ? 'Not a favourite any more' : 'Favourite'}
             icon={Heart}
+            keys={keys}
             label="Favourite"
             onClick={() => like(creation)}
             ref={button}

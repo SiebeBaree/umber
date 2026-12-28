@@ -3,10 +3,14 @@ import type { RefObject } from 'react'
 import { useOnLeave } from '../../lib/use-on-leave'
 import { useCreate } from '../create/create-context'
 import { useComposer } from '../create/use-composer'
+import { isBlank } from '../create/use-drafts'
 import { useSend } from '../create/use-send'
+import { useStoppable } from '../create/use-stoppable'
 import { useGallery } from '../gallery/gallery-context'
 import type { Creation } from '../gallery/records'
+import { runningFor } from '../gallery/slots'
 import { nextVersion, rootOf } from '../gallery/versions'
+import { useGeneration } from '../generate/generation-context'
 import { frameOf } from '../pictures/clip-frame'
 import { fileOf } from '../pictures/files'
 import { Still } from '../pictures/still'
@@ -46,6 +50,7 @@ interface PieceBarProps {
 /** Changes the picture that is open. Whatever comes back is its next version. */
 export function PieceBar({ creation, field, isAway, picture }: PieceBarProps) {
     const { giveBack } = useCreate()
+    const { jobs } = useGeneration()
     const composer = usePieceComposer(creation, picture)
     const { draft } = composer
     const { choices, mode } = draft
@@ -61,6 +66,10 @@ export function PieceBar({ creation, field, isAway, picture }: PieceBarProps) {
         },
         onNothing: (run) => giveBack(run, creation.id),
     })
+    const stoppable = useStoppable(sending, {
+        jobs: isBlank(draft) ? runningFor(creation, jobs) : [],
+        onStop: ([{ runId }]) => giveBack(runId, creation.id),
+    })
     useOnLeave(draft.leave)
 
     return (
@@ -71,7 +80,7 @@ export function PieceBar({ creation, field, isAway, picture }: PieceBarProps) {
             isAway={isAway}
             isBig={false}
             placeholder="What should change?"
-            sending={sending}
+            sending={stoppable}
         />
     )
 }

@@ -95,7 +95,13 @@ export function SelectionBar() {
                     <Act icon={ImagePlus} label="Use" onClick={andClear(() => take(selected))} />
                     <InFolder />
                     <Save />
-                    <Act icon={Trash2} label="Delete" onClick={andClear(() => remove(ids))} />
+                    <Act
+                        data-keys="⌫"
+                        data-tip="Delete"
+                        icon={Trash2}
+                        label="Delete"
+                        onClick={andClear(() => remove(ids))}
+                    />
                 </>
             )}
             <IconButton className="size-9.5" icon={X} label="Clear" onClick={clear} />

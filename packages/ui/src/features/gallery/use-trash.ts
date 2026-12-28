@@ -1,9 +1,11 @@
 import { useRef } from 'react'
 
 import { pictureCount, wordFor } from '../../lib/picture-count'
+import { track } from '../analytics/track'
 import { useHost } from '../host/host-context'
 import { copyToLibrary, NOT_IN_FOLDER, STILL_IN_FOLDER } from '../library/save-to-library'
 import { PASSING_MS, undoWith, useNotifications } from '../notifications/notifications-context'
+import { aboutPictures } from './about-pictures'
 import type { Creations } from './use-creations'
 import { useGalleryWrites } from './use-gallery-writes'
 
@@ -136,6 +138,7 @@ export function useTrash({ kept }: Creations): Trash {
         }
 
         add({ ids, notice, filed: file(), onUndone })
+        track({ event: 'picture_deleted', ...aboutPictures(going) })
     }
 
     return {

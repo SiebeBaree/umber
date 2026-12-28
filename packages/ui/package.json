@@ -11,6 +11,7 @@
     "exports": {
         ".": "./src/index.ts",
         "./styles.css": "./src/styles.css",
+        "./analytics": "./src/features/analytics/contract.ts",
         "./catalog": "./src/features/create/catalog/index.ts",
         "./keys": "./src/features/keys/key-providers.ts",
         "./library": "./src/features/library/contract.ts",

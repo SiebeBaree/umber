@@ -7,14 +7,14 @@ import { useShortcut, type Shortcut } from '../../lib/use-shortcut'
 import { intakeSlot } from '../create/asset-fit'
 import type { Composer } from '../create/use-composer'
 import { useFileIntake } from '../create/use-file-intake'
-import type { Sending } from '../create/use-send'
+import type { Sendable } from '../create/use-send'
 import { useKeyAsk } from '../keys/key-ask-context'
 import { AddPicture } from './add-picture'
 import { Attached } from './attached'
 import { KeyAsk } from './key-ask'
 import { PromptField } from './prompt-field'
 import { Recipe } from './recipe'
-import { SendButton } from './send-button'
+import { SendButton, StopButton } from './send-button'
 import { useModelChoice, type ModelChoice } from './use-model-choice'
 import { useTall } from './use-tall'
 
@@ -47,7 +47,7 @@ interface ComposerBarProps {
     readonly composer: Composer
     /** Where the words are typed. */
     readonly field: Field
-    readonly sending: Sending
+    readonly sending: Sendable
     /** The one on New, with more space around everything. */
     readonly isBig: boolean
     /** Out of sight, where no key or file may reach it. */
@@ -57,7 +57,7 @@ interface ComposerBarProps {
     readonly before?: ReactNode
 }
 
-interface ButtonsProps extends Omit<ComposerBarProps, 'isAway' | 'placeholder'> {
+interface ButtonsProps extends Omit<ComposerBarProps, 'placeholder'> {
     readonly choice: ModelChoice
     /** In one line with the words, or under them. */
     readonly isTall: boolean
@@ -87,7 +87,7 @@ function Pictures({ composer, field }: Pick<ComposerBarProps, 'composer' | 'fiel
 
 /** What stands around the words, at both ends of the bar. */
 function Buttons(props: ButtonsProps) {
-    const { before, choice, composer, field, isBig, isTall, sending } = props
+    const { before, choice, composer, field, isAway, isBig, isTall, sending } = props
     const panel = panelOf(isBig, field)
     const place = cn(
         'flex',
@@ -103,15 +103,19 @@ function Buttons(props: ButtonsProps) {
                 <Pictures composer={composer} field={field} />
             </div>
             <div className={cn('col-start-3 -translate-x-(--dx) gap-1.5', place)}>
-                <Recipe choice={choice} composer={composer} panel={panel} />
-                <SendButton composer={composer} isBig={isBig} sending={sending} />
+                <Recipe choice={choice} composer={composer} isAway={isAway} panel={panel} />
+                {sending.stop === undefined ? (
+                    <SendButton composer={composer} isBig={isBig} sending={sending} />
+                ) : (
+                    <StopButton onStop={sending.stop} />
+                )}
             </div>
         </>
     )
 }
 
 /** The keys that work wherever someone is, for as long as the bar is there. */
-function useBarKeys({ draft }: Composer, { send }: Sending, isOn: boolean) {
+function useBarKeys({ draft }: Composer, { send }: Sendable, isOn: boolean) {
     const other = draft.mode === 'image' ? 'video' : 'image'
 
     useShortcut(SEND, send, isOn)
@@ -119,8 +123,8 @@ function useBarKeys({ draft }: Composer, { send }: Sending, isOn: boolean) {
 }
 
 /** Words, pictures, a recipe and a price: everything it takes to make something. */
-export function ComposerBar({ isAway, placeholder, ...buttons }: ComposerBarProps) {
-    const { composer, field, isBig, sending } = buttons
+export function ComposerBar({ placeholder, ...buttons }: ComposerBarProps) {
+    const { composer, field, isAway, isBig, sending } = buttons
     const { asked } = useKeyAsk()
     const { assets, draft } = composer
     const words = useTall(field, draft)

@@ -9,7 +9,7 @@ import { sellersOf } from '../keys/sellers'
 import { useGo } from '../navigation/where'
 import { PASSING_MS, useNotifications, type Notice } from '../notifications/notifications-context'
 import { MODELS_BY_MODE, type Model } from './catalog'
-import { formatCost } from './pricing'
+import { formatCost, spelled } from './pricing'
 import { runsFor } from './run-inputs'
 import type { Composer } from './use-composer'
 import type { PricedOffers } from './use-offers'
@@ -27,11 +27,6 @@ export function totalOf(offers: PricedOffers): number | null {
         (sum, { cost }) => (sum === null || cost === null ? null : sum + cost),
         0,
     )
-}
-
-/** "about $0.13", for a price in a sentence. */
-export function spelled(price: string): string {
-    return price.replace('~', 'about ').replace('<', 'less than ')
 }
 
 /** What the composer holds, as a run for each of its models. */
@@ -159,6 +154,12 @@ export interface Sending {
     /** Why pressing send would do nothing, or null when it would generate. */
     readonly blocker: string | null
     readonly send: () => void
+}
+
+/** Sending, or calling off what was sent. */
+export interface Sendable extends Sending {
+    /** Set while the bar has nothing new in it and what it was sent for is still being made. */
+    readonly stop: (() => void) | undefined
 }
 
 /** What someone hears when nothing is sent, or not yet. */

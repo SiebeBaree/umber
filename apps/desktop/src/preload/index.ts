@@ -1,9 +1,11 @@
+import type { AnalyticsEvent } from '@umber/ui/analytics'
 import type { LibraryFile } from '@umber/ui/library'
 import type { McpRequest, McpStatus } from '@umber/ui/mcp'
 import type { UpdateStatus } from '@umber/ui/updates'
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 
 import {
+    ANALYTICS_CHANNELS,
     BRIDGE_KEY,
     LIBRARY_CHANNELS,
     NET_CHANNEL,
@@ -62,6 +64,16 @@ const bridge: UmberBridge = {
                 void ipcRenderer.invoke(MCP_CHANNELS.ready, false).catch(() => {})
             }
         },
+    },
+    analytics: {
+        isOn: () => ipcRenderer.invoke(ANALYTICS_CHANNELS.isOn),
+        setOn: (on: boolean) => ipcRenderer.invoke(ANALYTICS_CHANNELS.setOn, on),
+        track: (event: AnalyticsEvent) => {
+            void ipcRenderer.invoke(ANALYTICS_CHANNELS.track, event).catch(() => {
+                /* Counting something never gets in the way of doing it. */
+            })
+        },
+        forget: () => ipcRenderer.invoke(ANALYTICS_CHANNELS.forget),
     },
     library: {
         folder: () => ipcRenderer.invoke(LIBRARY_CHANNELS.folder),

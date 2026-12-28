@@ -1,7 +1,19 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { saveCreations } from '../packages/ui/src/features/gallery/creations-db'
-import { closeApp, find, notice, openApp, press, record, run, strike, type, vaultWith } from './app'
+import {
+    closeApp,
+    find,
+    notice,
+    openApp,
+    press,
+    record,
+    run,
+    strike,
+    type,
+    vaultWith,
+    visit,
+} from './app'
 import { deliver } from './fake-engine'
 
 /** What someone sees of a run, on its own page and on that of another one. */
@@ -9,6 +21,8 @@ import { deliver } from './fake-engine'
 vi.mock('../packages/ui/src/features/generate/engine', () => import('./fake-engine'))
 
 const at = () => location.hash
+/** The model whose picture is on show, of a run with several. */
+const shown = () => find('[data-tip][data-keys][aria-pressed=true]').ariaLabel
 
 /** Sends it from New. Returns the page of the run. */
 async function send(prompt: string) {
@@ -60,4 +74,40 @@ test('a run that is done while another one is on screen is told', async () => {
 
     await press('Open', notice())
     expect(at()).toContain(fox)
+})
+
+test('models are compared in the same spot, by their digit or the arrows', async () => {
+    const both = { runId: 'both', prompt: 'a fox', kind: 'image' } as const
+    await saveCreations([
+        record('one', { ...both, createdAt: 2, modelName: 'Nano Banana Pro' }),
+        record('two', {
+            ...both,
+            createdAt: 1,
+            modelId: 'nano-banana-2',
+            modelName: 'Nano Banana 2',
+        }),
+    ])
+    closeApp()
+    await openApp('/run/both', { vault: vaultWith(['google']) })
+
+    expect(shown()).toBe('Nano Banana Pro')
+    await strike('2')
+    expect(shown()).toBe('Nano Banana 2')
+    await strike('ArrowRight')
+    expect(shown()).toBe('Nano Banana Pro')
+
+    // Whoever comes back from a picture finds that one.
+    await visit('/run/both/two')
+    await visit('/run/both')
+    expect(shown()).toBe('Nano Banana 2')
+})
+
+test('the digits work right after sending to several models', async () => {
+    await run(() => find('[data-bar] [aria-label^="Model, shape"]').click())
+    type('[aria-label="Find a model"]', 'nano')
+    await press('Compare with Nano Banana Pro')
+    await strike('Escape')
+    await send('a fox')
+    await strike('2')
+    expect(shown()).toBe('Nano Banana Pro')
 })

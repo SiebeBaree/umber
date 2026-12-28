@@ -1,6 +1,3 @@
-import { Download } from 'lucide-react'
-
-import { Button } from '../../components/ui/button'
 import { useSize } from '../../lib/use-size'
 import { useWhen } from '../../lib/use-when'
 import { isChoosing } from '../bar/is-choosing'
@@ -8,12 +5,13 @@ import { useCreate } from '../create/create-context'
 import { useGallery } from '../gallery/gallery-context'
 import { runSlots, type Slot } from '../gallery/slots'
 import { useGeneration } from '../generate/generation-context'
-import { Back, HeadRow } from '../navigation/head-row'
 import { useGo, useIsSheetUp } from '../navigation/where'
-import { usePictureActions } from '../pictures/use-picture-actions'
+import { Flip } from './flip'
 import { gridOf } from './grid'
+import { RunHead } from './run-head'
 import { RunTile } from './run-tile'
 import { usePicks } from './use-picks'
+import { useShown } from './use-shown'
 
 const GAP = 10
 
@@ -28,7 +26,6 @@ function Tiles({ isAway, onOpen, slots }: TilesProps) {
     const [area, size] = useSize<HTMLDivElement>()
     const ratios = slots.map(({ ratio }) => ratio)
     const boxes = size === null ? [] : gridOf(ratios, size, GAP)
-    const models = new Set(slots.map(({ creation, job }) => (creation ?? job).modelId))
 
     return (
         <div
@@ -46,13 +43,7 @@ function Tiles({ isAway, onOpen, slots }: TilesProps) {
                         key={slot.key}
                         style={{ left: box.x, top: box.y, width: box.width, height: box.height }}
                     >
-                        <RunTile
-                            at={at}
-                            isAlone={slots.length === 1}
-                            onOpen={onOpen}
-                            saysModel={models.size > 1}
-                            slot={slot}
-                        />
+                        <RunTile at={at} isAlone={slots.length === 1} onOpen={onOpen} slot={slot} />
                     </div>
                 )
             })}
@@ -62,21 +53,23 @@ function Tiles({ isAway, onOpen, slots }: TilesProps) {
 
 interface RunPageProps {
     readonly run: string
-    /** One of its pictures is open on top of it. */
-    readonly isAway: boolean
+    /** The one of its pictures that is open on top of it. */
+    readonly open: string | undefined
 }
 
-/** Everything one press of send made, next to each other. */
-export function RunPage({ isAway, run }: RunPageProps) {
+/** Everything one press of send made: next to each other, or one at a time when several models made it. */
+export function RunPage({ open: opened, run }: RunPageProps) {
+    const isAway = opened !== undefined
     const { jobs } = useGeneration()
     const gallery = useGallery()
     const { draft } = useCreate().composer
-    const { save } = usePictureActions()
     const go = useGo()
     const isHere = useIsSheetUp() && !isAway
     const slots = runSlots(run, jobs, gallery)
     const made = slots.flatMap(({ creation }) => creation ?? [])
     const only = slots.length === 1 ? made[0] : undefined
+    const isCompared = new Set(slots.map(({ creation, job }) => (creation ?? job).modelId)).size > 1
+    const { show, shown } = useShown(slots, opened, isHere && isCompared)
     const open = (id: string) => go.to({ page: 'run', run, piece: id })
 
     // The only picture of a run opens by itself, unless someone is busy with the next one already.
@@ -92,22 +85,16 @@ export function RunPage({ isAway, run }: RunPageProps) {
         if (creation !== undefined) {
             open(creation.id)
         }
-    }, isHere)
+    }, isHere && !isCompared)
 
     return (
         <>
-            {isAway ? null : (
-                <HeadRow>
-                    <Back />
-                    {made.length > 1 ? (
-                        <Button className="ms-auto" look="quiet" onClick={() => void save(made)}>
-                            <Download aria-hidden size={17} />
-                            Save all
-                        </Button>
-                    ) : null}
-                </HeadRow>
+            {isAway ? null : <RunHead made={made} shown={isCompared ? shown : undefined} />}
+            {isCompared && shown ? (
+                <Flip isAway={isAway} onOpen={open} onShow={show} shown={shown} slots={slots} />
+            ) : (
+                <Tiles isAway={isAway} onOpen={open} slots={slots} />
             )}
-            <Tiles isAway={isAway} onOpen={open} slots={slots} />
         </>
     )
 }

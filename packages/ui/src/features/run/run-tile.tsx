@@ -2,10 +2,8 @@ import { Copy, Download } from 'lucide-react'
 import { useState } from 'react'
 
 import { cn } from '../../lib/cn'
-import { ProviderMark } from '../create/catalog/provider-mark'
 import type { Creation } from '../gallery/records'
 import type { Slot } from '../gallery/slots'
-import type { RunningJob } from '../generate/job'
 import { Frame } from '../pictures/frame'
 import { OpenButton } from '../pictures/open-button'
 import { Photo } from '../pictures/photo'
@@ -48,33 +46,18 @@ function Actions({ creation }: { readonly creation: Creation }) {
     )
 }
 
-/** Which model it is of. */
-function ModelName({ by, id }: { readonly by: Creation | RunningJob; readonly id: string }) {
-    return (
-        <span className="pointer-events-none absolute top-2 left-2 flex h-7 max-w-[calc(100%-1rem)] items-center gap-1.5 rounded-tick bg-white/94 px-2 text-small font-semibold shadow-low group-has-data-flying/tile:hidden">
-            <ProviderMark className="size-3.75 shrink-0" provider={by.providerId} />
-            <span className="truncate" id={id}>
-                {by.modelName}
-            </span>
-        </span>
-    )
-}
-
 interface RunTileProps {
     readonly slot: Slot
     readonly at: number
     readonly onOpen: (id: string) => void
     /** With others beside it there is no room for a shadow. */
     readonly isAlone: boolean
-    /** Several models were asked, so it says which one this is. */
-    readonly saysModel: boolean
 }
 
 /** One picture of a run, or the place where it is waited for. */
-export function RunTile({ at, isAlone, onOpen, saysModel, slot }: RunTileProps) {
+export function RunTile({ at, isAlone, onOpen, slot }: RunTileProps) {
     const [launch] = useState(() => (slot.job ? launchFrom(at, slot.ratio) : undefined))
     const { creation, job, key } = slot
-    const nameId = `${key}-model`
 
     return (
         <>
@@ -92,15 +75,10 @@ export function RunTile({ at, isAlone, onOpen, saysModel, slot }: RunTileProps) 
             </Frame>
             {creation ? (
                 <>
-                    <OpenButton
-                        about={creation.prompt}
-                        aria-describedby={saysModel ? nameId : undefined}
-                        onClick={() => onOpen(creation.id)}
-                    />
+                    <OpenButton about={creation.prompt} onClick={() => onOpen(creation.id)} />
                     <Actions creation={creation} />
                 </>
             ) : null}
-            {saysModel ? <ModelName by={creation ?? job} id={nameId} /> : null}
         </>
     )
 }

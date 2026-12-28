@@ -13,6 +13,13 @@ const HEIGHT = 96
 /** How much of the page the strip takes, with the space beside it. */
 export const STRIP = WIDTH + 12
 
+/** How big a picture of this shape is in the strip. */
+export function stripSize(ratio: number) {
+    const width = Math.min(WIDTH, HEIGHT * ratio)
+
+    return { width, height: width / ratio }
+}
+
 /** The others of the same run, beside the open one. */
 export function Siblings({
     hidden,
@@ -31,28 +38,24 @@ export function Siblings({
             )}
             inert={hidden}
         >
-            {slots.map(({ creation, job, key, ratio }) => {
-                const width = Math.min(WIDTH, HEIGHT * ratio)
-
-                return (
-                    <div
-                        className="relative transition-[scale] duration-300 ease-spring hover:scale-105"
-                        key={key}
-                        style={{ width, height: width / ratio }}
-                    >
-                        <Frame className="rounded-tick" id={creation?.id ?? key} level="strip">
-                            {job ? <Waiting job={job} /> : <Photo creation={creation} />}
-                        </Frame>
-                        {creation === undefined ? null : (
-                            <OpenButton
-                                about={creation.prompt}
-                                className="rounded-tick"
-                                onClick={() => onPick(creation)}
-                            />
-                        )}
-                    </div>
-                )
-            })}
+            {slots.map(({ creation, job, key, ratio }) => (
+                <div
+                    className="relative transition-[scale] duration-300 ease-spring hover:scale-105"
+                    key={key}
+                    style={stripSize(ratio)}
+                >
+                    <Frame className="rounded-tick" id={creation?.id ?? key} level="strip">
+                        {job ? <Waiting job={job} /> : <Photo creation={creation} />}
+                    </Frame>
+                    {creation === undefined ? null : (
+                        <OpenButton
+                            about={creation.prompt}
+                            className="rounded-tick"
+                            onClick={() => onPick(creation)}
+                        />
+                    )}
+                </div>
+            ))}
         </div>
     )
 }

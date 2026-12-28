@@ -53,6 +53,8 @@ export interface KeyProvider {
     readonly more?: readonly CredentialField[]
     /** What else to know before pasting. */
     readonly note?: string
+    /** Credit this provider gives away, and the page that says how to get it. */
+    readonly freeCredit?: { readonly words: string; readonly url: string }
     /**
      * How this provider's keys begin, where that says it is a key. It keeps one
      * that was pasted where the words go from being sent as a prompt.
@@ -72,7 +74,7 @@ export const KEY_PROVIDERS: readonly KeyProvider[] = [
         setup: [
             {
                 title: 'Add credit',
-                detail: 'OpenRouter adds a fee when you buy credit. $5 of credit costs $5.80.',
+                detail: 'Your credit pays for every model you run through OpenRouter.',
             },
             {
                 title: 'Create an API key',
@@ -114,9 +116,13 @@ export const KEY_PROVIDERS: readonly KeyProvider[] = [
             },
             {
                 title: 'Add billing credit',
-                detail: 'API usage is prepaid and separate from ChatGPT. $5 goes a long way.',
+                detail: 'API usage is prepaid. $5 goes a long way.',
             },
         ],
+        freeCredit: {
+            words: 'With ChatGPT Pro or Business you can claim free API credit every month. It pays for GPT Image too.',
+            url: 'https://developers.openai.com/api/docs/guides/chatgpt-api-credits',
+        },
         keyStarts: ['sk-proj-', 'sk-svcacct-'],
     },
     {
@@ -321,6 +327,11 @@ export const KEY_PROVIDERS: readonly KeyProvider[] = [
         ],
     },
 ]
+
+/** What a seller is called, by the id a run was stored with. */
+export function sellerName(via: string): string | undefined {
+    return KEY_PROVIDERS.find(({ id }) => id === via)?.name
+}
 
 export function findKeyProvider(id: ProviderId): KeyProvider {
     const provider = KEY_PROVIDERS.find((candidate) => candidate.id === id)

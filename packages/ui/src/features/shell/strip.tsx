@@ -11,10 +11,14 @@ import { useGo, useWhere } from '../navigation/where'
 function Place({
     children,
     here,
+    keys,
+    name,
     onGo,
     ref,
 }: {
-    readonly children: ReactNode
+    readonly name: string
+    readonly keys: string
+    readonly children?: ReactNode
     readonly here: boolean
     readonly onGo: () => void
     readonly ref?: RefObject<HTMLButtonElement | null>
@@ -26,10 +30,13 @@ function Place({
                 'press no-drag relative h-8.5 rounded-control px-3.5 font-semibold hover:text-ink',
                 here ? 'bg-white/82 text-ink shadow-low' : 'text-ink/80',
             )}
+            data-keys={keys}
+            data-tip={name}
             ref={ref}
             type="button"
             {...onPress(onGo)}
         >
+            {name}
             {children}
         </button>
     )
@@ -58,6 +65,7 @@ function SettingsButton() {
             )}
             icon={Settings}
             iconSize={19}
+            keys="⌘,"
             label="Settings"
             onClick={onSingleClick(() =>
                 isOpen ? go.back() : go.to({ page: 'settings', tab: 'keys' }),
@@ -88,15 +96,19 @@ export function Strip({ galleryRef, hasNews, hidden }: StripProps) {
             inert={hidden}
         >
             <nav aria-label="Pages" className="flex gap-1">
-                <Place here={where.page === 'new'} onGo={() => go.to({ page: 'new' })}>
-                    New
-                </Place>
+                <Place
+                    here={where.page === 'new'}
+                    keys="⌘1"
+                    name="New"
+                    onGo={() => go.to({ page: 'new' })}
+                />
                 <Place
                     here={where.page === 'gallery'}
+                    keys="⌘2"
+                    name="Gallery"
                     onGo={() => go.to({ page: 'gallery' })}
                     ref={galleryRef}
                 >
-                    Gallery
                     {hasNews ? <News /> : null}
                 </Place>
             </nav>

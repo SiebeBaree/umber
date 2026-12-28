@@ -93,7 +93,7 @@ test('a run that makes nothing leaves nothing behind and says why', async () => 
 
     expect(umber().generation.jobs.map((job) => job.prompt)).toEqual(['a lighthouse'])
     expect(umber().notifications.map((notice) => notice.body)).toEqual([
-        'Recraft is having trouble on their end.',
+        'Recraft is having trouble on their end. You did not pay.',
     ])
 })
 
@@ -102,7 +102,9 @@ test('a failure nobody wrote a sentence for still reads as English', async () =>
 
     await run(() => refuse('a lighthouse', new TypeError('undefined is not a function')))
 
-    expect(umber().notifications[0]?.body).toBe('Something went wrong while generating. Try again.')
+    expect(umber().notifications[0]?.body).toMatch(
+        /^Something went wrong while generating\. Try again\. You may have paid /u,
+    )
 })
 
 test('a run that makes some of what was asked keeps them and accounts for the rest', async () => {

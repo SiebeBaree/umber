@@ -141,6 +141,10 @@ jobs:
                   # electron-builder creates the draft release and uploads to it.
                   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+                  # The PostHog project the app reports to. Without it the build has no
+                  # analytics, and no switch for them in Settings.
+                  MAIN_VITE_POSTHOG_KEY: ${{ vars.POSTHOG_KEY }}
+
                   # Signing material, macOS only. CSC_LINK is not platform
                   # specific to electron-builder, so leaking it into the Windows
                   # job would make that runner try to sign an installer with an

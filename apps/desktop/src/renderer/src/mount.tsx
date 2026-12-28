@@ -30,6 +30,7 @@ function toHost(bridge: UmberBridge): Host {
     return {
         version: bridge.versions.app,
         overlaidWindowControls: bridge.os === 'macos',
+        analytics: bridge.analytics,
         library: bridge.library,
         signInToOpenRouter: async () => {
             const result = await bridge.signInToOpenRouter()

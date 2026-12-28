@@ -12,7 +12,6 @@ import { STILL_IN_FOLDER } from '../library/save-to-library'
 import { useMcp } from '../mcp/mcp-context'
 import { useGo } from '../navigation/where'
 import { useNotifications, type Notice } from '../notifications/notifications-context'
-import { useProfile } from '../profile/use-profile'
 
 /**
  * What the templates of earlier versions kept: photos of the person, and their
@@ -20,6 +19,9 @@ import { useProfile } from '../profile/use-profile'
  */
 const TEMPLATES_DB = 'umber-templates'
 const TEMPLATES_KEY = 'umber.templates.v1'
+
+/** The name that earlier versions asked for. */
+export const NAME_KEY = 'umber.profile.v1'
 
 /** Fails as well when another window still has it open, because then the photos are still there. */
 function deleteTemplates(): Promise<void> {
@@ -47,8 +49,8 @@ export class EraseError extends Error {
 
 /**
  * Everything Umber keeps on this device, erased in one go: the gallery and its
- * folders, the keys, the composer's remembered choices and the name. Nothing is
- * sent anywhere and nothing is kept elsewhere, so this really is the whole of it.
+ * folders, the keys, the composer's remembered choices and the random ID of the
+ * analytics. The choice to share those or not stays.
  * The copies in the folder go to the system trash, like any file someone deletes,
  * and the choice of folder is forgotten. It ends on New, where a new install
  * starts.
@@ -60,10 +62,9 @@ export class EraseError extends Error {
  */
 export function useEraseEverything(): () => Promise<void> {
     const mcp = useMcp()
-    const { library } = useHost()
+    const { analytics, library } = useHost()
     const { connections, remove } = useKeys()
     const generation = useGeneration()
-    const profile = useProfile()
     const { openTab, setSearch } = useGalleryView()
     const { forgetDeletions } = useGallery()
     const { forget } = useCreate()
@@ -76,9 +77,8 @@ export function useEraseEverything(): () => Promise<void> {
         }
 
         generation.clear()
-        profile.clear()
 
-        for (const key of [COMPOSER_SETTINGS_KEY, FOLDERS_KEY, TEMPLATES_KEY]) {
+        for (const key of [COMPOSER_SETTINGS_KEY, FOLDERS_KEY, TEMPLATES_KEY, NAME_KEY]) {
             clearPersistedState(key)
         }
 
@@ -93,6 +93,7 @@ export function useEraseEverything(): () => Promise<void> {
         forget()
         await clearCreations()
         await deleteTemplates()
+        await analytics?.forget()
         await Promise.all(connections.map(({ providerId }) => remove(providerId)))
 
         // After what Umber keeps itself: not every drive has a trash, and one
