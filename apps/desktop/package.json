@@ -30,7 +30,7 @@
         "@umber/ui": "workspace:*",
         "@vitejs/plugin-react": "catalog:",
         "babel-plugin-react-compiler": "catalog:",
-        "electron": "43.8.0",
+        "electron": "43.10.1",
         "electron-builder": "26.15.3",
         "electron-vite": "6.0.0",
         "react": "catalog:",
